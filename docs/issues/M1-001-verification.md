@@ -1,38 +1,41 @@
-# M1-001 — Implementation and verification
+# M1-001 — Triển khai và kiểm chứng
 
-**Date:** 2026-10-17  
-**Status:** Implementation verified locally; human code/ADR review and PR pending.
+**Ngày:** 2026-10-17
 
-## Delivered
+**Trạng thái:** Đã kiểm chứng triển khai trên máy; chờ người dùng review mã/ADR và PR.
 
-- pnpm workspace with `apps/web` (React/Vite), `apps/api` (Fastify) and `packages/shared` (Zod contract).
-- Strict TypeScript, ESLint, Vitest, exact direct dependency pins and a frozen lockfile.
-- A responsive placeholder titled **AI Speaking Companion** fetching `/api/health` through the Vite proxy. Loading, healthy, unavailable, timeout and manual recovery are implemented.
-- `GET /health` returns HTTP 200 with `{"status":"ok"}`. Both apps consume `healthResponseSchema` from `@companion/shared`; `HealthResponse` is inferred from the schema.
-- Root development/check/build commands, optional nonsecret environment example and setup/troubleshooting documentation.
+Các kết quả dưới đây là bằng chứng của lần thiết lập M1-001. Việc dịch hoặc sửa tài liệu không có nghĩa đã chạy lại các kiểm tra này.
 
-See [README](../../README.md) for the file tree and commands, and [ADR-001](../decisions/ADR-001-foundation.md) for implementation choices pending review. The approved blueprint and architecture constraints were retained.
+## Phần đã bàn giao
 
-## Executed checks
+- pnpm workspace gồm `apps/web` (React/Vite), `apps/api` (Fastify) và `packages/shared` (hợp đồng dữ liệu Zod).
+- TypeScript kiểm tra chặt, ESLint, Vitest, phiên bản phụ thuộc trực tiếp cố định và lockfile để cài đúng phiên bản.
+- Trang tối giản thích ứng màn hình, tiêu đề **AI Speaking Companion**, gọi `/api/health` qua Vite proxy. Có trạng thái đang tải, hoạt động tốt, không khả dụng, hết thời gian chờ và thử lại thủ công.
+- `GET /health` trả HTTP 200 với `{"status":"ok"}`. Hai app cùng dùng `healthResponseSchema` từ `@companion/shared`; kiểu `HealthResponse` được suy ra từ schema.
+- Các lệnh chạy/kiểm tra/build tại thư mục gốc, file môi trường mẫu không chứa bí mật và hướng dẫn cài đặt/xử lý sự cố.
 
-Environment: Linux, Node **24.7.0**, pnpm **10.18.2**.
+Xem [README](../../README.md) để biết cấu trúc file và lệnh; [ADR-001](../decisions/ADR-001-foundation.md) ghi lựa chọn triển khai đang chờ review. Các ràng buộc của blueprint và kiến trúc đã duyệt được giữ nguyên.
 
-| Command/check | Observed result |
+## Kiểm tra đã thực hiện
+
+Môi trường: Linux, Node **24.7.0**, pnpm **10.18.2**.
+
+| Lệnh/kiểm tra | Kết quả đã quan sát |
 | --- | --- |
-| `pnpm install --store-dir /tmp/chakra-pnpm-store` | Passed; 243 packages installed from the public registry, no credentials |
-| `pnpm lint` | Passed across all three workspaces and root ESLint config |
-| `pnpm typecheck` | Passed, including test files and Vite config |
-| `pnpm test` | Passed: shared 5, API 1, web 8; **14 passed, 0 failed** |
-| `pnpm build` | Passed; shared ESM/types, API JavaScript and static web output produced |
-| `pnpm dev` | Shared watcher, API watcher and Vite ran together; both local HTTP services responded |
+| `pnpm install --store-dir /tmp/chakra-pnpm-store` | Đạt; cài 243 gói từ kho công khai, không cần thông tin đăng nhập |
+| `pnpm lint` | Đạt ở cả ba gói và cấu hình ESLint gốc |
+| `pnpm typecheck` | Đạt, gồm mã kiểm thử và cấu hình Vite |
+| `pnpm test` | Đạt: shared 5, API 1, web 8; **14 đạt, 0 lỗi** |
+| `pnpm build` | Đạt; tạo ESM/kiểu cho shared, JavaScript cho API và file web tĩnh |
+| `pnpm dev` | Trình theo dõi shared/API và Vite chạy đồng thời; cả hai dịch vụ HTTP trên máy đều phản hồi |
 | `curl -fi http://127.0.0.1:3000/health` | HTTP 200, JSON `{"status":"ok"}` |
-| `curl -fi http://127.0.0.1:5173/api/health` | HTTP 200, JSON `{"status":"ok"}` through the real proxy |
-| Inspect API/shared build output | API `app.js` / `server.js`; shared `index.js` / `index.d.ts`; test files excluded |
-| Source credential-pattern check | No obvious provider token/private-key patterns found; no actual `.env` files present |
+| `curl -fi http://127.0.0.1:5173/api/health` | HTTP 200, JSON `{"status":"ok"}` qua proxy thật |
+| Kiểm tra bản dựng API/shared | API có `app.js` / `server.js`; shared có `index.js` / `index.d.ts`; không kèm file kiểm thử |
+| Rà mẫu thông tin bí mật trong mã | Không thấy mẫu token nhà cung cấp/khóa riêng rõ ràng; không có file `.env` thật |
 
-The test totals were additionally confirmed using Vitest JSON reports (`vitest run --reporter=json --outputFile=…`) for each workspace. Tests use Fastify injection and mocked fetch, without live provider requests.
+Số kiểm thử còn được xác nhận bằng báo cáo JSON của Vitest cho từng gói (`vitest run --reporter=json --outputFile=…`). Kiểm thử dùng Fastify `inject` và fetch giả lập, không gọi nhà cung cấp thật.
 
-A separate source copy at `/tmp/chakra-m1-001-clean-mzdfmten` excluded `node_modules`, `dist`, local `.env` and Git metadata. The following commands also passed there:
+Một bản sao source riêng tại `/tmp/chakra-m1-001-clean-mzdfmten` không chứa `node_modules`, `dist`, `.env` thật hoặc dữ liệu Git. Các lệnh sau cũng đạt tại đó:
 
 ```bash
 pnpm install --offline --frozen-lockfile --store-dir /tmp/chakra-pnpm-store
@@ -42,33 +45,35 @@ pnpm test
 pnpm build
 ```
 
-This verifies clean artifact/dependency setup with cached packages and the recorded lockfile. The first install downloaded packages from the registry.
+Cách này kiểm chứng cài đặt sạch về thư viện và bản dựng bằng các gói đã tải cùng lockfile đã ghi lại. Lần cài đầu đã tải các gói từ kho công khai.
 
-The environment initially blocked npm DNS access, the tsx IPC socket and esbuild’s postinstall subprocess inside the sandbox. Installation and local runtime checks succeeded with execution outside that sandbox.
+Sandbox (môi trường giới hạn quyền chạy) ban đầu chặn DNS tới npm, kết nối IPC của tsx và tiến trình con trong bước cài esbuild. Cài đặt và kiểm tra chạy trên máy đã thành công khi được thực thi ngoài sandbox.
 
-## Browser evidence
+## Bằng chứng trình duyệt
 
-Chrome **152.0.7977.82**, controlled with an already available Playwright installation; no browser automation dependency was added to the repository.
+Chrome **152.0.7977.82**, điều khiển bằng Playwright đã có trên máy; không thêm thư viện tự động hóa trình duyệt vào repo.
 
-| Viewport | Healthy API | Connection failure | Manual recovery | Layout/runtime |
+Trong giao diện đã kiểm tra, “API connected” nghĩa là đã kết nối API; “API unavailable” nghĩa là API không khả dụng; “Check again” là nút kiểm tra lại.
+
+| Kích thước màn hình | API hoạt động | Lỗi kết nối | Phục hồi thủ công | Bố cục/khi chạy |
 | --- | --- | --- | --- | --- |
-| Desktop 1440 × 900 | API connected | API unavailable | API connected after “Check again” | No horizontal overflow or page exception |
-| Mobile 375 × 812 | API connected | API unavailable | API connected after “Check again” | No horizontal overflow or page exception |
+| Máy tính 1440 × 900 | API connected | API unavailable | API connected sau khi bấm “Check again” | Không tràn ngang, không có lỗi thực thi của trang |
+| Điện thoại 375 × 812 | API connected | API unavailable | API connected sau khi bấm “Check again” | Không tràn ngang, không có lỗi thực thi của trang |
 
-The healthy state and recovery used the running API and Vite proxy. For failure, browser request interception aborted `/api/health` with `connectionrefused`; removing interception and clicking “Check again” restored connectivity. This emulates a network failure without terminating unrelated processes. Screenshots were visually inspected for both viewport sizes.
+Trạng thái kết nối và phục hồi dùng API cùng Vite proxy đang chạy thật. Để tạo lỗi, công cụ trình duyệt chặn yêu cầu `/api/health` với lỗi `connectionrefused` (kết nối bị từ chối); bỏ chặn rồi bấm “Check again” thì kết nối lại được. Cách này mô phỏng lỗi mạng mà không dừng tiến trình khác. Ảnh chụp của cả hai kích thước đã được xem để kiểm tra bố cục.
 
-- [Desktop healthy state](evidence/M1-001-desktop.png)
-- [Mobile healthy state](evidence/M1-001-mobile.png)
-- [Mobile unavailable state](evidence/M1-001-unavailable.png)
+- [Máy tính: đã kết nối](evidence/M1-001-desktop.png)
+- [Điện thoại: đã kết nối](evidence/M1-001-mobile.png)
+- [Điện thoại: không khả dụng](evidence/M1-001-unavailable.png)
 
-The five-second timeout, HTTP errors, malformed JSON, invalid response schema and request cancellation on unmount were verified in automated DOM tests. Browser checks did not cover real mobile hardware, voice or installation as a PWA; those features are outside this issue.
+Kiểm thử DOM tự động đã kiểm chứng giới hạn chờ năm giây, lỗi HTTP, JSON sai định dạng, phản hồi sai schema và hủy yêu cầu khi giao diện bị gỡ. Kiểm tra trình duyệt chưa bao gồm điện thoại thật, giọng nói hoặc cài PWA; các phần này ngoài phạm vi issue.
 
-## Review and remaining limitations
+## Review và giới hạn còn lại
 
-- Human review of M1-001 code and ADR-001 is requested. The issue is not marked fully done before that review.
-- The original directory had no usable Git metadata. On the user's subsequent request, `git init --initial-branch=main` initialized a local repository. Git status, source files and ignore rules were verified. A remote and PR remain pending. No merge or deployment was attempted.
-- No auth, database, provider API, audio feature, PWA installation, infrastructure or CI/deploy pipeline was introduced. Continue those only through their approved subsequent issues.
-- Build artifacts are local and ignored. Static preview does not proxy the API; use `pnpm dev` for this issue’s end-to-end local workflow.
-- Browser automation used the current environment’s cached tooling; the portable, repository-provided regression checks are the Vitest tests and documented manual browser procedure.
+- Đã yêu cầu người dùng review mã M1-001 và ADR-001. Chưa đánh dấu issue hoàn tất trước khi được review.
+- Git đã khởi tạo trên `main` và có commit nền tảng; remote `origin` đã cấu hình tới GitHub. PR vẫn chờ thực hiện. Chưa gộp PR hoặc triển khai.
+- Chưa thêm đăng nhập/phân quyền, cơ sở dữ liệu, API nhà cung cấp, âm thanh, cài PWA, hạ tầng hoặc CI/triển khai. Chỉ tiếp tục các phần này qua issue sau đã được duyệt.
+- Bản dựng chỉ lưu trên máy và được Git bỏ qua. Lệnh xem trước web tĩnh không chuyển tiếp API; dùng `pnpm dev` để chạy đầy đủ trên máy cho issue này.
+- Tự động hóa trình duyệt dùng công cụ có sẵn trong môi trường hiện tại; các kiểm tra có thể dùng lại từ repo là Vitest và hướng dẫn kiểm tra trình duyệt thủ công.
 
-Please review the code, [foundation choices](../decisions/ADR-001-foundation.md) and screenshots before accepting M1-001. Deployment still requires separate explicit approval under the project rules.
+Người dùng cần review mã, [lựa chọn nền tảng](../decisions/ADR-001-foundation.md) và ảnh chụp trước khi chấp nhận M1-001. Triển khai hệ thống vẫn cần cho phép riêng theo quy tắc dự án.

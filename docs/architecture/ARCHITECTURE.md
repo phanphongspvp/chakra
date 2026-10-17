@@ -1,88 +1,88 @@
-# Architecture — Target boundaries and implementation phases
+# Kiến trúc — Ranh giới hệ thống và các giai đoạn triển khai
 
-**Status:** High-level architecture approved; concrete tooling and schemas are implementation proposals.
+**Trạng thái:** Kiến trúc tổng thể đã duyệt; công cụ cụ thể và cấu trúc dữ liệu là đề xuất triển khai.
 
-## Target deployment (after M1)
+## Mô hình triển khai mục tiêu sau M1
 
 ```mermaid
 flowchart TB
-  User[Mobile/Desktop PWA] -->|HTTPS| Caddy[Caddy: static PWA + reverse proxy]
-  CI[GitHub Actions] --> GHCR[GHCR: immutable commit-SHA images]
-  GHCR -. manual SSH deployment .-> VPS[VPS: Docker Compose]
+  User["PWA trên điện thoại/máy tính"] -->|HTTPS| Caddy["Caddy: web tĩnh và chuyển tiếp API"]
+  CI["GitHub Actions"] --> GHCR["GHCR: ảnh container theo mã commit cố định"]
+  GHCR -. "triển khai thủ công qua SSH" .-> VPS["VPS: Docker Compose"]
   subgraph VPS
-    Caddy --> API[Fastify API]
-    API --> DB[(PostgreSQL; internal Docker network)]
+    Caddy --> API["API Fastify"]
+    API --> DB[("PostgreSQL; mạng Docker nội bộ")]
   end
-  API -->|server-side credentials| STT[STT API]
-  API --> LLM[LLM API]
-  API --> TTS[TTS API]
-  DB -. encrypted offsite backup .-> Store[External backup storage]
+  API -->|"khóa bí mật chỉ ở máy chủ"| STT["API nhận dạng giọng nói"]
+  API --> LLM["API mô hình ngôn ngữ"]
+  API --> TTS["API tạo giọng nói"]
+  DB -. "sao lưu mã hóa ngoài máy chủ" .-> Store["Nơi lưu trữ bên ngoài"]
 ```
 
-The CI runner builds containers off-server; Docker Compose on the VPS **pulls** images. A single VPS is not high availability.
+Máy chạy CI build container ở bên ngoài VPS; Docker Compose trên VPS chỉ tải ảnh container đã tạo về (`pull`). Một VPS không bảo đảm hệ thống vẫn hoạt động khi máy chủ đó gặp sự cố.
 
-## Repository structure (target)
+## Cấu trúc repo mục tiêu
 
 ```text
 ai-speaking-companion/
 ├── apps/
-│   ├── web/                 # React + Vite; static artifacts, PWA later
-│   └── api/                 # Fastify; business logic + AI orchestration later
+│   ├── web/                 # React + Vite; file tĩnh, PWA ở giai đoạn sau
+│   └── api/                 # Fastify; nghiệp vụ và điều phối AI ở giai đoạn sau
 ├── packages/
-│   └── shared/              # contracts and schemas without side effects
+│   └── shared/              # Hợp đồng dữ liệu và schema không gây tác dụng phụ
 ├── infra/
-│   ├── compose.yaml         # introduced by later M1 issue
-│   ├── Caddyfile            # introduced by later M1 issue
-│   └── scripts/             # deploy and backup scripts later
+│   ├── compose.yaml         # Thêm ở issue M1 sau
+│   ├── Caddyfile            # Thêm ở issue M1 sau
+│   └── scripts/             # Script triển khai và sao lưu ở giai đoạn sau
 ├── docs/
 │   ├── product/
 │   ├── architecture/
 │   ├── decisions/
 │   └── issues/
 ├── .github/
-│   └── workflows/           # CI/build/deploy in later issues
+│   └── workflows/           # CI/build/triển khai ở các issue sau
 ├── AGENTS.md
 ├── pnpm-workspace.yaml
 └── README.md
 ```
 
-For **M1-001**, implement only `apps/web`, `apps/api`, `packages/shared`, root workspace tooling and foundation docs. Do not add placeholder infrastructure that claims working deployment.
+Với **M1-001**, chỉ triển khai `apps/web`, `apps/api`, `packages/shared`, công cụ workspace ở thư mục gốc và tài liệu nền tảng. Không thêm hạ tầng giả hoặc tuyên bố có hệ thống triển khai khi chưa hoạt động.
 
-## Dependency rules
+## Quy tắc phụ thuộc
 
-- `apps/web` → `packages/shared`; never import `apps/api` or server-only modules.
-- `apps/api` → `packages/shared`; never import `apps/web`.
-- `packages/shared` → no app packages, database client, Node-only APIs or provider SDKs.
-- Future provider adapters live inside the backend; core application logic refers to interfaces, not SDK types.
-- Browser must never see API provider keys or database credentials.
+- `apps/web` → `packages/shared`; không nhập `apps/api` hoặc mã chỉ chạy trên máy chủ.
+- `apps/api` → `packages/shared`; không nhập `apps/web`.
+- `packages/shared` → không dùng gói app, thư viện kết nối cơ sở dữ liệu, API riêng của Node hoặc SDK nhà cung cấp.
+- Lớp chuyển đổi cho nhà cung cấp nằm trong backend ở giai đoạn sau; nghiệp vụ chỉ phụ thuộc giao diện chung, không phụ thuộc kiểu dữ liệu của SDK.
+- Trình duyệt không được nhận khóa API nhà cung cấp hoặc thông tin đăng nhập cơ sở dữ liệu.
 
-## Voice session (future)
+## Buổi hội thoại giọng nói ở giai đoạn sau
 
-1. Authorized user submits bounded audio with stable `(sessionId, turnId)`.
-2. Persist status and transcribe using STT adapter.
-3. Build bounded context from recent turns, profile and relevant learning notes.
-4. Produce a learner-appropriate response using LLM adapter.
-5. Generate audio using TTS adapter; return text if TTS fails.
-6. Save turn state, usage, progress as appropriate. Do not duplicate work on retries.
+1. Người dùng có quyền gửi âm thanh trong giới hạn cho phép kèm cặp `(sessionId, turnId)` ổn định.
+2. Lưu trạng thái và chuyển giọng nói thành chữ qua lớp STT.
+3. Tạo ngữ cảnh có giới hạn từ lượt gần đây, hồ sơ và ghi chú liên quan.
+4. Sinh câu trả lời phù hợp trình độ người học bằng LLM.
+5. Sinh âm thanh bằng TTS; nếu TTS lỗi thì trả lời bằng văn bản.
+6. Lưu trạng thái lượt, mức sử dụng, tiến bộ và thông tin cần thiết. Không xử lý trùng khi thử lại.
 
-Suggested statuses (not finalized schema): `received`, `transcribed`, `replied`, `audio_ready`, `failed`. Durable recording and idempotency are handled in later milestones.
+Các trạng thái gợi ý, chưa phải schema cuối cùng: `received`, `transcribed`, `replied`, `audio_ready`, `failed` — tương ứng đã nhận, đã chép lời, đã trả lời, âm thanh sẵn sàng và lỗi. Việc lưu bền vững và chống xử lý trùng được triển khai ở các mốc sau.
 
-## Data/security boundaries (future)
+## Ranh giới dữ liệu và bảo mật ở giai đoạn sau
 
-- Every session, transcript and note scoped to authenticated `userId`.
-- Do not store raw audio long-term by default; ephemeral upload cleanup even on failure.
-- No public registration in MVP.
-- HTTPS and secure session cookies; authz checks on every user-owned resource.
-- PostgreSQL not published to Internet; secrets backend-only; avoid logs of transcripts and secrets.
-- Backups encrypted, stored offsite, with periodic restore verification.
+- Mỗi buổi học, bản chép lời và ghi chú gắn với `userId` đã xác thực.
+- Mặc định không lưu âm thanh gốc lâu dài; phải dọn file tải lên tạm kể cả khi xử lý lỗi.
+- Không mở đăng ký công khai trong MVP.
+- Dùng HTTPS và cookie phiên an toàn; kiểm tra phân quyền trên mọi tài nguyên thuộc người dùng.
+- Không mở PostgreSQL ra Internet; bí mật chỉ ở backend; tránh ghi bản chép lời và bí mật vào nhật ký.
+- Sao lưu mã hóa, lưu ngoài máy chủ và kiểm chứng khôi phục định kỳ.
 
-## Infrastructure constraints
+## Giới hạn hạ tầng
 
-- VPS memory 2 GB: avoid image builds and heavy E2E test runners on server.
-- External APIs perform AI inference; no local models, Redis, vector DB or Kubernetes in MVP.
-- Build and testing on GitHub-hosted runners; deploy only after explicit human approval.
-- Test mobile microphone and speaker behavior under HTTPS on a real device.
+- VPS RAM 2 GB: không build ảnh container hoặc chạy bộ kiểm thử trình duyệt nặng trên máy chủ.
+- AI xử lý qua API bên ngoài; MVP không có mô hình chạy nội bộ, Redis, cơ sở dữ liệu vector hoặc Kubernetes.
+- Build và kiểm thử trên máy chạy do GitHub cung cấp; chỉ triển khai khi người dùng cho phép rõ ràng.
+- Kiểm tra micro và loa qua HTTPS trên điện thoại thật.
 
-## Decisions pending implementation
+## Chi tiết chờ triển khai
 
-Exact versions, backend persistence and sessions, audio codec/upload sizing, STT/LLM/TTS model IDs, prompt contracts, token budgets and price limits, backup destination and retention, PWA service worker behavior, monitoring tool, detailed deployment/rollback sequence, database migrations.
+Phiên bản công cụ cụ thể; lưu trữ backend và phiên đăng nhập; định dạng âm thanh/giới hạn tải lên; mã mô hình STT/LLM/TTS; cấu trúc prompt (chỉ dẫn cho AI); giới hạn token và chi phí; nơi lưu/thời hạn giữ bản sao lưu; cơ chế service worker của PWA; công cụ giám sát; quy trình triển khai/quay lại bản cũ; thay đổi cấu trúc cơ sở dữ liệu.

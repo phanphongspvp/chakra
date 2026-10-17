@@ -1,39 +1,51 @@
-# Coding-agent instructions — AI Speaking Companion
+# Hướng dẫn cho trợ lý lập trình AI — AI Speaking Companion
 
-Read `docs/product/PROJECT-BLUEPRINT.md`, `docs/architecture/ARCHITECTURE.md`, and the active `docs/issues/*.md` **before changing code**.
+Đọc `docs/product/PROJECT-BLUEPRINT.md`, `docs/architecture/ARCHITECTURE.md` và các tài liệu `docs/issues/*.md` của công việc đang được chọn **trước khi sửa mã nguồn**.
 
-## Authority and scope
+## Ngôn ngữ làm việc
 
-1. Treat approved blueprint decisions as constraints, not optional suggestions.
-2. Implement **only the active issue**. Do not pre-build auth, PostgreSQL, voice APIs or production deployment in M1-001.
-3. When the issue lacks a minor detail, make the smallest maintainable choice and document it. For consequential changes, propose an ADR; never silently rewrite approved decisions.
-4. Do not merge PRs, deploy, alter billing, rotate secrets or run destructive database actions without explicit human approval.
+- **Tiếng Việt là ngôn ngữ mặc định của repo.** Chủ dự án đang học tiếng Anh ở mức A1–B1; viết rõ ràng, dùng câu ngắn và giải thích thuật ngữ cần thiết.
+- Viết bằng tiếng Việt đối với: trao đổi với người dùng, quy tắc cho agent, tài liệu, yêu cầu, tiêu chí nghiệm thu, tiêu đề/nội dung issue, PR, báo cáo kiểm tra và chú thích giải thích trong mã nguồn.
+- **Thông điệp commit dùng tiếng Anh**, gồm tiêu đề và phần mô tả nếu có. Dùng tiền tố theo quy ước như `feat:`, `fix:`, `docs:` và `chore:`. Ví dụ: `docs: require English commit messages`. Không sửa lại lịch sử commit chỉ để dịch.
+- Giữ nguyên tên sản phẩm/thư viện, định danh trong mã, tên biến, khóa dữ liệu, tên file/đường dẫn, mã issue, tên skill, lệnh và cú pháp mà công cụ yêu cầu. Ví dụ: `GET /health`, `status`, `pnpm test`, `SKILL.md`, `deliver-issue`.
+- Với lỗi hoặc kết quả từ công cụ, giữ nguyên phần trích dẫn cần đối chiếu và giải thích ý nghĩa bằng tiếng Việt. Khi dẫn tài liệu tiếng Anh, tóm tắt thông tin cần dùng bằng tiếng Việt.
+- Nội dung luyện tiếng Anh trong sản phẩm tuân theo thiết kế bài học; không tự dịch phần hội thoại/bài tập tiếng Anh chỉ vì quy tắc ngôn ngữ của repo.
+- Không coi việc dịch tài liệu là thay đổi quyết định sản phẩm, kiến trúc, phạm vi hay trạng thái phê duyệt.
 
-## Architecture conventions
+Các thuật ngữ thường dùng: **agent** là trợ lý AI; **skill** là hướng dẫn tái sử dụng cho một loại việc; **issue** là phiếu công việc; **branch** là nhánh Git; **commit** là bản ghi thay đổi; **PR** là đề xuất gộp thay đổi; **review** là kiểm tra, đánh giá trước khi chấp nhận.
 
-- TypeScript in strict mode. Keep layers and workspace imports one-directional.
-- Web imports shared contracts, never backend code. API imports shared contracts, never UI code. Shared package must remain runtime-portable and side-effect-free.
-- Prefer explicit request/response schemas and validated boundaries (Zod is the proposed default).
-- Keep business logic outside HTTP handlers; provider SDK calls behind adapters in later issues.
-- Prefer minimal dependencies and observable errors to abstract frameworks.
-- Do not introduce queues, Redis, Kubernetes, vector DB or multi-agent runtime without a dedicated approved decision.
+## Thẩm quyền và phạm vi
 
-## Security and privacy
+1. Các quyết định đã duyệt trong blueprint (bản thiết kế tổng thể) là ràng buộc bắt buộc.
+2. Chỉ triển khai **công việc đang được chọn**. Trong M1-001, không làm trước đăng nhập/phân quyền, PostgreSQL, API giọng nói hoặc triển khai lên môi trường sử dụng thật.
+3. Khi thiếu chi tiết nhỏ, chọn cách đơn giản, dễ bảo trì nhất và ghi lại. Với thay đổi có ảnh hưởng lớn, đề xuất ADR (bản ghi quyết định kiến trúc); không tự sửa quyết định đã duyệt.
+4. Không gộp PR, triển khai hệ thống, thay đổi thanh toán, thay khóa bí mật hoặc thực hiện thao tác cơ sở dữ liệu có thể phá hủy dữ liệu khi chưa được người dùng cho phép rõ ràng.
 
-- Never embed or commit credentials, actual `.env`, cookies, access tokens, or user audio/transcripts in fixtures or logs.
-- All future authenticated reads/writes must verify resource ownership.
-- Do not assume transcript equals literal pronunciation; STT can misrecognize learner speech.
-- Avoid automatic retry of non-idempotent or chargeable operations without a stable idempotency strategy.
-- Never expose provider API calls directly from PWA client code.
+## Quy ước kiến trúc
 
-## Testing and delivery
+- Bật chế độ kiểm tra chặt (`strict`) của TypeScript. Giữ hướng phụ thuộc giữa các tầng và gói trong workspace theo một chiều.
+- Web chỉ dùng hợp đồng dữ liệu chung, không nhập mã backend. API chỉ dùng hợp đồng chung, không nhập mã giao diện. Gói dùng chung phải hoạt động độc lập với nền tảng và không gây tác dụng phụ khi được nạp.
+- Ưu tiên khai báo rõ cấu trúc yêu cầu/phản hồi và kiểm tra dữ liệu tại ranh giới hệ thống; Zod là lựa chọn mặc định được đề xuất.
+- Đặt nghiệp vụ ngoài hàm xử lý HTTP. Việc gọi SDK của nhà cung cấp phải nằm sau lớp chuyển đổi riêng trong các issue sau.
+- Ưu tiên ít thư viện phụ thuộc và lỗi có thể quan sát được thay vì thêm khung trừu tượng phức tạp.
+- Không thêm hàng đợi, Redis, Kubernetes, cơ sở dữ liệu vector hoặc hệ thống nhiều agent chạy phối hợp trong sản phẩm khi chưa có quyết định riêng được duyệt.
 
-- Every change should be supported by tests appropriate to its risk. M1-001: health endpoint test and minimal web/API connectivity checks.
-- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` must work from repository root and pass.
-- Avoid paid live AI calls in ordinary CI; use mocks for deterministic tests.
-- Update docs when interfaces or commands change; report exactly what was run and what was not verified.
-- Keep PRs small and write a summary, screenshots only if UI materially changes, plus test evidence and known limitations.
+## Bảo mật và quyền riêng tư
 
-## Definition of done for an issue
+- Không đưa thông tin đăng nhập, file `.env` thật, cookie, token truy cập hoặc âm thanh/bản chép lời của người dùng vào dữ liệu kiểm thử hay nhật ký; không commit các dữ liệu này.
+- Mọi thao tác đọc/ghi sau khi có đăng nhập phải kiểm tra tài nguyên thuộc đúng người dùng.
+- Không xem bản chép lời là bằng chứng chính xác về phát âm; công cụ nhận dạng giọng nói có thể nghe sai.
+- Không tự động thử lại thao tác có thể tạo kết quả trùng hoặc phát sinh phí nếu chưa có cơ chế chống xử lý trùng ổn định.
+- Không gọi trực tiếp API của nhà cung cấp từ mã PWA chạy trên trình duyệt.
 
-Acceptance criteria satisfied; no secret exposure; relevant checks pass; docs updated; human review requested. Never label tests as passed unless executed.
+## Kiểm thử và bàn giao
+
+- Mỗi thay đổi cần được kiểm tra phù hợp với mức rủi ro. Với M1-001: kiểm thử đường dẫn kiểm tra hoạt động của API và kiểm tra kết nối web/API tối thiểu.
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` phải chạy được từ thư mục gốc và cho kết quả đạt.
+- Không gọi AI thật có tính phí trong kiểm tra CI thông thường; dùng phản hồi giả lập để kiểm thử có kết quả ổn định.
+- Cập nhật tài liệu khi giao diện lập trình hoặc lệnh thay đổi; báo cáo chính xác lệnh đã chạy và phần chưa kiểm chứng.
+- Giữ PR nhỏ. Viết tóm tắt, bằng chứng kiểm tra và giới hạn đã biết bằng tiếng Việt; thêm ảnh chụp khi giao diện thay đổi đáng kể.
+
+## Điều kiện hoàn tất công việc
+
+Đáp ứng tiêu chí nghiệm thu; không lộ bí mật; các kiểm tra liên quan đạt; tài liệu được cập nhật; đã yêu cầu người dùng review. Không ghi kiểm thử đạt khi chưa thực sự chạy.

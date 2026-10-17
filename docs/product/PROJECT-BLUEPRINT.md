@@ -1,65 +1,74 @@
-# Project Blueprint — AI Speaking Companion
+# Thiết kế tổng thể dự án — AI Speaking Companion
 
-**Version:** 1.0  
-**Status:** Product design approved; technical details pending implementation
+**Phiên bản:** 1.0
 
-## Vision
+**Trạng thái:** Thiết kế sản phẩm đã duyệt; chi tiết kỹ thuật chờ triển khai.
 
-A mobile-first AI speaking companion helping an A1–A2 English learner work toward B1 with short, enjoyable speaking sessions. In parallel, use the project to learn software architecture and VPS/DevOps operations. B1 is a learning goal, not a guarantee or a conclusion inferred from XP.
+## Tầm nhìn
 
-## Approved decisions
+Ứng dụng AI đồng hành luyện nói, ưu tiên điện thoại, giúp người học tiếng Anh A1–A2 hướng tới B1 qua các buổi ngắn và dễ duy trì. Đồng thời dùng dự án để học kiến trúc phần mềm và vận hành VPS/DevOps. B1 là mục tiêu học tập, không phải cam kết hay kết luận suy ra từ điểm kinh nghiệm (XP).
 
-### Core experience
-- **2.1 Daily Suggested Topic:** suggest a topic, allow changing it.
-- **2.2 Turn-based Voice:** tap to record, stop/send, AI replies with speech; no forced thinking-time limit.
-- **2.3 End-of-Session Feedback:** avoid interrupting for corrections; foreground one valuable correction after the session.
-- **2.4 Progressive Hints:** vocabulary → sentence structure → example answer; allow translation of the question.
-- **2.5 Flexible Session:** default 5 minutes; optionally 10/15; learner may stop early or continue.
+## Các quyết định đã duyệt
 
-### Anti-burnout
-- **3.1 Comeback Friendly:** no loss of progress after time away; gentle ~2-minute return session.
-- **3.2 Hybrid Motivation:** measurable practice/skill progress with small rewards; XP is not CEFR.
-- **3.3 Adaptive + User Control:** automatic difficulty adaptation, with Easier/Harder/Change Topic controls.
-- **3.4 Gentle Reminders:** opt-in, off by default, configurable, no notification spam; after MVP.
+### Trải nghiệm chính
 
-### MVP
-- **4.1 Usable MVP:** complete topic → speaking → hints → finish → feedback → save loop.
-- **4.2 Private Multi-user Ready:** separate user data, login, no public signup.
-- **4.3 Smart History:** text transcripts, learning corrections/notes/progress; no long-term raw audio by default.
-- **4.4 Mobile-first PWA:** responsive web, installability in MVP, browser-dependent features and online AI.
+- **2.1 Gợi ý chủ đề mỗi ngày:** đưa ra một chủ đề và cho phép đổi.
+- **2.2 Nói theo lượt:** chạm để ghi âm, dừng/gửi, AI trả lời bằng giọng nói; không ép giới hạn thời gian suy nghĩ.
+- **2.3 Góp ý cuối buổi:** tránh ngắt lời để sửa lỗi; sau buổi học, ưu tiên một điểm sửa có giá trị nhất.
+- **2.4 Gợi ý tăng dần:** từ vựng → cấu trúc câu → câu trả lời mẫu; cho phép dịch câu hỏi.
+- **2.5 Thời lượng linh hoạt:** mặc định 5 phút, có thể chọn 10/15 phút; người học được dừng sớm hoặc tiếp tục.
 
-### AI architecture
-- **5.1 Chained:** speech-to-text (STT) → language model (LLM) → text-to-speech (TTS).
-- **5.2 Provider abstraction:** independent STT/LLM/TTS interfaces; start with external OpenAI APIs, not locally hosted models.
-- **5.3 Structured memory:** PostgreSQL persists history; context builder selects recent turns, profile, relevant notes.
-- **5.4 Lightweight reliability:** timeout, bounded retries, per-turn idempotency, API-cost guards, partial recovery.
+### Tránh quá tải và bỏ cuộc
 
-### Infrastructure
-- **6.1 Single VPS:** 2 GB RAM / 40 GB disk; Docker Compose; Caddy serves PWA and proxies Fastify; PostgreSQL private.
-- **6.2 GitHub Actions + GHCR:** CI/build on hosted runners; pinned image tags; human-approved SSH deployment.
-- **6.3 Lightweight operations:** health monitoring, Telegram alerts, offsite encrypted database backups, restore drill.
-- **6.4 Defense in depth:** SSH key, firewall, TLS, authz, quotas, private DB, protected secrets, least privilege.
+- **3.1 Dễ quay lại:** không mất tiến độ khi nghỉ; có buổi quay lại nhẹ nhàng khoảng 2 phút.
+- **3.2 Kết hợp động lực:** đo mức luyện tập/tiến bộ kỹ năng và có phần thưởng nhỏ; XP không phải trình độ CEFR (khung trình độ ngôn ngữ).
+- **3.3 Tự điều chỉnh và cho phép lựa chọn:** tự điều chỉnh độ khó, đồng thời có nút Dễ hơn/Khó hơn/Đổi chủ đề.
+- **3.4 Nhắc học nhẹ nhàng:** mặc định tắt, chỉ bật khi đồng ý, có thể tùy chỉnh và không gửi dồn dập; triển khai sau MVP.
 
-### Development
-- **7.1 Vertical slices:** usable end-to-end deliverables, beginning with walking skeleton.
-- **7.2 Spec-driven AI development:** requirement → lightweight spec → GitHub issue → agent code → test/review → human merge.
-- **7.3 Risk-based testing:** unit, integration, mocked AI browser smoke, separate real-model evaluation, real-device audio.
-- **7.4 Dual validation:** technical release gate and 14-day learning pilot (~8 sessions as a non-punitive target).
+### MVP — phiên bản tối thiểu có thể sử dụng
 
-## Delivery milestones
+- **4.1 Hoàn thành vòng học:** chủ đề → luyện nói → gợi ý → kết thúc → góp ý → lưu.
+- **4.2 Sẵn sàng cho nhiều người dùng riêng tư:** dữ liệu tách theo người dùng, có đăng nhập, không mở đăng ký công khai.
+- **4.3 Lịch sử có ích:** lưu bản chép lời dạng văn bản, điểm sửa, ghi chú học tập và tiến bộ; mặc định không lưu âm thanh gốc lâu dài.
+- **4.4 PWA ưu tiên điện thoại:** web thích ứng với màn hình, hỗ trợ cài đặt trong MVP; một số tính năng phụ thuộc trình duyệt và AI cần mạng.
 
-| Milestone | Deliverable |
-|---|---|
-| M1 Walking Skeleton | Running web/API foundation, private login & DB in later M1 issues, HTTPS VPS release |
-| M2 First Voice Conversation | Multi-turn STT → LLM → TTS |
-| M3 Usable Learning MVP | Topic, hints, session, feedback, persisted history |
-| M4 Personalized Learning | Structured memory, controlled adaptation |
-| M5 Operational Readiness | Hardened operations, tested recovery, monitoring (baseline security/backup must exist before first production use) |
+### Kiến trúc AI
 
-## Explicit exclusions from initial MVP
+- **5.1 Xử lý nối tiếp:** nhận dạng giọng nói thành chữ (STT) → mô hình ngôn ngữ (LLM) → chuyển chữ thành giọng nói (TTS).
+- **5.2 Tách nhà cung cấp:** giao diện STT/LLM/TTS độc lập; bắt đầu bằng API OpenAI bên ngoài, không tự chạy mô hình trên máy chủ.
+- **5.3 Bộ nhớ có cấu trúc:** PostgreSQL lưu lịch sử; bộ tạo ngữ cảnh chọn các lượt gần đây, hồ sơ và ghi chú liên quan.
+- **5.4 Độ tin cậy vừa đủ:** giới hạn thời gian chờ, số lần thử lại, chống xử lý trùng cho từng lượt, giới hạn chi phí API và phục hồi một phần khi lỗi.
 
-Realtime speech-to-speech, offline AI conversations, public sign-up, extensive gamification, scheduled Telegram study reminders, vector DB, Kubernetes, dedicated queues, advanced CEFR certification.
+### Hạ tầng
 
-## Success criteria
+- **6.1 Một VPS:** RAM 2 GB / ổ đĩa 40 GB; Docker Compose; Caddy phục vụ PWA và chuyển tiếp yêu cầu tới Fastify; PostgreSQL chỉ truy cập nội bộ.
+- **6.2 GitHub Actions + GHCR:** kiểm tra và build trên máy chạy do GitHub cung cấp; cố định nhãn phiên bản ảnh container; triển khai qua SSH sau khi người dùng duyệt.
+- **6.3 Vận hành gọn:** giám sát hoạt động, cảnh báo Telegram, sao lưu cơ sở dữ liệu có mã hóa ở nơi khác và diễn tập khôi phục.
+- **6.4 Nhiều lớp bảo vệ:** khóa SSH, tường lửa, TLS, phân quyền, hạn mức sử dụng, cơ sở dữ liệu riêng, bảo vệ bí mật và chỉ cấp quyền cần thiết.
 
-Technical: protected user data, end-to-end learning loop, controlled API spending/failures, device voice test, passing CI, monitored HTTPS service, tested offsite restore. Learning pilot: assess ease of starting, motivation, speaking confidence and usefulness of feedback. Never treat a 14-day trial as proof of B1 proficiency.
+### Cách phát triển
+
+- **7.1 Làm từng phần xuyên suốt:** mỗi phần bàn giao chạy được từ đầu đến cuối, bắt đầu bằng bộ khung web/API.
+- **7.2 AI làm theo đặc tả:** yêu cầu → đặc tả gọn → GitHub issue → agent viết mã → kiểm thử/review → người dùng gộp PR.
+- **7.3 Kiểm thử theo rủi ro:** kiểm thử đơn vị, tích hợp, kiểm tra nhanh trên trình duyệt với AI giả lập, đánh giá mô hình thật riêng và thử âm thanh trên thiết bị thật.
+- **7.4 Hai cách đánh giá:** điều kiện phát hành về kỹ thuật và đợt dùng thử học tập 14 ngày, hướng tới khoảng 8 buổi nhưng không tạo áp lực phạt.
+
+## Các mốc bàn giao
+
+| Mốc | Kết quả |
+| --- | --- |
+| M1 — Bộ khung chạy được | Nền tảng web/API chạy được; đăng nhập riêng và cơ sở dữ liệu ở các issue M1 sau; phát hành trên VPS qua HTTPS |
+| M2 — Hội thoại giọng nói đầu tiên | Nhiều lượt STT → LLM → TTS |
+| M3 — MVP học tập dùng được | Chủ đề, gợi ý, buổi học, góp ý và lịch sử được lưu |
+| M4 — Cá nhân hóa học tập | Bộ nhớ có cấu trúc và điều chỉnh độ khó có kiểm soát |
+| M5 — Sẵn sàng vận hành | Tăng cường vận hành, kiểm chứng khôi phục và giám sát; phải có bảo mật/sao lưu cơ bản trước lần sử dụng thật đầu tiên |
+
+## Không nằm trong MVP ban đầu
+
+Hội thoại giọng nói thời gian thực; AI hoạt động không cần mạng; đăng ký công khai; hệ thống trò chơi/phần thưởng phức tạp; nhắc học Telegram theo lịch; cơ sở dữ liệu vector; Kubernetes; hàng đợi riêng; chứng nhận CEFR nâng cao.
+
+## Tiêu chí thành công
+
+**Kỹ thuật:** dữ liệu người dùng được bảo vệ; vòng học hoàn chỉnh; kiểm soát chi phí/lỗi API; kiểm tra giọng nói trên thiết bị thật; CI đạt; dịch vụ HTTPS có giám sát; khôi phục từ bản sao lưu ngoài máy chủ đã được kiểm chứng.
+
+**Dùng thử học tập:** đánh giá độ dễ bắt đầu, động lực, sự tự tin khi nói và mức hữu ích của góp ý. Không dùng đợt thử 14 ngày để kết luận đã đạt B1.
