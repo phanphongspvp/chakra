@@ -54,6 +54,8 @@ Backend có lớp lưu trữ người dùng trong `apps/api/src/db/`, migration 
 
 ## Quy tắc phụ thuộc
 
+Đăng nhập riêng của CHAKRA-10 dùng tài khoản do CLI cấp, Argon2id và phiên PostgreSQL; [ADR-003](../decisions/ADR-003-private-login.md) mô tả lựa chọn đã thống nhất và chi tiết chờ review. Backend xác định người dùng từ cookie phiên; `/auth/me` chỉ đọc hồ sơ của người trong phiên. Các tài nguyên học tập sau phải giới hạn truy vấn theo chủ sở hữu đã xác thực.
+
 - `apps/web` → `packages/shared`; không nhập `apps/api` hoặc mã chỉ chạy trên máy chủ.
 - `apps/api` → `packages/shared`; không nhập `apps/web`.
 - `packages/shared` → không dùng gói app, thư viện kết nối cơ sở dữ liệu, API riêng của Node hoặc SDK nhà cung cấp.

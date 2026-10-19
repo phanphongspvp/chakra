@@ -43,7 +43,7 @@ API cần `DATABASE_URL` ở môi trường hoặc `.env` gốc. Sao chép `.env
 
 Compose phát triển dùng PostgreSQL `17.11-bookworm`, chỉ mở `127.0.0.1:55432`, database `chakra` và volume `chakra-dev_postgres-data`. Tài khoản/mật khẩu minh họa trong Compose và `.env.example` chỉ dùng trên máy cá nhân. Chưa có cấu hình triển khai hoặc tài khoản sử dụng thật. `pnpm db:stop` dừng database; `pnpm db:up` chạy lại và giữ dữ liệu trong volume. Không dùng `docker compose down -v` với volume cần giữ. Nếu cổng 55432 bị chiếm, sửa cổng host trong Compose và hai URL tương ứng trên máy.
 
-`DATABASE_URL` chỉ dành cho backend và lệnh migration. API kiểm tra kết nối trước khi mở cổng, đóng pool khi dừng. `/health` vẫn trả trạng thái của API, chưa kiểm tra database sau khởi động. Schema ban đầu chỉ có `users.id` (UUID), `created_at`, `updated_at`; chưa có đăng nhập hay endpoint người dùng. Xem [ADR-002](docs/decisions/ADR-002-postgresql.md) để review lựa chọn và ràng buộc dữ liệu.
+`DATABASE_URL` chỉ dành cho backend và lệnh migration. API kiểm tra kết nối trước khi mở cổng, đóng pool khi dừng. `/health` vẫn trả trạng thái của API, chưa kiểm tra database sau khởi động. Schema ban đầu chỉ có `users.id` (UUID), `created_at`, `updated_at`; thông tin đăng nhập và phiên được thêm bởi migration CHAKRA-10 (xem mục "Đăng nhập riêng"). Xem [ADR-002](docs/decisions/ADR-002-postgresql.md) để review lựa chọn và ràng buộc dữ liệu.
 
 Các lệnh chạy từ thư mục gốc:
 
@@ -66,7 +66,38 @@ pnpm test:integration
 
 Nếu `chakra_test` đã tồn tại thì bỏ qua lệnh `createdb`, không xóa database. `TEST_DATABASE_URL` trong `.env.example` trỏ tới database này. Kiểm thử yêu cầu tên database nền kết thúc bằng `_test` và tài khoản có quyền `CREATE DATABASE`; mỗi lần chạy tạo database UUID riêng, chỉ xóa database vừa tạo và thư mục migration tạm của lần chạy. Không trỏ tới dữ liệu sử dụng thật. Thiếu PostgreSQL/cấu hình hoặc migration lỗi làm lệnh thất bại, không bỏ qua kiểm thử. Kiểm thử bao phủ tạo/đọc người dùng, ràng buộc, chạy lại/nâng cấp/rollback migration và đóng pool. Dữ liệu test hoàn toàn giả; không gọi AI thật.
 
-## Kiểm tra
+## Đăng nhập riêng
+
+CHAKRA-10 dùng tên tài khoản + mật khẩu do chủ hệ thống cấp, theo lựa chọn của người dùng. Chạy `pnpm db:migrate` trước khi khởi động API để thêm tài khoản/phiên; migration giữ nguyên UUID và dữ liệu người dùng cũ. Không có đăng ký công khai hoặc giao diện quản trị. Xem [ADR-003](docs/decisions/ADR-003-private-login.md) để review chính sách bảo mật.
+
+`APP_ORIGIN` là nguồn giao diện chính xác, không có dấu `/` cuối, mặc định phát triển `http://localhost:5173`. Khi đổi cổng/địa chỉ web cần đổi giá trị này và khởi động lại API. Production yêu cầu khai báo HTTPS; HTTP chỉ được phép trên localhost ngoài production. Trình duyệt gọi API qua proxy cùng nguồn, không bật CORS. Chưa triển khai HTTPS/VPS trong issue này.
+
+Cấp tài khoản từ terminal Bash/Zsh. Mật khẩu 15–128 ký tự, tên tài khoản 3–32 ký tự gồm chữ thường, số, `.`, `_`, `-`. Đọc mật khẩu ẩn rồi truyền qua stdin để tránh ghi mật khẩu vào lịch sử hoặc đối số tiến trình:
+
+```bash
+read -rs chakra_password
+printf '%s' "$chakra_password" | pnpm account:create learner_a
+unset chakra_password
+```
+
+Lệnh `read` chờ nhập mật khẩu và Enter mà không hiển thị ký tự; chỉ chạy trong terminal tương tác. Để cấp đăng nhập cho người dùng cũ và giữ liên kết dữ liệu, thêm UUID sau tên: `pnpm account:create learner_a <user-uuid>` (vẫn nhận mật khẩu qua stdin). Không cấp thêm tài khoản nếu tên hoặc UUID đã có thông tin đăng nhập; thao tác lỗi không tạo người dùng thừa. Chỉ dùng tài khoản giả trên database tạm khi kiểm thử.
+
+Vô hiệu hóa tài khoản bằng `pnpm account:disable learner_a`. Dữ liệu người dùng được giữ lại; mọi phiên của tài khoản bị từ chối ở yêu cầu kế tiếp. Issue này chưa có lệnh khôi phục/đổi mật khẩu hay tự phục vụ qua email; không sửa trực tiếp hash để bỏ qua quy trình.
+
+| API backend | Quyền và hành vi |
+| --- | --- |
+| `GET /health` | Công khai, kiểm tra API |
+| `POST /auth/login` | Công khai; JSON `{username, password}`, Origin đúng APP_ORIGIN; 5 lần/phút/IP; trả hồ sơ hiện tại và thời điểm phiên hết hạn |
+| `GET /auth/me` | Phiên hợp lệ; chỉ trả `user.id`, `user.username`, `user.createdAt` của chính mình và `expiresAt` |
+| `POST /auth/logout` | Phiên hợp lệ, Origin đúng và JSON `{}`; xóa phiên trên máy chủ, xóa cookie, HTTP 204 |
+
+Trên web thêm tiền tố `/api`. Mọi API còn lại mặc định yêu cầu đăng nhập; không có API đọc/danh sách/cập nhật người dùng khác. Không nhận `userId` từ client làm quyền truy cập. API trả 401 khi phiên thiếu/giả/hết hạn/thu hồi; lỗi đăng nhập không phân biệt tài khoản không tồn tại, sai mật khẩu hoặc bị vô hiệu hóa. API trả 403 khi POST thiếu/sai Origin; giới hạn thử trả 429 và `Retry-After`.
+
+Phiên hết hạn tuyệt đối sau 8 giờ, token ngẫu nhiên chỉ giữ trong cookie `HttpOnly`, `SameSite=Strict`, Path `/`; PostgreSQL chỉ lưu SHA-256 của token. HTTPS thêm `Secure` và dùng tên `__Host-chakra-session`, localhost HTTP dùng `chakra-session`. Đăng nhập thay token cũ của trình duyệt, đăng xuất thu hồi phía máy chủ. Không lưu token hoặc hồ sơ vào localStorage; tất cả phản hồi API có `Cache-Control: no-store`. Giao diện xóa dữ liệu khi tới hạn và kiểm tra lại phiên khi quay lại tab. Nếu đăng xuất lỗi mạng, giao diện báo chưa thu hồi và cho thử lại.
+
+Mật khẩu được băm Argon2id; không ghi mật khẩu, cookie hoặc token vào log. Giới hạn đăng nhập hiện lưu trong RAM của một API, mất khi khởi động lại; chưa tin header proxy. Trước khi triển khai Caddy cần xác định proxy tin cậy để địa chỉ IP đúng, không tự bật tin mọi header chuyển tiếp. Các API tài nguyên tương lai vẫn phải kiểm tra chủ sở hữu tại truy vấn, kèm kiểm thử A/B.
+
+## Kiểm tra chất lượng
 
 Chạy đủ bốn lệnh từ thư mục gốc:
 
@@ -154,7 +185,7 @@ pnpm check:agents
 
 ## Phạm vi và review
 
-PostgreSQL phát triển, lưu trữ người dùng tối thiểu và kiểm thử tích hợp thuộc CHAKRA-8, chờ review. Đăng nhập/phân quyền, dữ liệu học tập, API giọng nói/AI, cài PWA và triển khai hệ thống thuộc các issue sau. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
+PostgreSQL và lưu trữ người dùng tối thiểu đã được gộp qua CHAKRA-8. Đăng nhập riêng/phân quyền thuộc CHAKRA-10, chờ review. Dữ liệu học tập, API giọng nói/AI, cài PWA và triển khai hệ thống thuộc các issue sau. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
 
 Trước khi mở rộng nền tảng, đọc [thiết kế tổng thể đã duyệt](docs/product/PROJECT-BLUEPRINT.md), [kiến trúc](docs/architecture/ARCHITECTURE.md), [quy tắc cho agent](AGENTS.md), [issue hiện tại](docs/issues/M1-001.md) và [ADR nền tảng](docs/decisions/ADR-001-foundation.md). Xem [bằng chứng kiểm tra](docs/issues/M1-001-verification.md) để biết các kiểm tra đã thực hiện và giới hạn.
 

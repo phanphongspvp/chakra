@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchHealth } from './health';
+import { AccountPanel } from './AccountPanel';
 
 type ApiState = 'loading' | 'ready' | 'unavailable';
 
@@ -48,6 +49,8 @@ export function App() {
           A space to practice English, one conversation at a time.
           We’re building the foundation for your speaking companion.
         </p>
+
+        <AccountPanel />
 
         <section className="status-card" aria-labelledby="status-title">
           <div className="status-heading">

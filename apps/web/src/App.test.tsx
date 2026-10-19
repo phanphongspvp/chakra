@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
+vi.mock('./AccountPanel', () => ({ AccountPanel: () => null }));
+
 describe('API connectivity status', () => {
   it('shows loading, then confirms a schema-valid response through the API proxy path', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'ok' })));
