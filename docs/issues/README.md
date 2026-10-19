@@ -7,12 +7,13 @@ GitHub issue là nơi duy nhất lưu yêu cầu, trạng thái và bằng chứ
 - Chọn issue từ yêu cầu mới nhất của người dùng, giữ URL/mã issue và quyền thực hiện trong ngữ cảnh phiên. Đọc issue bằng `gh issue view <số> --repo phanphongspvp/chakra`, gồm trạng thái, phụ thuộc và thông tin người dùng xác nhận.
 - Có issue/nhãn trên GitHub không có nghĩa đã cho phép triển khai. Nếu chưa được chọn rõ hoặc phụ thuộc bắt buộc chưa được duyệt, hỏi trước phần phụ thuộc; tiếp tục phần độc lập đã được phép.
 - Tiếp tục issue/nhánh/PR hiện tại, không tự chọn việc kế tiếp. Tạo issue mới trên GitHub khi người dùng yêu cầu; không tạo thêm hồ sơ trong repo.
+- Ticket mới dùng tiền tố tiêu đề `[CHAKRA-X]` theo [quy tắc mã ticket](../COMMIT-RULES.md#ma-ticket), với `X` là số GitHub issue. Khi tạo bằng `gh issue create`, lấy số issue vừa tạo rồi cập nhật tiêu đề bằng `gh issue edit`; không đoán số trước và không tạo issue khác chỉ để lấy mã.
 - Phân biệt **đã triển khai** (có thay đổi), **chờ review** (có kết quả để người dùng xem) và **hoàn tất** (người dùng đã chấp nhận, các tiêu chí/kiểm tra đạt). Không tự đóng issue hoặc coi review của AI là phê duyệt.
 
 ## Git và PR
 
 - Nhánh gốc lấy từ GitHub. Nhánh công việc: `<feat|fix|docs|chore>/<mã-issue-viết-thường>-<mô-tả-ngắn>`, ví dụ `chore/dev-001-agent-workflow`.
-- Commit dùng tiếng Anh với tiền tố `feat:`, `fix:`, `docs:` hoặc `chore:`. Chỉ stage đường dẫn thuộc phạm vi đã review.
+- Commit tuân theo [quy tắc commit](../COMMIT-RULES.md): ngắn gọn, bằng tiếng Anh, tiền tố theo ticket hoặc loại thay đổi và ghi nhận agent thực hiện. Chỉ stage đường dẫn thuộc phạm vi đã review.
 - PR tiếng Việt dùng [mẫu chung](../../.github/pull_request_template.md), tóm tắt ngắn và dẫn tới issue. Nội dung truyền trực tiếp qua stdin (`--body-file -`), không soạn file nháp cục bộ. Chi tiết thuộc [github-delivery](../../.agents/skills/github-delivery/SKILL.md).
 - Chạy thử không ghi bên ngoài: chỉ đọc và trình bày kế hoạch qua chat, không commit/push hay tạo/cập nhật issue/PR. Ghi rõ bước cập nhật cuối chưa thực hiện trong chế độ này.
 

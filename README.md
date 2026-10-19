@@ -4,7 +4,7 @@
 
 ## Ngôn ngữ của dự án
 
-Tài liệu, yêu cầu, issue (phiếu công việc), PR (đề xuất gộp thay đổi), báo cáo và trao đổi với chủ dự án dùng **tiếng Việt dễ hiểu**. **Thông điệp commit dùng tiếng Anh.** Tên kỹ thuật, đường dẫn, lệnh và định danh trong mã giữ nguyên. Quy tắc chi tiết nằm trong [AGENTS.md](AGENTS.md). Phần hội thoại và bài tập tiếng Anh tuân theo thiết kế học tập của sản phẩm.
+Tài liệu, yêu cầu, issue (phiếu công việc), PR (đề xuất gộp thay đổi), báo cáo và trao đổi với chủ dự án dùng **tiếng Việt dễ hiểu**. **Thông điệp commit dùng tiếng Anh**, ngắn gọn theo [quy tắc commit và mã ticket](docs/COMMIT-RULES.md). Tên kỹ thuật, đường dẫn, lệnh và định danh trong mã giữ nguyên. Quy tắc ngôn ngữ chi tiết nằm trong [AGENTS.md](AGENTS.md). Phần hội thoại và bài tập tiếng Anh tuân theo thiết kế học tập của sản phẩm.
 
 ## Công cụ cần có
 
