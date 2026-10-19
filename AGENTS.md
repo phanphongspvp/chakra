@@ -17,6 +17,7 @@
 - **Tiếng Việt là ngôn ngữ mặc định của repo.** Chủ dự án đang học tiếng Anh ở mức A1–B1; viết rõ ràng, dùng câu ngắn và giải thích thuật ngữ cần thiết.
 - Viết bằng tiếng Việt đối với: trao đổi với người dùng, quy tắc cho agent, tài liệu, yêu cầu, tiêu chí nghiệm thu, tiêu đề/nội dung issue, PR, báo cáo kiểm tra và chú thích giải thích trong mã nguồn.
 - **Thông điệp commit dùng tiếng Anh**, ngắn gọn theo [quy tắc commit](docs/COMMIT-RULES.md): thuộc ticket dùng `[CHAKRA-X]`, ngoài ticket dùng tiền tố hiện có; agent thực hiện thì thêm `by <agent name>`. Không sửa lại lịch sử commit chỉ để dịch.
+- **Cấu hình CI dùng tiếng Anh**, gồm tên workflow, job, step, chú thích và thông báo tự viết trong workflow. Tài liệu hướng dẫn CI, issue, PR và trao đổi vẫn dùng tiếng Việt; giữ nguyên log do công cụ sinh ra.
 - Giữ nguyên tên sản phẩm/thư viện, định danh trong mã, tên biến, khóa dữ liệu, tên file/đường dẫn, mã issue, tên skill, lệnh và cú pháp mà công cụ yêu cầu. Ví dụ: `GET /health`, `status`, `pnpm test`, `SKILL.md`, `deliver-issue`.
 - Với lỗi hoặc kết quả từ công cụ, giữ nguyên phần trích dẫn cần đối chiếu và giải thích ý nghĩa bằng tiếng Việt. Khi dẫn tài liệu tiếng Anh, tóm tắt thông tin cần dùng bằng tiếng Việt.
 - Nội dung luyện tiếng Anh trong sản phẩm tuân theo thiết kế bài học; không tự dịch phần hội thoại/bài tập tiếng Anh chỉ vì quy tắc ngôn ngữ của repo.
@@ -50,6 +51,7 @@ Các thuật ngữ thường dùng: **agent** là trợ lý AI; **skill** là h�
 
 ## Kiểm thử và bàn giao
 
+- CI kiểm tra chất lượng PR chỉ chạy khi PR sẵn sàng review, gồm lúc chuyển sang `Ready for review` và các lần cập nhật commit sau đó; bỏ qua PR nháp.
 - Mỗi thay đổi cần được kiểm tra phù hợp với mức rủi ro. Với M1-001: kiểm thử đường dẫn kiểm tra hoạt động của API và kiểm tra kết nối web/API tối thiểu.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` phải chạy được từ thư mục gốc và cho kết quả đạt.
 - Không gọi AI thật có tính phí trong kiểm tra CI thông thường; dùng phản hồi giả lập để kiểm thử có kết quả ổn định.

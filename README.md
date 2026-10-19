@@ -72,11 +72,13 @@ Kiểm tra trang ở chiều rộng máy tính và điện thoại. Để kiểm
 
 ## Kiểm tra PR bằng GitHub Actions
 
-[Workflow kiểm tra PR](.github/workflows/ci.yml) chạy khi mở, mở lại hoặc cập nhật commit của PR vào `main`, kể cả PR nháp. Job **Kiểm tra chất lượng** chạy trên runner Ubuntu 24.04 do GitHub cung cấp, dùng Node.js từ `.node-version` và pnpm từ `packageManager` trong `package.json`. Runner có sẵn `jq`; bước kiểm tra công cụ xác nhận cả ba công cụ trước khi cài phụ thuộc.
+[Workflow kiểm tra PR](.github/workflows/ci.yml) chỉ chạy job khi PR vào `main` sẵn sàng review: khi mở PR thường, mở lại, chuyển từ nháp sang **Ready for review** hoặc cập nhật commit sau đó. Với PR nháp, job được đánh dấu **Skipped**, không cấp runner và không chạy các bước kiểm tra. Job **Quality checks** chạy trên runner Ubuntu 24.04 do GitHub cung cấp, dùng Node.js từ `.node-version` và pnpm từ `packageManager` trong `package.json`. Runner có sẵn `jq`; bước kiểm tra công cụ xác nhận cả ba công cụ trước khi cài phụ thuộc.
 
 CI cài phụ thuộc bằng `pnpm install --frozen-lockfile`, rồi chạy tuần tự `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Lint bao gồm `pnpm check:agents`. Mỗi lệnh có bước riêng; khi một bước lỗi, job thất bại và các bước kiểm tra tiếp theo không chạy. Workflow không cần secret dự án, không gọi AI thật và không triển khai hệ thống.
 
-Để xem kết quả, mở PR → **Checks** → **Kiểm tra chất lượng**, rồi mở bước lỗi để đọc log. Có thể xem lần chạy trong tab **Actions**, workflow **Kiểm tra PR**. Để kiểm tra trên máy, dùng phiên bản công cụ ở phần Công cụ cần có, chạy `pnpm install --frozen-lockfile` và đủ bốn lệnh ở phần Kiểm tra. Sửa nguyên nhân rồi push commit mới để CI chạy lại; nếu lỗi tạm thời từ runner hoặc mạng, người có quyền có thể chọn **Re-run failed jobs** trong lần chạy trên GitHub.
+Tên workflow, job, step, chú thích và thông báo tự viết trong cấu hình CI dùng tiếng Anh theo [quy tắc ngôn ngữ](AGENTS.md). Giữ nguyên log do công cụ sinh ra.
+
+Để xem kết quả, mở PR → **Checks** → **Quality checks**, rồi mở bước lỗi để đọc log. Có thể xem lần chạy trong tab **Actions**, workflow **PR checks**. Để kiểm tra trên máy, dùng phiên bản công cụ ở phần Công cụ cần có, chạy `pnpm install --frozen-lockfile` và đủ bốn lệnh ở phần Kiểm tra. Sửa nguyên nhân rồi push commit mới trên PR sẵn sàng review để CI chạy lại; nếu lỗi tạm thời từ runner hoặc mạng, người có quyền có thể chọn **Re-run failed jobs** trong lần chạy trên GitHub. CI tự phản ứng theo sự kiện PR; agent không cần bấm chạy thủ công.
 
 Workflow chỉ báo kết quả kiểm tra; cấu hình bắt buộc Checks trước khi gộp PR thuộc thiết lập bảo vệ nhánh riêng.
 
