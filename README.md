@@ -98,9 +98,11 @@ Hai app nhập `@companion/shared` qua tham chiếu `workspace:*`. Web và API k
 
 ## Quy trình agent trong repo
 
-Đọc [sổ công việc](docs/issues/README.md) để biết issue đang chọn và quyền thực hiện. Bốn skill ở `.agents/skills/` hỗ trợ triển khai, sửa lỗi, kiểm chứng và bàn giao GitHub; mở phiên Codex mới tại repo để nhận diện skill. Ví dụ: “Làm công việc đang được chọn và đã duyệt, đến bước tạo PR nháp”. Yêu cầu này cho phép commit/push/PR nháp trong phạm vi; yêu cầu chỉ triển khai dừng ở thay đổi trên máy.
+Đọc [hướng dẫn chọn issue](docs/issues/README.md); công việc được chọn theo yêu cầu người dùng và theo dõi trực tiếp trên GitHub. Bốn skill ở `.agents/skills/` hỗ trợ triển khai, sửa lỗi, kiểm chứng và bàn giao GitHub; mở phiên Codex mới tại repo để nhận diện skill. Ví dụ: “Làm công việc đang được chọn và đã duyệt, đến bước tạo PR nháp”. Yêu cầu này cho phép commit/push/PR nháp trong phạm vi; yêu cầu chỉ triển khai không cho phép commit/push/PR.
 
-Cần Git, Codex và GitHub CLI (`gh`, đăng nhập bằng `gh auth login`) khi làm việc với GitHub. Lệnh `pnpm check:agents` cần thêm `jq` để đọc tên script theo quy ước repo; trên Ubuntu có thể cài `sudo apt install gh jq`. Không gửi token hoặc cấu hình cá nhân vào repo. Công cụ review của phiên được dùng lại, không bắt buộc cài hệ thống mới. Xem [DEV-001](docs/issues/DEV-001.md) để biết phạm vi và bằng chứng, [mẫu PR](.github/pull_request_template.md) để bàn giao.
+Cần Git, Codex và GitHub CLI (`gh`, đăng nhập bằng `gh auth login`) khi làm việc với GitHub. Lệnh `pnpm check:agents` cần thêm `jq` để đọc tên script theo quy ước repo; trên Ubuntu có thể cài `sudo apt install gh jq`. Không gửi token hoặc cấu hình cá nhân vào repo. Công cụ review của phiên được dùng lại, không bắt buộc cài hệ thống mới. Xem [GitHub #1](https://github.com/phanphongspvp/chakra/issues/1) để biết phạm vi và bằng chứng, [mẫu PR](.github/pull_request_template.md) để bàn giao.
+
+Không tạo bản issue, báo cáo công việc hoặc bản nháp PR bằng Markdown cục bộ. Theo [AGENTS.md](AGENTS.md), bắt buộc cập nhật kết quả lên issue ở bước cuối; trong lúc làm chỉ cập nhật GitHub khi người dùng yêu cầu.
 
 ```bash
 pnpm check:agents

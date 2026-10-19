@@ -10,7 +10,7 @@ export const skillNames = ['deliver-issue', 'fix-bug', 'verify-change', 'github-
 export function checkWorkflow(root) {
   const errors = [];
   const files = [
-    'AGENTS.md', 'README.md', 'docs/issues/README.md', 'docs/issues/DEV-001.md',
+    'AGENTS.md', 'README.md', 'docs/issues/README.md',
     '.github/pull_request_template.md',
     ...skillNames.map((name) => `.agents/skills/${name}/SKILL.md`),
   ];

@@ -1,13 +1,15 @@
 # Hướng dẫn cho trợ lý lập trình AI — AI Speaking Companion
 
-Đọc `docs/product/PROJECT-BLUEPRINT.md`, `docs/architecture/ARCHITECTURE.md` và các tài liệu `docs/issues/*.md` của công việc đang được chọn **trước khi sửa mã nguồn**.
+Đọc `docs/product/PROJECT-BLUEPRINT.md`, `docs/architecture/ARCHITECTURE.md`, issue GitHub đang được chọn và đặc tả liên quan nếu có **trước khi sửa mã nguồn**.
 
 ## Bắt đầu và giữ phạm vi công việc
 
-- Đọc [sổ công việc](docs/issues/README.md) để xác định issue, quyền triển khai, phụ thuộc và điểm dừng đã được người dùng yêu cầu. Giữ issue hiện tại qua các lần tiếp tục; không tự chọn việc tiếp theo.
+- Chọn issue GitHub theo yêu cầu người dùng và [hướng dẫn](docs/issues/README.md); xác định quyền triển khai, phụ thuộc và điểm dừng. Giữ issue hiện tại qua các lần tiếp tục; không tự chọn việc tiếp theo.
 - Triển khai issue: dùng [deliver-issue](.agents/skills/deliver-issue/SKILL.md). Sửa lỗi: dùng [fix-bug](.agents/skills/fix-bug/SKILL.md). Hai luồng dùng chung [verify-change](.agents/skills/verify-change/SKILL.md) và [github-delivery](.agents/skills/github-delivery/SKILL.md).
 - Mặc định một agent thực hiện. Review bằng công cụ đã có trong phiên; không thêm hệ thống review hoặc bắt buộc agent phụ.
-- Bàn giao gồm liên kết tiêu chí nghiệm thu → file → bằng chứng kiểm chứng, phạm vi review và giới hạn còn lại. Lưu vào đặc tả hiện tại hoặc PR, không tạo báo cáo mới sau mỗi phiên.
+- GitHub issue là nơi lưu yêu cầu, trạng thái và kết quả công việc. Không tạo bản issue, báo cáo tiến độ hoặc bản nháp PR bằng Markdown cục bộ. Tài liệu sản phẩm/kiến trúc và hướng dẫn dùng lại vẫn được quản lý trong repo.
+- Trong quá trình làm, chỉ cập nhật issue/PR khi người dùng yêu cầu; giữ ghi chú kiểm chứng trong ngữ cảnh phiên và trao đổi tiến độ qua chat.
+- **Bước cuối bắt buộc:** cập nhật issue GitHub với kết quả hoặc trở ngại, liên kết tiêu chí nghiệm thu → file → bằng chứng kiểm chứng, phạm vi review, giới hạn và commit/PR nếu có. Giữ nguyên yêu cầu gốc; dùng lại mục/bình luận bàn giao phù hợp thay vì tạo trùng. Sau đó xác nhận cập nhật thành công rồi mới bàn giao qua chat. Không tự đóng issue hay coi review của AI là phê duyệt. Nếu GitHub lỗi, báo rõ bước này chưa thực hiện được; không ghi bàn giao hoàn tất. Chế độ chạy thử không ghi bên ngoài chỉ nêu nội dung dự kiến, không gửi cập nhật.
 - Yêu cầu rõ “đến PR nháp” cho phép commit, push nhánh và tạo/cập nhật PR nháp trong phạm vi đó; giữ quyền đã cho trong phiên. Với yêu cầu chỉ triển khai, chuẩn bị và kiểm chứng trên máy trước khi hỏi quyền bàn giao GitHub. Các thao tác được bảo vệ vẫn theo mục Thẩm quyền và phạm vi.
 
 ## Ngôn ngữ làm việc
