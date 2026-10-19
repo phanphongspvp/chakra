@@ -11,6 +11,7 @@ Tài liệu, yêu cầu, issue (phiếu công việc), PR (đề xuất gộp th
 - Node.js **24.7.0 hoặc bản 24.x mới hơn**; `.node-version` ghi phiên bản cơ sở đã kiểm tra.
 - pnpm **10.18.2**; trường `packageManager` cố định phiên bản này.
 - Kết nối tới kho gói npm công khai khi cài lần đầu. Không cần tài khoản, thông tin đăng nhập hoặc khóa API AI.
+- Docker Engine và Docker Compose v2 để chạy PostgreSQL phát triển/kiểm thử.
 
 Nếu có Corepack, chạy `corepack enable` để sử dụng phiên bản pnpm đã chỉ định. Nếu không, cài pnpm 10.18.2 bằng công cụ quản lý Node bạn đang dùng.
 
@@ -20,6 +21,9 @@ Tại thư mục gốc của repo:
 
 ```bash
 pnpm install
+cp .env.example .env
+pnpm db:up
+pnpm db:migrate
 pnpm dev
 ```
 
@@ -33,7 +37,34 @@ pnpm dev
 
 Trình duyệt gọi `/api/health`. Vite bỏ phần `/api`, rồi chuyển yêu cầu tới `127.0.0.1:3000`. Cơ chế chuyển tiếp này được gọi là **proxy**. Chạy trên máy cá nhân không cần thêm thư viện CORS hay tên miền dùng thật. Trang web dùng schema Zod chung để kiểm tra cấu trúc phản hồi. Khi lỗi mạng, lỗi HTTP, dữ liệu sai hoặc chờ quá năm giây, trang hiển thị “API unavailable” (API không khả dụng). Nút “Check again” cho phép kiểm tra lại thủ công.
 
-Cấu hình là tùy chọn: không có `.env` vẫn chạy với giá trị mặc định. Muốn đổi cổng API/web, sao chép `.env.example` thành `.env` ở thư mục gốc, sửa giá trị rồi chạy lại `pnpm dev`. Cả hai thành phần đọc file này; biến môi trường đã đặt trong cửa sổ dòng lệnh được ưu tiên. `API_HOST` mặc định chỉ cho phép truy cập nội bộ máy; cần giữ API truy cập được qua `127.0.0.1` để proxy hoạt động. Không đặt bí mật vào biến bắt đầu bằng `VITE_`, vì trình duyệt có thể đọc các biến này. Git bỏ qua file `.env` thật.
+API cần `DATABASE_URL` ở môi trường hoặc `.env` gốc. Sao chép `.env.example` chỉ khi chưa có `.env`; nếu đã có, thêm các biến cần thiết, không ghi đè cấu hình riêng. Cổng API/web có giá trị mặc định và có thể đổi trong `.env`; biến môi trường đã đặt trong cửa sổ dòng lệnh được ưu tiên. `API_HOST` mặc định chỉ cho phép truy cập nội bộ máy; cần giữ API truy cập được qua `127.0.0.1` để proxy hoạt động. Không đặt bí mật vào biến bắt đầu bằng `VITE_`, vì trình duyệt có thể đọc các biến này. Git bỏ qua file `.env` thật.
+
+## PostgreSQL và migration
+
+Compose phát triển dùng PostgreSQL `17.11-bookworm`, chỉ mở `127.0.0.1:55432`, database `chakra` và volume `chakra-dev_postgres-data`. Tài khoản/mật khẩu minh họa trong Compose và `.env.example` chỉ dùng trên máy cá nhân. Chưa có cấu hình triển khai hoặc tài khoản sử dụng thật. `pnpm db:stop` dừng database; `pnpm db:up` chạy lại và giữ dữ liệu trong volume. Không dùng `docker compose down -v` với volume cần giữ. Nếu cổng 55432 bị chiếm, sửa cổng host trong Compose và hai URL tương ứng trên máy.
+
+`DATABASE_URL` chỉ dành cho backend và lệnh migration. API kiểm tra kết nối trước khi mở cổng, đóng pool khi dừng. `/health` vẫn trả trạng thái của API, chưa kiểm tra database sau khởi động. Schema ban đầu chỉ có `users.id` (UUID), `created_at`, `updated_at`; chưa có đăng nhập hay endpoint người dùng. Xem [ADR-002](docs/decisions/ADR-002-postgresql.md) để review lựa chọn và ràng buộc dữ liệu.
+
+Các lệnh chạy từ thư mục gốc:
+
+```bash
+pnpm db:migration:create describe-change
+# Sửa phần Up Migration và Down Migration trong file SQL vừa tạo ở apps/api/migrations/.
+pnpm db:migrate
+```
+
+`db:migrate` đọc `.env` gốc, chỉ áp dụng migration chưa chạy và ghi lịch sử trong `public.pgmigrations`. Chạy lại khi đã cập nhật sẽ báo 0 migration. Không sửa hoặc đổi tên migration đã chia sẻ/áp dụng; thêm file mới để cập nhật tiếp. API không tự chạy migration. Review SQL và thử trên database tạm có dữ liệu trước khi áp dụng; không đưa dữ liệu riêng tư vào SQL migration. `Down Migration` có thể xóa dữ liệu, không tự động chạy để xử lý lỗi. Không có lệnh reset database sử dụng thật trong quy trình này.
+
+Nếu kết nối lỗi, kiểm tra PostgreSQL đã chạy, tên database và biến môi trường mà không in chuỗi kết nối. Nếu migration lỗi, CLI báo thất bại và không in SQL/thông tin xác thực; đối chiếu file SQL và bảng `pgmigrations` bằng kết nối quản trị riêng. Migration trong transaction lỗi sẽ rollback; kiểm tra nguyên nhân trước khi thử lại, không xóa lịch sử hoặc đánh dấu giả đã chạy. Khi thay đổi đã áp dụng cần sửa, tạo migration tiếp theo; thao tác có thể mất dữ liệu cần kế hoạch và quyền riêng.
+
+Chuẩn bị database nền cho kiểm thử một lần sau khi khởi động PostgreSQL:
+
+```bash
+docker compose -f infra/compose.yaml exec -T postgres createdb -U chakra chakra_test
+pnpm test:integration
+```
+
+Nếu `chakra_test` đã tồn tại thì bỏ qua lệnh `createdb`, không xóa database. `TEST_DATABASE_URL` trong `.env.example` trỏ tới database này. Kiểm thử yêu cầu tên database nền kết thúc bằng `_test` và tài khoản có quyền `CREATE DATABASE`; mỗi lần chạy tạo database UUID riêng, chỉ xóa database vừa tạo và thư mục migration tạm của lần chạy. Không trỏ tới dữ liệu sử dụng thật. Thiếu PostgreSQL/cấu hình hoặc migration lỗi làm lệnh thất bại, không bỏ qua kiểm thử. Kiểm thử bao phủ tạo/đọc người dùng, ràng buộc, chạy lại/nâng cấp/rollback migration và đóng pool. Dữ liệu test hoàn toàn giả; không gọi AI thật.
 
 ## Kiểm tra
 
@@ -49,6 +80,7 @@ pnpm build
 - **Lint:** kiểm tra quy tắc viết mã bằng ESLint ở các gói và file cấu hình gốc, gồm quy tắc về hướng nhập mã giữa các phần.
 - **Typecheck:** kiểm tra kiểu dữ liệu bằng TypeScript ở chế độ chặt, gồm cả mã kiểm thử và cấu hình Vite.
 - **Test:** kiểm thử schema dùng chung, API qua Fastify `inject` và trạng thái kết nối của giao diện với phản hồi giả lập. Không cần mở cổng mạng hay gọi AI thật.
+- **Test tích hợp:** chạy thêm `pnpm test:integration` với PostgreSQL đã chuẩn bị như trên. Lệnh này được CI bắt buộc chạy riêng; bốn lệnh gốc không thay thế kiểm thử tích hợp.
 - **Build:** tạo mã JavaScript và khai báo kiểu cho gói chung, mã JavaScript cho API và file web tĩnh trong thư mục `dist/` tương ứng. Mã kiểm thử không được đưa vào bản dựng API/gói chung.
 
 Các gói được biên dịch theo thứ tự phụ thuộc. Lệnh `dev`, `typecheck`, `test` tự biên dịch gói chung trước, nên không cần chạy build riêng từ đầu. Gói chung không nhập mã của app, không dùng API riêng của nền tảng và không gây tác dụng phụ khi nạp.
@@ -74,7 +106,7 @@ Kiểm tra trang ở chiều rộng máy tính và điện thoại. Để kiểm
 
 [Workflow kiểm tra PR](.github/workflows/ci.yml) chỉ chạy job khi PR vào `main` sẵn sàng review: khi mở PR thường, mở lại, chuyển từ nháp sang **Ready for review** hoặc cập nhật commit sau đó. Với PR nháp, job được đánh dấu **Skipped**, không cấp runner và không chạy các bước kiểm tra. Job **Quality checks** chạy trên runner Ubuntu 24.04 do GitHub cung cấp, dùng Node.js từ `.node-version` và pnpm từ `packageManager` trong `package.json`. Runner có sẵn `jq`; bước kiểm tra công cụ xác nhận cả ba công cụ trước khi cài phụ thuộc.
 
-CI cài phụ thuộc bằng `pnpm install --frozen-lockfile`, rồi chạy tuần tự `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Lint bao gồm `pnpm check:agents`. Mỗi lệnh có bước riêng; khi một bước lỗi, job thất bại và các bước kiểm tra tiếp theo không chạy. Workflow không cần secret dự án, không gọi AI thật và không triển khai hệ thống.
+CI cài phụ thuộc bằng `pnpm install --frozen-lockfile`, rồi chạy `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm db:migrate`, `pnpm test:integration`, `pnpm build`. PostgreSQL `17.11-bookworm` chạy bằng service container tạm, với thông tin xác thực giả riêng cho CI. Lint bao gồm `pnpm check:agents`. Mỗi lệnh có bước riêng; khi một bước lỗi, job thất bại và các bước kiểm tra tiếp theo không chạy. Workflow không cần secret dự án, không gọi AI thật và không triển khai hệ thống.
 
 Tên workflow, job, step, chú thích và thông báo tự viết trong cấu hình CI dùng tiếng Anh theo [quy tắc ngôn ngữ](AGENTS.md). Giữ nguyên log do công cụ sinh ra.
 
@@ -122,7 +154,7 @@ pnpm check:agents
 
 ## Phạm vi và review
 
-Đăng nhập/phân quyền, cơ sở dữ liệu, API giọng nói/AI, tính năng học tập, cài PWA, container và triển khai hệ thống thuộc các issue riêng. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
+PostgreSQL phát triển, lưu trữ người dùng tối thiểu và kiểm thử tích hợp thuộc CHAKRA-8, chờ review. Đăng nhập/phân quyền, dữ liệu học tập, API giọng nói/AI, cài PWA và triển khai hệ thống thuộc các issue sau. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
 
 Trước khi mở rộng nền tảng, đọc [thiết kế tổng thể đã duyệt](docs/product/PROJECT-BLUEPRINT.md), [kiến trúc](docs/architecture/ARCHITECTURE.md), [quy tắc cho agent](AGENTS.md), [issue hiện tại](docs/issues/M1-001.md) và [ADR nền tảng](docs/decisions/ADR-001-foundation.md). Xem [bằng chứng kiểm tra](docs/issues/M1-001-verification.md) để biết các kiểm tra đã thực hiện và giới hạn.
 
