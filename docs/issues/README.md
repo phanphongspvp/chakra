@@ -13,7 +13,7 @@ GitHub issue là nơi duy nhất lưu yêu cầu, trạng thái và bằng chứ
 ## Git và PR
 
 - Nhánh gốc lấy từ GitHub. Nhánh công việc: `<feat|fix|docs|chore>/<mã-issue-viết-thường>-<mô-tả-ngắn>`, ví dụ `chore/dev-001-agent-workflow`.
-- Commit tuân theo [quy tắc commit](../COMMIT-RULES.md): ngắn gọn, bằng tiếng Anh, tiền tố theo ticket hoặc loại thay đổi và ghi nhận agent thực hiện. Chỉ stage đường dẫn thuộc phạm vi đã review.
+- Commit tuân theo [quy tắc commit](../COMMIT-RULES.md): tiêu đề ngắn gọn bằng tiếng Anh, tiền tố theo ticket hoặc loại thay đổi. Không thêm hậu tố `by <agent name>` vào tiêu đề. Agent thực hiện thì có trailer `AI-Model: <model>`, không cần email agent; giữ Author của dev. Dev tự làm không thêm `by` và không cần `AI-Model`. Chỉ stage đường dẫn thuộc phạm vi đã review.
 - PR tiếng Việt dùng [mẫu chung](../../.github/pull_request_template.md), tóm tắt ngắn và dẫn tới issue. Nội dung truyền trực tiếp qua stdin (`--body-file -`), không soạn file nháp cục bộ. Chi tiết thuộc [github-delivery](../../.agents/skills/github-delivery/SKILL.md).
 - Chạy thử không ghi bên ngoài: chỉ đọc và trình bày kế hoạch qua chat, không commit/push hay tạo/cập nhật issue/PR. Ghi rõ bước cập nhật cuối chưa thực hiện trong chế độ này.
 
