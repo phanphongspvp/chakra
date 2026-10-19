@@ -16,7 +16,7 @@
 
 - **Tiếng Việt là ngôn ngữ mặc định của repo.** Chủ dự án đang học tiếng Anh ở mức A1–B1; viết rõ ràng, dùng câu ngắn và giải thích thuật ngữ cần thiết.
 - Viết bằng tiếng Việt đối với: trao đổi với người dùng, quy tắc cho agent, tài liệu, yêu cầu, tiêu chí nghiệm thu, tiêu đề/nội dung issue, PR, báo cáo kiểm tra và chú thích giải thích trong mã nguồn.
-- **Thông điệp commit dùng tiếng Anh**, gồm tiêu đề và phần mô tả nếu có. Dùng tiền tố theo quy ước như `feat:`, `fix:`, `docs:` và `chore:`. Ví dụ: `docs: require English commit messages`. Không sửa lại lịch sử commit chỉ để dịch.
+- **Thông điệp commit dùng tiếng Anh**, ngắn gọn theo [quy tắc commit](docs/COMMIT-RULES.md): thuộc ticket dùng `[CHAKRA-X]`, ngoài ticket dùng tiền tố hiện có; agent thực hiện thì thêm `by <agent name>`. Không sửa lại lịch sử commit chỉ để dịch.
 - Giữ nguyên tên sản phẩm/thư viện, định danh trong mã, tên biến, khóa dữ liệu, tên file/đường dẫn, mã issue, tên skill, lệnh và cú pháp mà công cụ yêu cầu. Ví dụ: `GET /health`, `status`, `pnpm test`, `SKILL.md`, `deliver-issue`.
 - Với lỗi hoặc kết quả từ công cụ, giữ nguyên phần trích dẫn cần đối chiếu và giải thích ý nghĩa bằng tiếng Việt. Khi dẫn tài liệu tiếng Anh, tóm tắt thông tin cần dùng bằng tiếng Việt.
 - Nội dung luyện tiếng Anh trong sản phẩm tuân theo thiết kế bài học; không tự dịch phần hội thoại/bài tập tiếng Anh chỉ vì quy tắc ngôn ngữ của repo.
