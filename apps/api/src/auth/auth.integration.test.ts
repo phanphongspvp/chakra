@@ -149,6 +149,17 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
     expect(blocked.headers['retry-after']).toBeDefined();
   });
 
+  it('sau proxy tin cậy, giới hạn đăng nhập tính theo IP client thật', async () => {
+    const proxied = buildApp({ trustProxy: '127.0.0.1' }, await openDatabase(isolated.href), authConfig({ APP_ORIGIN: origin }));
+    try {
+      const attempt = (ip: string) => proxied.inject({ method: 'POST', url: '/auth/login', remoteAddress: '127.0.0.1',
+        headers: { ...headers, 'x-forwarded-for': ip }, payload: { username: 'unknown_user', password } });
+      for (let i = 0; i < 5; i++) expect((await attempt('192.0.2.10')).statusCode).toBe(401);
+      expect((await attempt('192.0.2.10')).statusCode).toBe(429);
+      expect((await attempt('192.0.2.11')).statusCode).toBe(401);
+    } finally { await proxied.close(); }
+  });
+
   it('chặn CSRF cả login/logout; health là công khai', async () => {
     const active = cookie(await login());
     for (const endpoint of ['login', 'logout']) {

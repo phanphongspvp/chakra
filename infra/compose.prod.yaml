@@ -1,0 +1,80 @@
+name: chakra
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  postgres:
+    image: postgres:17.11-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chakra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: chakra
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chakra -d chakra']
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    logging: *logging
+    networks: [internal]
+
+  # One-shot: applies migrations, then exits. Keep it before api.
+  migrate:
+    image: ghcr.io/${GHCR_OWNER:?set in .env}/chakra-api:${IMAGE_TAG:?set IMAGE_TAG}
+    command: ['node', 'dist/db/migrate-cli.js']
+    environment:
+      DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: 'no'
+    logging: *logging
+    networks: [internal]
+
+  api:
+    image: ghcr.io/${GHCR_OWNER}/chakra-api:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
+      APP_ORIGIN: https://${DOMAIN:?set in .env}
+      # Only Caddy (same Docker network) can reach the API, so trust its X-Forwarded-For.
+      TRUST_PROXY: 172.29.0.0/24
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging: *logging
+    networks: [internal]
+
+  caddy:
+    image: ghcr.io/${GHCR_OWNER}/chakra-web:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *logging
+    networks: [internal]
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
+
+volumes:
+  postgres-data:
+  caddy-data:
