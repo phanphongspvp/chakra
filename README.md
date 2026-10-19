@@ -96,6 +96,16 @@ Hai app nhập `@companion/shared` qua tham chiếu `workspace:*`. Web và API k
 - **Không tìm thấy gói chung khi chạy riêng một app:** chạy `pnpm --filter @companion/shared build`, hoặc dùng các lệnh ở thư mục gốc để tự chuẩn bị gói này.
 - **Không tạo được PR:** Git đã được khởi tạo trên `main`. Để tạo PR cần có commit và remote (repo từ xa) đã cấu hình; kiểm tra bằng `git status` và `git remote -v`.
 
+## Quy trình agent trong repo
+
+Đọc [sổ công việc](docs/issues/README.md) để biết issue đang chọn và quyền thực hiện. Bốn skill ở `.agents/skills/` hỗ trợ triển khai, sửa lỗi, kiểm chứng và bàn giao GitHub; mở phiên Codex mới tại repo để nhận diện skill. Ví dụ: “Làm công việc đang được chọn và đã duyệt, đến bước tạo PR nháp”. Yêu cầu này cho phép commit/push/PR nháp trong phạm vi; yêu cầu chỉ triển khai dừng ở thay đổi trên máy.
+
+Cần Git, Codex và GitHub CLI (`gh`, đăng nhập bằng `gh auth login`) khi làm việc với GitHub. Lệnh `pnpm check:agents` cần thêm `jq` để đọc tên script theo quy ước repo; trên Ubuntu có thể cài `sudo apt install gh jq`. Không gửi token hoặc cấu hình cá nhân vào repo. Công cụ review của phiên được dùng lại, không bắt buộc cài hệ thống mới. Xem [DEV-001](docs/issues/DEV-001.md) để biết phạm vi và bằng chứng, [mẫu PR](.github/pull_request_template.md) để bàn giao.
+
+```bash
+pnpm check:agents
+```
+
 ## Phạm vi và review
 
 Đăng nhập/phân quyền, cơ sở dữ liệu, API giọng nói/AI, tính năng học tập, cài PWA, container, CI và triển khai hệ thống thuộc các issue riêng. M1-001 chưa cấu hình triển khai lên môi trường sử dụng thật.

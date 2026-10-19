@@ -9,10 +9,11 @@
   },
   "scripts": {
     "dev": "pnpm --filter @companion/shared build && pnpm --parallel --stream -r dev",
-    "lint": "eslint eslint.config.js && pnpm -r lint",
+    "lint": "pnpm check:agents && eslint eslint.config.js scripts && pnpm -r lint",
     "typecheck": "pnpm --filter @companion/shared build && pnpm -r typecheck",
-    "test": "pnpm --filter @companion/shared build && pnpm -r test",
-    "build": "pnpm -r build"
+    "test": "node --test scripts/check-agent-workflow.test.mjs && pnpm --filter @companion/shared build && pnpm -r test",
+    "build": "pnpm -r build",
+    "check:agents": "node scripts/check-agent-workflow.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

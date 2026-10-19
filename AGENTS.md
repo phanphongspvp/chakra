@@ -2,6 +2,14 @@
 
 Đọc `docs/product/PROJECT-BLUEPRINT.md`, `docs/architecture/ARCHITECTURE.md` và các tài liệu `docs/issues/*.md` của công việc đang được chọn **trước khi sửa mã nguồn**.
 
+## Bắt đầu và giữ phạm vi công việc
+
+- Đọc [sổ công việc](docs/issues/README.md) để xác định issue, quyền triển khai, phụ thuộc và điểm dừng đã được người dùng yêu cầu. Giữ issue hiện tại qua các lần tiếp tục; không tự chọn việc tiếp theo.
+- Triển khai issue: dùng [deliver-issue](.agents/skills/deliver-issue/SKILL.md). Sửa lỗi: dùng [fix-bug](.agents/skills/fix-bug/SKILL.md). Hai luồng dùng chung [verify-change](.agents/skills/verify-change/SKILL.md) và [github-delivery](.agents/skills/github-delivery/SKILL.md).
+- Mặc định một agent thực hiện. Review bằng công cụ đã có trong phiên; không thêm hệ thống review hoặc bắt buộc agent phụ.
+- Bàn giao gồm liên kết tiêu chí nghiệm thu → file → bằng chứng kiểm chứng, phạm vi review và giới hạn còn lại. Lưu vào đặc tả hiện tại hoặc PR, không tạo báo cáo mới sau mỗi phiên.
+- Yêu cầu rõ “đến PR nháp” cho phép commit, push nhánh và tạo/cập nhật PR nháp trong phạm vi đó; giữ quyền đã cho trong phiên. Với yêu cầu chỉ triển khai, chuẩn bị và kiểm chứng trên máy trước khi hỏi quyền bàn giao GitHub. Các thao tác được bảo vệ vẫn theo mục Thẩm quyền và phạm vi.
+
 ## Ngôn ngữ làm việc
 
 - **Tiếng Việt là ngôn ngữ mặc định của repo.** Chủ dự án đang học tiếng Anh ở mức A1–B1; viết rõ ràng, dùng câu ngắn và giải thích thuật ngữ cần thiết.
