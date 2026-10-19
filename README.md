@@ -80,8 +80,6 @@ CI cài phụ thuộc bằng `pnpm install --frozen-lockfile`, rồi chạy tu�
 
 Workflow chỉ báo kết quả kiểm tra; cấu hình bắt buộc Checks trước khi gộp PR thuộc thiết lập bảo vệ nhánh riêng.
 
-Liên kết tạm để kiểm chứng CI báo lỗi: [Thử lỗi CI](docs/ci-failure-check.md).
-
 ## Cấu trúc repo
 
 ```text
