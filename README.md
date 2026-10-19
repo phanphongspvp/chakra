@@ -70,6 +70,16 @@ curl -i http://localhost:5173/api/health
 
 Kiểm tra trang ở chiều rộng máy tính và điện thoại. Để kiểm tra lỗi/phục hồi: dừng `pnpm dev`, chỉ chạy `pnpm --filter @companion/web dev`, tải lại trang và xác nhận “API unavailable”. Ở cửa sổ dòng lệnh khác, chạy `pnpm --filter @companion/api dev`, bấm “Check again” và xác nhận “API connected”. Gói chung phải được biên dịch từ lần chạy lệnh gốc trước đó.
 
+## Kiểm tra PR bằng GitHub Actions
+
+[Workflow kiểm tra PR](.github/workflows/ci.yml) chạy khi mở, mở lại hoặc cập nhật commit của PR vào `main`, kể cả PR nháp. Job **Kiểm tra chất lượng** chạy trên runner Ubuntu 24.04 do GitHub cung cấp, dùng Node.js từ `.node-version` và pnpm từ `packageManager` trong `package.json`. Runner có sẵn `jq`; bước kiểm tra công cụ xác nhận cả ba công cụ trước khi cài phụ thuộc.
+
+CI cài phụ thuộc bằng `pnpm install --frozen-lockfile`, rồi chạy tuần tự `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Lint bao gồm `pnpm check:agents`. Mỗi lệnh có bước riêng; khi một bước lỗi, job thất bại và các bước kiểm tra tiếp theo không chạy. Workflow không cần secret dự án, không gọi AI thật và không triển khai hệ thống.
+
+Để xem kết quả, mở PR → **Checks** → **Kiểm tra chất lượng**, rồi mở bước lỗi để đọc log. Có thể xem lần chạy trong tab **Actions**, workflow **Kiểm tra PR**. Để kiểm tra trên máy, dùng phiên bản công cụ ở phần Công cụ cần có, chạy `pnpm install --frozen-lockfile` và đủ bốn lệnh ở phần Kiểm tra. Sửa nguyên nhân rồi push commit mới để CI chạy lại; nếu lỗi tạm thời từ runner hoặc mạng, người có quyền có thể chọn **Re-run failed jobs** trong lần chạy trên GitHub.
+
+Workflow chỉ báo kết quả kiểm tra; cấu hình bắt buộc Checks trước khi gộp PR thuộc thiết lập bảo vệ nhánh riêng.
+
 ## Cấu trúc repo
 
 ```text
@@ -110,7 +120,7 @@ pnpm check:agents
 
 ## Phạm vi và review
 
-Đăng nhập/phân quyền, cơ sở dữ liệu, API giọng nói/AI, tính năng học tập, cài PWA, container, CI và triển khai hệ thống thuộc các issue riêng. M1-001 chưa cấu hình triển khai lên môi trường sử dụng thật.
+Đăng nhập/phân quyền, cơ sở dữ liệu, API giọng nói/AI, tính năng học tập, cài PWA, container và triển khai hệ thống thuộc các issue riêng. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
 
 Trước khi mở rộng nền tảng, đọc [thiết kế tổng thể đã duyệt](docs/product/PROJECT-BLUEPRINT.md), [kiến trúc](docs/architecture/ARCHITECTURE.md), [quy tắc cho agent](AGENTS.md), [issue hiện tại](docs/issues/M1-001.md) và [ADR nền tảng](docs/decisions/ADR-001-foundation.md). Xem [bằng chứng kiểm tra](docs/issues/M1-001-verification.md) để biết các kiểm tra đã thực hiện và giới hạn.
 
