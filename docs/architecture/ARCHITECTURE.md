@@ -48,6 +48,10 @@ ai-speaking-companion/
 
 Với **M1-001**, chỉ triển khai `apps/web`, `apps/api`, `packages/shared`, công cụ workspace ở thư mục gốc và tài liệu nền tảng. Không thêm hạ tầng giả hoặc tuyên bố có hệ thống triển khai khi chưa hoạt động.
 
+## Lưu trữ ban đầu — CHAKRA-8
+
+Backend có lớp lưu trữ người dùng trong `apps/api/src/db/`, migration SQL trong `apps/api/migrations/`. PostgreSQL phát triển chạy bằng `infra/compose.yaml`; CI dùng database tạm. Chi tiết schema, công cụ, giới hạn và quy trình cập nhật ở [ADR-002](../decisions/ADR-002-postgresql.md), đang chờ review. Đăng nhập và dữ liệu học tập vẫn thuộc issue sau.
+
 ## Quy tắc phụ thuộc
 
 - `apps/web` → `packages/shared`; không nhập `apps/api` hoặc mã chỉ chạy trên máy chủ.
