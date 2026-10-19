@@ -145,6 +145,46 @@ Tên workflow, job, step, chú thích và thông báo tự viết trong cấu h�
 
 Workflow chỉ báo kết quả kiểm tra; cấu hình bắt buộc Checks trước khi gộp PR thuộc thiết lập bảo vệ nhánh riêng.
 
+## Triển khai lên VPS (CHAKRA-12)
+
+Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. Ảnh container do GitHub Actions build (`.github/workflows/publish-images.yml`, chạy khi gộp vào `main`) và đẩy lên GHCR với thẻ `sha-<7 ký tự commit>`; VPS chỉ `pull`, không build. Chi tiết lựa chọn ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu và khôi phục thuộc CHAKRA-13: **tới khi CHAKRA-13 xong, VPS chỉ dùng tài khoản/dữ liệu giả.**
+
+**Chuẩn bị một lần (làm bằng tay, không đưa bí mật vào Git hay chat):**
+
+1. Trỏ bản ghi DNS `A` của tên miền về IP VPS. Cài Docker Engine + Compose plugin. Bật tường lửa chỉ cho 22, 80, 443: `ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`. Cổng 80 cần mở để Caddy lấy chứng chỉ.
+2. Tạo thư mục `/opt/chakra` và chép vào đó `infra/compose.prod.yaml` và hai file trong `infra/scripts/` (`deploy.sh`, `monitor.sh`), ví dụ bằng `scp`.
+3. Tạo `/opt/chakra/.env` (`chmod 600`):
+
+   ```env
+   GHCR_OWNER=phanphongspvp
+   DOMAIN=app.example.com
+   POSTGRES_PASSWORD=<chuỗi ngẫu nhiên dài, tạo bằng openssl rand -hex 24>
+   ```
+
+   `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại.
+4. Ảnh GHCR mặc định là riêng tư. Tạo token cổ điển chỉ có quyền `read:packages` và chạy `docker login ghcr.io -u <tên GitHub>` trên VPS (nhập token ở dấu nhắc, không đưa vào lệnh).
+
+**Triển khai và quay lại bản cũ:** lấy thẻ ảnh từ lần chạy workflow thành công (`sha-...`), rồi trên VPS chạy `cd /opt/chakra && ./deploy.sh sha-1a2b3c4`. Script `pull`, áp dụng migration, khởi động, chờ các dịch vụ khỏe và gọi `https://<DOMAIN>/api/health`; thẻ đang chạy lưu ở `.image-tag`, thẻ trước đó được in ra. Để quay lại, chạy lại `./deploy.sh <thẻ-trước>`. Lưu ý: migration chỉ đi tiến; quay lại ảnh cũ không hoàn tác migration, nên migration mới phải tương thích ngược với bản trước một lần phát hành.
+
+**Cấp tài khoản đầu tiên** (mật khẩu 15–128 ký tự, đọc ẩn rồi qua stdin như mục Đăng nhập riêng):
+
+```bash
+cd /opt/chakra
+read -rs chakra_password
+printf '%s' "$chakra_password" | IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml run --rm -T migrate node dist/auth/account-cli.js create learner_a
+unset chakra_password
+```
+
+Vô hiệu hóa: thay `create ...` bằng `disable learner_a` (bỏ phần `printf`).
+
+**Giám sát và cảnh báo:**
+
+- Bên ngoài: tạo monitor HTTPS trên UptimeRobot cho `https://<DOMAIN>/api/health` (chu kỳ 5 phút) và gắn thông báo Telegram.
+- Trên VPS: tạo bot qua BotFather, tạo `/opt/chakra/monitor.env` (`chmod 600`) gồm `TELEGRAM_BOT_TOKEN=...` và `TELEGRAM_CHAT_ID=...`, rồi thêm cron `*/5 * * * * /opt/chakra/monitor.sh`. Script báo khi ổ đĩa đầy từ 85% hoặc một container không chạy/không khỏe; tin nhắn không chứa bí mật hay dữ liệu người dùng. Nếu sự cố kéo dài, tin nhắn lặp lại mỗi 5 phút.
+- Log container xoay vòng (3 file × 10 MB mỗi dịch vụ). API đã che cookie/header xác thực; không ghi mật khẩu, token.
+
+**Giới hạn:** một VPS là điểm lỗi duy nhất; cảnh báo ổ đĩa/container phụ thuộc chính VPS nên UptimeRobot là cảnh báo khi cả máy ngừng. Chưa có sao lưu (CHAKRA-13). API sau Caddy dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose) để giới hạn đăng nhập tính theo IP client thật; không đặt biến này cho môi trường không có proxy tin cậy.
+
 ## Cấu trúc repo
 
 ```text

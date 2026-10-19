@@ -15,6 +15,8 @@ try {
     app?.log.error('Kết nối PostgreSQL nhàn rỗi bị lỗi.');
   });
   const server = buildApp({
+    // Chỉ đặt TRUST_PROXY là mạng của proxy tin cậy (Caddy); mặc định không tin X-Forwarded-For.
+    trustProxy: process.env.TRUST_PROXY || false,
     logger: {
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
       serializers: { req: (request) => ({ method: request.method }) },

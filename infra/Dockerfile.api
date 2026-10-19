@@ -1,0 +1,24 @@
+# Build the API image in CI; the VPS only pulls it (2 GB RAM is not enough to build).
+FROM node:24.7.0-bookworm-slim AS build
+WORKDIR /repo
+RUN corepack enable
+COPY . .
+RUN pnpm install --frozen-lockfile \
+ && pnpm --filter @companion/shared build \
+ && pnpm --filter @companion/api build
+
+FROM node:24.7.0-bookworm-slim
+ENV NODE_ENV=production API_HOST=0.0.0.0
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY packages/shared/package.json packages/shared/
+RUN pnpm install --prod --frozen-lockfile --filter @companion/api...
+COPY --from=build /repo/packages/shared/dist packages/shared/dist
+COPY --from=build /repo/apps/api/dist apps/api/dist
+COPY apps/api/migrations apps/api/migrations
+USER node
+WORKDIR /app/apps/api
+EXPOSE 3000
+CMD ["node", "dist/server.js"]

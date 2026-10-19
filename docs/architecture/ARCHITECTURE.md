@@ -31,9 +31,10 @@ ai-speaking-companion/
 ├── packages/
 │   └── shared/              # Hợp đồng dữ liệu và schema không gây tác dụng phụ
 ├── infra/
-│   ├── compose.yaml         # Thêm ở issue M1 sau
-│   ├── Caddyfile            # Thêm ở issue M1 sau
-│   └── scripts/             # Script triển khai và sao lưu ở giai đoạn sau
+│   ├── compose.yaml         # PostgreSQL phát triển
+│   ├── compose.prod.yaml    # Caddy + API + PostgreSQL trên VPS (CHAKRA-12, ADR-004)
+│   ├── Dockerfile.api, Dockerfile.web, Caddyfile
+│   └── scripts/             # deploy.sh, monitor.sh; script sao lưu ở CHAKRA-13
 ├── docs/
 │   ├── product/
 │   ├── architecture/
