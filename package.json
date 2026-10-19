@@ -18,7 +18,9 @@
     "db:stop": "docker compose -f infra/compose.yaml stop",
     "db:migrate": "pnpm --filter @companion/api db:migrate",
     "db:migration:create": "pnpm --filter @companion/api db:migration:create",
-    "test:integration": "pnpm --filter @companion/shared build && pnpm --filter @companion/api test:integration"
+    "test:integration": "pnpm --filter @companion/shared build && pnpm --filter @companion/api test:integration",
+    "account:create": "pnpm --filter @companion/api account:create",
+    "account:disable": "pnpm --filter @companion/api account:disable"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

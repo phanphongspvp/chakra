@@ -29,10 +29,16 @@ describe('PostgreSQL thật và migration', () => {
     await admin.query(`CREATE DATABASE "${databaseName}"`);
     created = true;
     directory = await mkdtemp(join(tmpdir(), 'chakra-migrations-'));
-    await cp(migrationsDirectory, directory, { recursive: true });
+    await cp(migrationsDirectory, directory, { recursive: true,
+      filter: (source) => !source.endsWith('1792400000000_private-login.sql'),
+    });
     const applied = await migrate(isolatedUrl.href, directory);
     expect(applied).toHaveLength(1);
     database = await openDatabase(isolatedUrl.href);
+    const existingUser = await createUser(database);
+    await cp(join(migrationsDirectory, '1792400000000_private-login.sql'), join(directory, '1792400000000_private-login.sql'));
+    expect(await migrate(isolatedUrl.href, directory)).toHaveLength(1);
+    expect(await findUserById(database, existingUser.id)).toEqual(existingUser);
   }, 15000);
 
   afterAll(async () => {
@@ -77,7 +83,7 @@ describe('PostgreSQL thật và migration', () => {
   it('nâng cấp schema có dữ liệu bằng migration kế tiếp mà vẫn giữ người dùng', async () => {
     const user = await createUser(database);
     // Migration thử chỉ ở thư mục tạm, không thêm trường nghiệp vụ vào sản phẩm.
-    await writeFile(join(directory, '1792368000001_comment-users.sql'),
+    await writeFile(join(directory, '1792400000001_comment-users.sql'),
       "-- Up Migration\nCOMMENT ON TABLE users IS 'upgrade-test';\n-- Down Migration\nCOMMENT ON TABLE users IS NULL;\n");
     expect(await migrate(isolatedUrl.href, directory)).toHaveLength(1);
     expect(await findUserById(database, user.id)).toEqual(user);
@@ -87,7 +93,7 @@ describe('PostgreSQL thật và migration', () => {
   });
 
   it('migration lỗi rollback cả thay đổi schema và không ghi lịch sử thành công', async () => {
-    const invalidFile = join(directory, '1792368000002_failure.sql');
+    const invalidFile = join(directory, '1792400000002_failure.sql');
     await writeFile(invalidFile,
       "-- Up Migration\nCOMMENT ON TABLE users IS 'must-rollback';\nSELECT * FROM missing_table;\n");
     try {
@@ -95,7 +101,7 @@ describe('PostgreSQL thật và migration', () => {
       expect((await database.query("SELECT obj_description('users'::regclass) AS comment")).rows)
         .toEqual([{ comment: 'upgrade-test' }]);
       expect((await database.query('SELECT count(*)::int AS count FROM pgmigrations')).rows)
-        .toEqual([{ count: 2 }]);
+        .toEqual([{ count: 3 }]);
     } finally {
       await rm(invalidFile);
     }

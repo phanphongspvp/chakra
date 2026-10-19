@@ -1,5 +1,6 @@
 import { buildApp } from './app.js';
 import { openDatabase } from './db/database.js';
+import { authConfig } from './auth/config.js';
 
 let app: ReturnType<typeof buildApp> | undefined;
 
@@ -9,10 +10,16 @@ try {
     throw new Error('API_PORT must be an integer between 1 and 65535.');
   }
 
+  const config = authConfig();
   const database = await openDatabase(process.env.DATABASE_URL, () => {
     app?.log.error('Kết nối PostgreSQL nhàn rỗi bị lỗi.');
   });
-  const server = buildApp({ logger: true }, database);
+  const server = buildApp({
+    logger: {
+      redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
+      serializers: { req: (request) => ({ method: request.method }) },
+    },
+  }, database, config);
   app = server;
   await server.listen({ port, host: process.env.API_HOST ?? '127.0.0.1' });
 
