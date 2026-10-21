@@ -35,6 +35,13 @@ footer { padding-bottom: 1.5rem; color: #52635a; font-size: 0.75rem; }
 .account-card input { width: 100%; min-height: 44px; padding: 0.7rem; border: 1px solid #c8d3c5; border-radius: 0.5rem; font: inherit; }
 .account-card input:focus-visible { outline: 3px solid #33734b; outline-offset: 2px; }
 .account-card [role="alert"] { color: #9b3528; line-height: 1.5; }
+.conversation-card h2 { margin-top: 0; }
+.conversation-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.conversation-card label { display: block; margin-top: 1rem; }
+.conversation-card textarea, .conversation-card select { width: 100%; min-height: 44px; padding: 0.7rem; border: 1px solid #c8d3c5; border-radius: 0.5rem; font: inherit; background: #fff; }
+.conversation-card textarea:focus-visible, .conversation-card select:focus-visible { outline: 3px solid #33734b; outline-offset: 2px; }
+.conversation-turns { padding-left: 1.25rem; }
+.conversation-turns li { margin-bottom: 1rem; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.6; }
 
 @media (max-width: 480px) {
   .shell { width: calc(100% - 2rem); }

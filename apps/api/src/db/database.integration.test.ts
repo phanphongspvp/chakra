@@ -30,7 +30,7 @@ describe('PostgreSQL thật và migration', () => {
     created = true;
     directory = await mkdtemp(join(tmpdir(), 'chakra-migrations-'));
     await cp(migrationsDirectory, directory, { recursive: true,
-      filter: (source) => !source.endsWith('1792400000000_private-login.sql'),
+      filter: (source) => !source.endsWith('.sql') || source.endsWith('1792368000000_create-users.sql'),
     });
     const applied = await migrate(isolatedUrl.href, directory);
     expect(applied).toHaveLength(1);

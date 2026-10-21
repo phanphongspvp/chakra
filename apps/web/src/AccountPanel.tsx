@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { sessionResponseSchema, type SessionResponse } from '@companion/shared';
 import { AuthError, authRequest, currentSession } from './auth';
+import { ConversationPanel } from './ConversationPanel';
 
 export function AccountPanel() {
   const [session, setSession] = useState<SessionResponse | null>(null);
@@ -108,6 +109,7 @@ export function AccountPanel() {
           <p>Xin chào, <strong>{session.user.username}</strong>.</p>
           <p className="status-detail">Đây là thông tin tài khoản của bạn.</p>
           <button type="button" disabled={busy} onClick={() => { void logout(); }}>Đăng xuất</button>
+          <ConversationPanel key={session.user.id} />
         </>
       ) : (
         <form onSubmit={(event) => { void login(event); }}>
