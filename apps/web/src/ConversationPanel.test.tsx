@@ -88,6 +88,20 @@ describe('hội thoại với AI giả lập', () => {
     expect(screen.queryByText('Hello! What do you like?')).toBeNull();
   });
 
+  it('phiên bị thu hồi khi tải lại sẽ xóa nội dung và danh sách buổi', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
+      .mockResolvedValueOnce(response({}, 401)));
+    render(<ConversationPanel />);
+    await screen.findByText('Hello! What do you like?');
+    fill('Another message');
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại hội thoại' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('đăng nhập lại');
+    expect(screen.queryByText('Hello! What do you like?')).toBeNull();
+    expect(screen.queryByLabelText('Buổi hội thoại')).toBeNull();
+    expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
+  });
+
   it('lỗi tải ban đầu cho phép tải lại và phục hồi', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(response([])));
     render(<ConversationPanel />);

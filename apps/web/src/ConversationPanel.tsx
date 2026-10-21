@@ -22,8 +22,14 @@ export function ConversationPanel() {
       const latest = items[0] ? await readConversation(items[0].id, active.signal) : null;
       if (!active.signal.aborted) { setSessions(items); setConversation(latest); setMessage(''); }
     }).catch((error: unknown) => {
-      if (!active.signal.aborted) setMessage(error instanceof ConversationRequestError && error.status === 401
-        ? 'Phiên đã hết hạn. Vui lòng đăng nhập lại.' : 'Không tải được hội thoại. Hãy thử tải lại.');
+      if (!active.signal.aborted) {
+        if (error instanceof ConversationRequestError && error.status === 401) {
+          setConversation(null); setSessions([]); setPending(null); setInput('');
+          setMessage('Phiên đã hết hạn. Vui lòng đăng nhập lại.');
+        } else {
+          setMessage('Không tải được hội thoại. Hãy thử tải lại.');
+        }
+      }
     }).finally(() => {
       if (!active.signal.aborted) { setBusy(false); inFlight.current = false; }
     });
