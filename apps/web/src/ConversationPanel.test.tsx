@@ -1,0 +1,124 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { ConversationPanel } from './ConversationPanel';
+
+const id = '00000000-0000-4000-8000-000000000015';
+const turnId = '00000000-0000-4000-8000-000000000016';
+const summary = { id, createdAt: '2026-10-21T00:00:00.000Z' };
+const turn = { turnId, input: 'Hello!', status: 'replied', answer: 'Hello! What do you like?' };
+const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+const fill = (value = 'Hello!') => fireEvent.change(screen.getByLabelText('Tin nhắn tiếng Anh'), { target: { value } });
+
+describe('hội thoại với AI giả lập', () => {
+  it('tạo buổi, gửi 3 lượt và giữ đúng thứ tự', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response([])).mockResolvedValueOnce(response(summary))
+      .mockImplementation(async (_url: string, init: RequestInit) => {
+        const request = JSON.parse(init.body as string);
+        return response({ ...request, status: 'replied', answer: 'Tell me more.' });
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel />);
+    await screen.findByText('Chọn Buổi mới để bắt đầu.');
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi mới' }));
+    await screen.findByLabelText('Tin nhắn tiếng Anh');
+    for (const input of ['Hello!', 'I like music.', 'I play guitar.']) {
+      fill(input);
+      fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
+      await waitFor(() => expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLTextAreaElement).value).toBe(''));
+    }
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Bạn: Hello!AI giả lập: Tell me more.', 'Bạn: I like music.AI giả lập: Tell me more.', 'Bạn: I play guitar.AI giả lập: Tell me more.',
+    ]);
+    const requests = fetchMock.mock.calls.slice(2).map(([, init]) => JSON.parse(init.body as string));
+    expect(new Set(requests.map((request) => request.turnId)).size).toBe(3);
+  });
+
+  it('tải lại mở buổi gần nhất và hiển thị nội dung đã lưu', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] })));
+    render(<ConversationPanel />);
+    expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('lỗi mạng giữ cùng turnId và nội dung khi thử lại, không gửi kép', async () => {
+    let finish!: (value: Response) => void;
+    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] }))
+      .mockRejectedValueOnce(new TypeError('network'))
+      .mockImplementationOnce((_url: string, init: RequestInit) => new Promise<Response>((resolve) => {
+        finish = () => resolve(response({ ...JSON.parse(init.body as string), status: 'replied', answer: 'Recovered.' }));
+      }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel />);
+    await screen.findByText('Sẵn sàng luyện tập.');
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại cùng lượt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại cùng lượt' }));
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock.mock.calls[2]![1].body).toBe(fetchMock.mock.calls[3]![1].body);
+    await act(async () => { finish(new Response()); });
+    expect(await screen.findByText('Recovered.')).toBeTruthy();
+  });
+
+  it('khôi phục lượt failed sau tải lại bằng đúng ID cũ', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [{ ...turn, status: 'failed', answer: null }] }))
+      .mockResolvedValueOnce(response(turn));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chuẩn bị thử lại' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại cùng lượt' }));
+    expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[2]![1].body)).toEqual({ turnId, input: 'Hello!' });
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('phiên bị thu hồi khi gửi sẽ xóa nội dung và thông báo đăng nhập lại', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
+      .mockResolvedValueOnce(response({}, 401)));
+    render(<ConversationPanel />);
+    await screen.findByText('Hello! What do you like?');
+    fill('Another message');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('đăng nhập lại');
+    expect(screen.queryByText('Hello! What do you like?')).toBeNull();
+  });
+
+  it('phiên bị thu hồi khi tải lại sẽ xóa nội dung và danh sách buổi', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
+      .mockResolvedValueOnce(response({}, 401)));
+    render(<ConversationPanel />);
+    await screen.findByText('Hello! What do you like?');
+    fill('Another message');
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại hội thoại' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('đăng nhập lại');
+    expect(screen.queryByText('Hello! What do you like?')).toBeNull();
+    expect(screen.queryByLabelText('Buổi hội thoại')).toBeNull();
+    expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
+  });
+
+  it('lỗi tải ban đầu cho phép tải lại và phục hồi', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(response([])));
+    render(<ConversationPanel />);
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại hội thoại' }));
+    await screen.findByText('Chọn Buổi mới để bắt đầu.');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('unmount hủy request và không hiển thị phản hồi muộn', async () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => {
+      signal = init.signal!;
+      return new Promise<Response>(() => {});
+    }));
+    const { unmount } = render(<ConversationPanel />);
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+});

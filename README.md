@@ -145,6 +145,12 @@ Tên workflow, job, step, chú thích và thông báo tự viết trong cấu h�
 
 Workflow chỉ báo kết quả kiểm tra; cấu hình bắt buộc Checks trước khi gộp PR thuộc thiết lập bảo vệ nhánh riêng.
 
+## Hội thoại văn bản với AI giả lập (CHAKRA-15)
+
+Sau khi chạy migration và đăng nhập bằng tài khoản thử, dùng mục **Luyện hội thoại** để tạo buổi, gửi tin nhắn tiếng Anh và nhận phản hồi giả lập. Tải lại trang để mở buổi gần nhất hoặc chọn buổi cũ; khi gửi lỗi, dùng **Thử lại cùng lượt**. Không cần khóa API, không gọi dịch vụ có phí. Chỉ dùng dữ liệu giả khi sao lưu chưa sẵn sàng.
+
+Hợp đồng API, cơ chế chống trùng, phục hồi và giới hạn được mô tả trong [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
+
 ## Triển khai lên VPS (CHAKRA-12)
 
 Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. Ảnh container do GitHub Actions build (`.github/workflows/publish-images.yml`, chạy khi gộp vào `main`) và đẩy lên GHCR với thẻ `sha-<7 ký tự commit>`; VPS chỉ `pull`, không build. Chi tiết lựa chọn ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu và khôi phục thuộc CHAKRA-13: **tới khi CHAKRA-13 xong, VPS chỉ dùng tài khoản/dữ liệu giả.**

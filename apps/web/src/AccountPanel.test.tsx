@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import { AccountPanel } from './AccountPanel';
 
+vi.mock('./ConversationPanel', () => ({ ConversationPanel: () => null }));
+
 const profile = () => ({
   user: { id: '00000000-0000-4000-8000-000000000010', username: 'learner_a', createdAt: '2026-10-19T00:00:00.000Z' },
   expiresAt: new Date(Date.now() + 3600000).toISOString(),
