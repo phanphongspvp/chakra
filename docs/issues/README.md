@@ -19,11 +19,12 @@ GitHub issue là nơi duy nhất lưu yêu cầu, trạng thái và bằng chứ
 
 ## Cài và dùng skill
 
-Clone repo, cài công cụ theo [README](../../README.md), mở phiên Codex mới tại repo. Bốn skill được quản lý phiên bản trong `.agents/skills/`, không cần sao chép vào cấu hình cá nhân. Nếu chưa nhận diện skill mới, mở lại phiên; đọc trực tiếp `SKILL.md` không thay thế bằng chứng tự nhận diện.
+Clone repo, cài công cụ theo [README](../../README.md), mở phiên Codex mới tại repo. Năm skill được quản lý phiên bản trong `.agents/skills/`, không cần sao chép vào cấu hình cá nhân. Nếu chưa nhận diện skill mới, mở lại phiên; đọc trực tiếp `SKILL.md` không thay thế bằng chứng tự nhận diện.
 
 - `$deliver-issue`: triển khai issue đã chọn, theo điểm dừng người dùng yêu cầu.
 - `$fix-bug`: tái hiện, tìm nguyên nhân, sửa và kiểm tra trước/sau.
 - `$verify-change`: chạy kiểm chứng và chuẩn bị bằng chứng.
 - `$github-delivery`: chuẩn bị nhánh, bàn giao PR theo quyền đã có và cập nhật issue cuối.
+- [`$chakra-code-review`](../../.agents/skills/chakra-code-review/SKILL.md): review thay đổi Git bằng CLI `ocr`; cần công cụ và nhà cung cấp LLM đã cấu hình.
 
-Chạy `pnpm check:agents` để kiểm tra khai báo bốn skill, liên kết file nội bộ và tên script trong hướng dẫn. Công cụ hỗ trợ frontmatter một dòng (`name`, `description`), đường dẫn liên kết Markdown và lệnh `pnpm <script>`; không đánh giá hành vi agent, anchor hoặc đích web. Khi chạy thử, đối chiếu tình huống thành công/lỗi từ issue GitHub; bằng chứng cuối cũng lưu ở đó.
+Chạy `pnpm check:agents` để kiểm tra khai báo năm skill, liên kết file nội bộ và tên script trong hướng dẫn. Công cụ hỗ trợ frontmatter một dòng (`name`, `description`), đường dẫn liên kết Markdown và lệnh `pnpm <script>`; không đánh giá hành vi agent, anchor hoặc đích web. Khi chạy thử, đối chiếu tình huống thành công/lỗi từ issue GitHub; bằng chứng cuối cũng lưu ở đó.

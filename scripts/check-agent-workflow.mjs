@@ -5,7 +5,7 @@ import { dirname, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-export const skillNames = ['deliver-issue', 'fix-bug', 'verify-change', 'github-delivery'];
+export const skillNames = ['deliver-issue', 'fix-bug', 'verify-change', 'github-delivery', 'chakra-code-review'];
 
 export function checkWorkflow(root) {
   const errors = [];
@@ -59,7 +59,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.error(errors.join('\n'));
       process.exitCode = 1;
     } else {
-      console.log('Đạt: khai báo 4 skill, liên kết file và tên script của quy trình.');
+      console.log('Đạt: khai báo 5 skill, liên kết file và tên script của quy trình.');
     }
   } catch (error) {
     console.error(`Không kiểm tra được quy trình: ${error.message}`);
