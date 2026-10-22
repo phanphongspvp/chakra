@@ -149,6 +149,24 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect((await read(id)).turns.map((turn) => turn.input)).toEqual(['First', 'Second']);
   });
 
+  it('nhiều lượt chờ AI cùng lúc không chiếm hết kết nối database', async () => {
+    await app.close();
+    await openApp({ timeoutMs: 10000 });
+    const sessions = [await create(), await create(), await create(), await create(), await create()];
+    let calls = 0;
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => { open = resolve; });
+    reply.mockImplementation(async (messages, signal) => { calls++; await gate; return fakeConversationProvider.reply(messages, signal); });
+    const pending = sessions.map((id) => Promise.resolve(send(id)));
+    await vi.waitFor(() => expect(calls).toBe(3));
+    // Pool có 5 kết nối: nếu cả 5 lượt cùng giữ kết nối thì yêu cầu đọc sẽ hết giờ chờ.
+    expect((await app.inject({ url: '/conversations', headers: headers() })).statusCode).toBe(200);
+    expect(calls).toBe(3);
+    open();
+    expect((await Promise.all(pending)).map((response) => response.json().status)).toEqual(Array(5).fill('replied'));
+    expect(calls).toBe(5);
+  });
+
   it('lưu lỗi để tải lại, thử lại cùng ID phục hồi mà không tạo lượt mới', async () => {
     const id = await create();
     const turnId = randomUUID();

@@ -23,7 +23,7 @@ export function geminiProvider(config: { apiKey: string; model: string; maxOutpu
         }),
       });
       // 4xx: bị từ chối trước khi xử lý. 5xx/khác: không biết đã xử lý hay chưa → để lỗi thường (chưa xác định).
-      if (response.status >= 400 && response.status < 500) throw new ProviderError('rejected');
+      if (response.status >= 400 && response.status < 500) throw new ProviderError('rejected', response.status);
       if (!response.ok) throw new Error('Nhà cung cấp trả mã trạng thái không mong đợi.');
       // Đọc thân trước: lỗi mạng ở đây là "chưa xác định"; chỉ lỗi cú pháp mới là phản hồi không hợp lệ.
       const raw = await response.text();

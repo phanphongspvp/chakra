@@ -5,7 +5,7 @@ import type { Llm } from './llm.js';
 import { conversationService } from './service.js';
 
 export function registerConversations(app: FastifyInstance, database: Pool, llm?: Llm) {
-  const service = conversationService(database, llm);
+  const service = conversationService(database, app.log, llm);
   // Khai báo sau hook xác thực và plugin auth trên cùng app.
   app.after(() => {
     app.get('/conversations', (request) => service.list(request.authenticatedSession!.user.id));

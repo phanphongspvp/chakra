@@ -1,3 +1,4 @@
+import type { FastifyBaseLogger } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { conversationSchema, conversationSummarySchema, turnSchema, type SendTurn } from '@companion/shared';
 import { buildContext } from './context.js';
@@ -13,6 +14,10 @@ type TurnRow = { turn_id: string; input: string; status: string; answer: string 
 const toTurn = (row: TurnRow) => turnSchema.parse({ turnId: row.turn_id, input: row.input, status: row.status, answer: row.answer });
 
 type Outcome = { status: 'replied'; answer: string; used: number } | { status: 'failed'; used: number } | { status: 'unknown' };
+
+// Mỗi lượt gửi giữ một kết nối suốt lúc chờ khóa buổi và chờ AI. Pool chỉ có 5 kết nối nên giới hạn số lượt này
+// để luôn chừa kết nối cho đăng nhập/đọc; lượt vượt giới hạn chờ trong bộ nhớ, không giữ kết nối.
+const MAX_ACTIVE_SENDS = 3;
 
 async function transact<T>(client: PoolClient, work: () => Promise<T>) {
   await client.query('BEGIN');
@@ -34,8 +39,10 @@ const upsertTurn = (client: PoolClient, sessionId: string, turn: { turnId: strin
      ON CONFLICT (session_id, turn_id) DO UPDATE SET status = EXCLUDED.status, answer = EXCLUDED.answer`,
     [sessionId, turn.turnId, turn.input, turn.status, turn.answer]);
 
-export function conversationService(database: Pool, llm: Llm = createLlm({})) {
+export function conversationService(database: Pool, log: FastifyBaseLogger, llm: Llm = createLlm({})) {
   const { provider, config } = llm;
+  let activeSends = 0;
+  const waitingSends: (() => void)[] = [];
 
   async function list(userId: string) {
     const result = await database.query<{ id: string; created_at: Date }>(
@@ -74,10 +81,18 @@ export function conversationService(database: Pool, llm: Llm = createLlm({})) {
       ]);
       const answer = reply.text.trim();
       const used = reply.tokens !== undefined && Number.isInteger(reply.tokens) && reply.tokens >= 0 ? reply.tokens : reserved;
-      if (answer.length < 1 || answer.length > 2000) return { status: 'failed', used };
+      if (answer.length < 1 || answer.length > 2000) {
+        log.warn({ llm: { reason: 'invalid' } }, 'Nhà cung cấp AI không trả kết quả dùng được.');
+        return { status: 'failed', used };
+      }
       return { status: 'replied', answer, used };
     } catch (error) {
-      if (error instanceof ProviderError) return { status: 'failed', used: error.kind === 'rejected' ? 0 : reserved };
+      if (error instanceof ProviderError) {
+        log.warn({ llm: { reason: error.kind, status: error.status } }, 'Nhà cung cấp AI không trả kết quả dùng được.');
+        return { status: 'failed', used: error.kind === 'rejected' ? 0 : reserved };
+      }
+      // Chỉ ghi loại lỗi, không ghi thông điệp: có thể chứa dữ liệu từ nhà cung cấp.
+      log.warn({ llm: { reason: controller.signal.aborted ? 'timeout' : 'error' } }, 'Không rõ nhà cung cấp AI đã xử lý lượt chưa.');
       return { status: 'unknown' };
     } finally {
       clearTimeout(timer);
@@ -127,6 +142,18 @@ export function conversationService(database: Pool, llm: Llm = createLlm({})) {
   }
 
   async function send(userId: string, sessionId: string, request: SendTurn) {
+    if (activeSends < MAX_ACTIVE_SENDS) activeSends++;
+    else await new Promise<void>((resolve) => waitingSends.push(resolve));
+    try {
+      return await sendWithConnection(userId, sessionId, request);
+    } finally {
+      // Chuyển thẳng chỗ cho lượt đang chờ, nếu có.
+      const next = waitingSends.shift();
+      if (next) next(); else activeSends--;
+    }
+  }
+
+  async function sendWithConnection(userId: string, sessionId: string, request: SendTurn) {
     const client = await database.connect();
     let broken = false;
     try {

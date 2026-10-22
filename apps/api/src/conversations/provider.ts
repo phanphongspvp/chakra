@@ -7,7 +7,7 @@ export type ProviderReply = { text: string; tokens?: number };
 // rejected: nhà cung cấp từ chối rõ ràng, không có kết quả/phí. invalid: đã xử lý nhưng phản hồi không dùng được.
 // Mọi lỗi khác (mạng, timeout, 5xx) là "chưa xác định" và không được tự thử lại.
 export class ProviderError extends Error {
-  constructor(public kind: 'rejected' | 'invalid') { super(`Lỗi nhà cung cấp: ${kind}.`); }
+  constructor(public kind: 'rejected' | 'invalid', public status?: number) { super(`Lỗi nhà cung cấp: ${kind}.`); }
 }
 
 export interface ConversationProvider {

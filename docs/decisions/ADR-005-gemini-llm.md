@@ -35,12 +35,16 @@
 | --- | --- | --- |
 | Có kết quả hợp lệ | `replied` | Trả kết quả đã lưu, không gọi lại |
 | HTTP 4xx (từ chối rõ ràng) | `failed` | Được gọi lại (chắc chắn chưa có kết quả/phí) |
-| Phản hồi không hợp lệ (không phải JSON, rỗng, bị chặn, quá 2000 ký tự) | `failed`, tính mức giữ chỗ | Được gọi lại (người dùng chủ động gửi) |
+| Phản hồi không hợp lệ (không phải JSON, rỗng, bị chặn, quá 2000 ký tự) | `failed`, tính số token thực tế nếu nhà cung cấp báo, nếu không thì mức giữ chỗ | Được gọi lại (người dùng chủ động gửi) |
 | Hết giờ, lỗi mạng, 5xx, lỗi không phân loại được | `unknown`, giữ chỗ vẫn chưa chốt | Trả `unknown`, **không gọi lại**; người dùng gửi tin mới với `turnId` mới |
 | Tiến trình dừng giữa chừng | Lần gửi lại thấy giữ chỗ chưa chốt → ghi `unknown` | Như trên |
 | Vượt hạn mức | Không lưu gì (HTTP 429) | Gửi lại sau khi có hạn mức |
 
 Không có tự thử lại ở backend. Lượt đang xử lý giữ khóa advisory theo buổi, nên gửi đồng thời cùng `turnId` chỉ gọi nhà cung cấp một lần và các lượt khác của buổi chờ tới lượt. Khóa này không giữ giao dịch mở trong lúc chờ AI (khác thiết kế giả lập của CHAKRA-15).
+
+Mỗi lượt gửi vẫn giữ một kết nối PostgreSQL suốt lúc chờ khóa và chờ AI. Vì pool chỉ có 5 kết nối, mỗi tiến trình API cho tối đa 3 lượt gửi giữ kết nối cùng lúc; lượt thứ 4 trở đi chờ trong bộ nhớ (không giữ kết nối), nên đăng nhập và đọc hội thoại vẫn còn kết nối.
+
+Mỗi lần nhà cung cấp không trả kết quả dùng được, backend ghi log mức `warn` chỉ gồm loại lỗi (`rejected`, `invalid`, `timeout`, `error`) và mã HTTP nếu có; không ghi nội dung hội thoại, thông điệp lỗi của nhà cung cấp hoặc khóa.
 
 ## Giới hạn đã biết và chưa kiểm chứng
 
