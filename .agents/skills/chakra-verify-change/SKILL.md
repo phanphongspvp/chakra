@@ -1,5 +1,5 @@
 ---
-name: verify-change
+name: chakra-verify-change
 description: Kiểm chứng thay đổi trong AI Speaking Companion bằng bốn lệnh gốc, kiểm tra theo rủi ro và báo cáo bằng chứng trung thực; dùng độc lập hoặc trước review và bàn giao issue/sửa lỗi.
 ---
 

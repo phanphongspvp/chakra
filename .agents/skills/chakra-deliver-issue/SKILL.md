@@ -1,5 +1,5 @@
 ---
-name: deliver-issue
+name: chakra-deliver-issue
 description: Triển khai issue đã được người dùng chọn và cho phép trong AI Speaking Companion, từ đối chiếu yêu cầu đến kiểm chứng, review và bàn giao theo quyền đã có; dùng cho yêu cầu làm issue hoặc làm đến PR nháp.
 ---
 
@@ -9,10 +9,10 @@ description: Triển khai issue đã được người dùng chọn và cho phé
 
 1. Đọc [AGENTS.md](../../../AGENTS.md), [blueprint](../../../docs/product/PROJECT-BLUEPRINT.md), [kiến trúc](../../../docs/architecture/ARCHITECTURE.md), issue GitHub và đặc tả/ADR liên quan. Giữ quyền và công việc đã chọn khi tiếp tục phiên.
 2. Giữ liên kết ngắn `AC → file → cách kiểm chứng → kết quả` trong ngữ cảnh phiên để bàn giao cuối; không tạo hồ sơ Markdown cục bộ hoặc tự cập nhật GitHub giữa chừng. Nêu giả định nhỏ, kế hoạch và phụ thuộc; mâu thuẫn lớn về quyết định đã duyệt cần đề xuất cụ thể/ADR và người dùng giải quyết trước phần phụ thuộc.
-3. Dùng bước chuẩn bị của [github-delivery](../github-delivery/SKILL.md) để kiểm tra repo, thay đổi đang có, nhánh gốc và nhánh/PR cần tiếp tục. Chưa cần quyền push để tạo nhánh trên máy.
+3. Dùng bước chuẩn bị của [chakra-github-delivery](../chakra-github-delivery/SKILL.md) để kiểm tra repo, thay đổi đang có, nhánh gốc và nhánh/PR cần tiếp tục. Chưa cần quyền push để tạo nhánh trên máy.
 4. Triển khai nhỏ, đúng tiêu chí nghiệm thu. Không sửa phần ngoài issue hoặc tự mở việc kế tiếp.
-5. Dùng [verify-change](../verify-change/SKILL.md); sửa lỗi ngăn nghiệm thu trong phạm vi rồi chạy lại phần liên quan. Review toàn bộ diff theo AC, kiến trúc, bảo mật/quyền riêng tư và nguy cơ ảnh hưởng chức năng khác. Dùng công cụ review có sẵn của phiên (ưu tiên chế độ không gọi mô hình bên ngoài, như OCR delegate nếu có); không cài hệ thống mới. Nếu không có, tự review và ghi rõ giới hạn. Ghi phát hiện với `file:dòng`, tác động và cách kiểm chứng; không có phát hiện thì ghi phạm vi file đã đọc.
-6. Khi kiểm chứng/review đạt, dùng [github-delivery](../github-delivery/SKILL.md) theo quyền đã có. Nếu chỉ được làm trên máy, bàn giao diff và bằng chứng cụ thể trước khi hỏi quyền commit/push/PR.
+5. Dùng [chakra-verify-change](../chakra-verify-change/SKILL.md); sửa lỗi ngăn nghiệm thu trong phạm vi rồi chạy lại phần liên quan. Review toàn bộ diff theo AC, kiến trúc, bảo mật/quyền riêng tư và nguy cơ ảnh hưởng chức năng khác. Dùng công cụ review có sẵn của phiên (ưu tiên chế độ không gọi mô hình bên ngoài, như OCR delegate nếu có); không cài hệ thống mới. Nếu không có, tự review và ghi rõ giới hạn. Ghi phát hiện với `file:dòng`, tác động và cách kiểm chứng; không có phát hiện thì ghi phạm vi file đã đọc.
+6. Khi kiểm chứng/review đạt, dùng [chakra-github-delivery](../chakra-github-delivery/SKILL.md) theo quyền đã có. Nếu chỉ được làm trên máy, bàn giao diff và bằng chứng cụ thể trước khi hỏi quyền commit/push/PR.
 7. Thực hiện bước cập nhật issue cuối bắt buộc trong [AGENTS.md](../../../AGENTS.md), kể cả khi chỉ làm trên máy hoặc còn trở ngại; sau đó báo kết quả và yêu cầu người dùng review.
 
 **Đầu ra:** thay đổi đúng phạm vi, bảng AC có bằng chứng, kết quả kiểm tra/review, nhánh/PR nếu đã thực hiện và giới hạn còn lại; yêu cầu người dùng review. Chỉ ghi “chờ review”, không tự chấp nhận hay đóng issue.

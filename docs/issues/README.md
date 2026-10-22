@@ -14,17 +14,17 @@ GitHub issue là nơi duy nhất lưu yêu cầu, trạng thái và bằng chứ
 
 - Nhánh gốc lấy từ GitHub. Nhánh công việc: `<feat|fix|docs|chore>/<mã-issue-viết-thường>-<mô-tả-ngắn>`, ví dụ `chore/dev-001-agent-workflow`.
 - Commit tuân theo [quy tắc commit](../COMMIT-RULES.md): tiêu đề ngắn gọn bằng tiếng Anh, tiền tố theo ticket hoặc loại thay đổi. Không thêm hậu tố `by <agent name>` vào tiêu đề. Agent thực hiện thì có trailer `AI-Model: <model>`, không cần email agent; giữ Author của dev. Dev tự làm không thêm `by` và không cần `AI-Model`. Chỉ stage đường dẫn thuộc phạm vi đã review.
-- PR tiếng Việt dùng [mẫu chung](../../.github/pull_request_template.md), tóm tắt ngắn và dẫn tới issue. Nội dung truyền trực tiếp qua stdin (`--body-file -`), không soạn file nháp cục bộ. Chi tiết thuộc [github-delivery](../../.agents/skills/github-delivery/SKILL.md).
+- PR tiếng Việt dùng [mẫu chung](../../.github/pull_request_template.md), tóm tắt ngắn và dẫn tới issue. Nội dung truyền trực tiếp qua stdin (`--body-file -`), không soạn file nháp cục bộ. Chi tiết thuộc [chakra-github-delivery](../../.agents/skills/chakra-github-delivery/SKILL.md).
 - Chạy thử không ghi bên ngoài: chỉ đọc và trình bày kế hoạch qua chat, không commit/push hay tạo/cập nhật issue/PR. Ghi rõ bước cập nhật cuối chưa thực hiện trong chế độ này.
 
 ## Cài và dùng skill
 
 Clone repo, cài công cụ theo [README](../../README.md), mở phiên Codex mới tại repo. Năm skill được quản lý phiên bản trong `.agents/skills/`, không cần sao chép vào cấu hình cá nhân. Nếu chưa nhận diện skill mới, mở lại phiên; đọc trực tiếp `SKILL.md` không thay thế bằng chứng tự nhận diện.
 
-- `$deliver-issue`: triển khai issue đã chọn, theo điểm dừng người dùng yêu cầu.
-- `$fix-bug`: tái hiện, tìm nguyên nhân, sửa và kiểm tra trước/sau.
-- `$verify-change`: chạy kiểm chứng và chuẩn bị bằng chứng.
-- `$github-delivery`: chuẩn bị nhánh, bàn giao PR theo quyền đã có và cập nhật issue cuối.
+- `$chakra-deliver-issue`: triển khai issue đã chọn, theo điểm dừng người dùng yêu cầu.
+- `$chakra-fix-bug`: tái hiện, tìm nguyên nhân, sửa và kiểm tra trước/sau.
+- `$chakra-verify-change`: chạy kiểm chứng và chuẩn bị bằng chứng.
+- `$chakra-github-delivery`: chuẩn bị nhánh, bàn giao PR theo quyền đã có và cập nhật issue cuối.
 - [`$chakra-code-review`](../../.agents/skills/chakra-code-review/SKILL.md): review thay đổi Git bằng CLI `ocr`; cần công cụ và nhà cung cấp LLM đã cấu hình.
 
 Chạy `pnpm check:agents` để kiểm tra khai báo năm skill, liên kết file nội bộ và tên script trong hướng dẫn. Công cụ hỗ trợ frontmatter một dòng (`name`, `description`), đường dẫn liên kết Markdown và lệnh `pnpm <script>`; không đánh giá hành vi agent, anchor hoặc đích web. Khi chạy thử, đối chiếu tình huống thành công/lỗi từ issue GitHub; bằng chứng cuối cũng lưu ở đó.

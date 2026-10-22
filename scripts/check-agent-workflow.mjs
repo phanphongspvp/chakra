@@ -5,7 +5,7 @@ import { dirname, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-export const skillNames = ['deliver-issue', 'fix-bug', 'verify-change', 'github-delivery', 'chakra-code-review'];
+export const skillNames = ['chakra-deliver-issue', 'chakra-fix-bug', 'chakra-verify-change', 'chakra-github-delivery', 'chakra-code-review'];
 
 export function checkWorkflow(root) {
   const errors = [];

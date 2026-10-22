@@ -20,13 +20,13 @@ test('quy trình đầy đủ có thể kiểm tra trong bản sao độc lập'
 });
 
 test('phát hiện skill bị thiếu', () => {
-  rmSync(resolve(fixture, '.agents/skills/fix-bug/SKILL.md'));
-  assert.ok(checkWorkflow(fixture).some((error) => error.includes('fix-bug/SKILL.md: thiếu file')));
+  rmSync(resolve(fixture, '.agents/skills/chakra-fix-bug/SKILL.md'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('chakra-fix-bug/SKILL.md: thiếu file')));
 });
 
 test('phát hiện khai báo tên skill không khớp thư mục', () => {
-  const path = resolve(fixture, '.agents/skills/deliver-issue/SKILL.md');
-  writeFileSync(path, readFileSync(path, 'utf8').replace('name: deliver-issue', 'name: wrong-name'));
+  const path = resolve(fixture, '.agents/skills/chakra-deliver-issue/SKILL.md');
+  writeFileSync(path, readFileSync(path, 'utf8').replace('name: chakra-deliver-issue', 'name: wrong-name'));
   assert.ok(checkWorkflow(fixture).some((error) => error.includes('name/description')));
 });
 

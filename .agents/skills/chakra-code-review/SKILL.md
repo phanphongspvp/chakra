@@ -81,7 +81,7 @@ Nếu không còn phát hiện critical/high/medium đã xác minh, ghi rõ đi�
 
 Nếu người dùng yêu cầu review và sửa, thực hiện các sửa đổi rõ ràng trong phạm vi đã cấp; ưu tiên critical/high/medium. Nếu chỉ yêu cầu review, báo cáo và xin quyền trước khi sửa. Với thay đổi có nhiều cách hiểu hoặc ảnh hưởng quyết định sản phẩm, trình bày điểm cần người dùng quyết định.
 
-Kiểm chứng bản sửa theo [verify-change](../verify-change/SKILL.md); commit/push/PR theo [github-delivery](../github-delivery/SKILL.md) khi đã được phép. Không tự coi đề xuất của OCR là bằng chứng bản sửa đúng.
+Kiểm chứng bản sửa theo [chakra-verify-change](../chakra-verify-change/SKILL.md); commit/push/PR theo [chakra-github-delivery](../chakra-github-delivery/SKILL.md) khi đã được phép. Không tự coi đề xuất của OCR là bằng chứng bản sửa đúng.
 
 ## Quy tắc review riêng
 

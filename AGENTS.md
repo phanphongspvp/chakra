@@ -5,7 +5,7 @@
 ## Bắt đầu và giữ phạm vi công việc
 
 - Chọn issue GitHub theo yêu cầu người dùng và [hướng dẫn](docs/issues/README.md); xác định quyền triển khai, phụ thuộc và điểm dừng. Giữ issue hiện tại qua các lần tiếp tục; không tự chọn việc tiếp theo.
-- Triển khai issue: dùng [deliver-issue](.agents/skills/deliver-issue/SKILL.md). Sửa lỗi: dùng [fix-bug](.agents/skills/fix-bug/SKILL.md). Hai luồng dùng chung [verify-change](.agents/skills/verify-change/SKILL.md) và [github-delivery](.agents/skills/github-delivery/SKILL.md).
+- Triển khai issue: dùng [chakra-deliver-issue](.agents/skills/chakra-deliver-issue/SKILL.md). Sửa lỗi: dùng [chakra-fix-bug](.agents/skills/chakra-fix-bug/SKILL.md). Hai luồng dùng chung [chakra-verify-change](.agents/skills/chakra-verify-change/SKILL.md) và [chakra-github-delivery](.agents/skills/chakra-github-delivery/SKILL.md).
 - Mặc định một agent thực hiện. Review bằng công cụ đã có trong phiên; không thêm hệ thống review hoặc bắt buộc agent phụ.
 - GitHub issue là nơi lưu yêu cầu, trạng thái và kết quả công việc. Không tạo bản issue, báo cáo tiến độ hoặc bản nháp PR bằng Markdown cục bộ. Tài liệu sản phẩm/kiến trúc và hướng dẫn dùng lại vẫn được quản lý trong repo.
 - Trong quá trình làm, chỉ cập nhật issue/PR khi người dùng yêu cầu; giữ ghi chú kiểm chứng trong ngữ cảnh phiên và trao đổi tiến độ qua chat.
@@ -18,7 +18,7 @@
 - Viết bằng tiếng Việt đối với: trao đổi với người dùng, quy tắc cho agent, tài liệu, yêu cầu, tiêu chí nghiệm thu, tiêu đề/nội dung issue, PR, báo cáo kiểm tra và chú thích giải thích trong mã nguồn.
 - **Thông điệp commit dùng tiếng Anh**, ngắn gọn theo [quy tắc commit](docs/COMMIT-RULES.md): thuộc ticket dùng `[CHAKRA-X]`, ngoài ticket dùng tiền tố hiện có. Không thêm hậu tố `by <agent name>` vào tiêu đề. Agent thực hiện thì thêm trailer `AI-Model: <model>` đúng model đã dùng, không cần email của agent; giữ Author của dev. Dev tự làm không thêm `by` và không cần `AI-Model`. Không sửa lại lịch sử commit chỉ để áp dụng quy tắc mới.
 - **Cấu hình CI dùng tiếng Anh**, gồm tên workflow, job, step, chú thích và thông báo tự viết trong workflow. Tài liệu hướng dẫn CI, issue, PR và trao đổi vẫn dùng tiếng Việt; giữ nguyên log do công cụ sinh ra.
-- Giữ nguyên tên sản phẩm/thư viện, định danh trong mã, tên biến, khóa dữ liệu, tên file/đường dẫn, mã issue, tên skill, lệnh và cú pháp mà công cụ yêu cầu. Ví dụ: `GET /health`, `status`, `pnpm test`, `SKILL.md`, `deliver-issue`.
+- Giữ nguyên tên sản phẩm/thư viện, định danh trong mã, tên biến, khóa dữ liệu, tên file/đường dẫn, mã issue, tên skill, lệnh và cú pháp mà công cụ yêu cầu. Ví dụ: `GET /health`, `status`, `pnpm test`, `SKILL.md`, `chakra-deliver-issue`.
 - Với lỗi hoặc kết quả từ công cụ, giữ nguyên phần trích dẫn cần đối chiếu và giải thích ý nghĩa bằng tiếng Việt. Khi dẫn tài liệu tiếng Anh, tóm tắt thông tin cần dùng bằng tiếng Việt.
 - Nội dung luyện tiếng Anh trong sản phẩm tuân theo thiết kế bài học; không tự dịch phần hội thoại/bài tập tiếng Anh chỉ vì quy tắc ngôn ngữ của repo.
 - Không coi việc dịch tài liệu là thay đổi quyết định sản phẩm, kiến trúc, phạm vi hay trạng thái phê duyệt.
