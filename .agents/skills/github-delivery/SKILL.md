@@ -1,6 +1,7 @@
 ---
 name: github-delivery
 description: Chuẩn bị nhánh và bàn giao thay đổi của AI Speaking Companion bằng Git/GitHub CLI; commit, push và tạo hoặc cập nhật PR nháp khi đã được cho phép, hoặc chạy thử không ghi bên ngoài.
+disable-model-invocation: true
 ---
 
 # Bàn giao GitHub
