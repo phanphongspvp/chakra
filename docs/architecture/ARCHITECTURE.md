@@ -53,6 +53,10 @@ Với **M1-001**, chỉ triển khai `apps/web`, `apps/api`, `packages/shared`, 
 
 Backend có lớp lưu trữ người dùng trong `apps/api/src/db/`, migration SQL trong `apps/api/migrations/`. PostgreSQL phát triển chạy bằng `infra/compose.yaml`; CI dùng database tạm. Chi tiết schema, công cụ, giới hạn và quy trình cập nhật ở [ADR-002](../decisions/ADR-002-postgresql.md), đang chờ review. Đăng nhập và dữ liệu học tập vẫn thuộc issue sau.
 
+## LLM cho hội thoại văn bản — CHAKRA-16
+
+Backend gọi LLM qua giao diện `ConversationProvider`; nhà cung cấp đầu tiên là Gemini 2.5 Flash-Lite ([ADR-005](../decisions/ADR-005-gemini-llm.md), đề xuất thay đổi so với blueprint 5.2, chờ review). Hạn mức được giữ chỗ và commit trước mỗi lần gọi; kết quả chưa xác định không bao giờ tự thử lại.
+
 ## Quy tắc phụ thuộc
 
 Đăng nhập riêng của CHAKRA-10 dùng tài khoản do CLI cấp, Argon2id và phiên PostgreSQL; [ADR-003](../decisions/ADR-003-private-login.md) mô tả lựa chọn đã thống nhất và chi tiết chờ review. Backend xác định người dùng từ cookie phiên; `/auth/me` chỉ đọc hồ sơ của người trong phiên. Các tài nguyên học tập sau phải giới hạn truy vấn theo chủ sở hữu đã xác thực.

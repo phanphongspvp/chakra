@@ -1,13 +1,27 @@
-// Chỉ giả lập; không có SDK, khóa hoặc lời gọi mạng tới nhà cung cấp.
-export interface ConversationProvider {
-  reply(input: string, signal: AbortSignal): Promise<string>;
+import { estimateTokens } from './context.js';
+
+export type ChatMessage = { role: 'user' | 'assistant'; content: string };
+// tokens: mức dùng thực tế nếu nhà cung cấp báo; thiếu thì dùng mức đã giữ chỗ.
+export type ProviderReply = { text: string; tokens?: number };
+
+// rejected: nhà cung cấp từ chối rõ ràng, không có kết quả/phí. invalid: đã xử lý nhưng phản hồi không dùng được.
+// Mọi lỗi khác (mạng, timeout, 5xx) là "chưa xác định" và không được tự thử lại.
+export class ProviderError extends Error {
+  constructor(public kind: 'rejected' | 'invalid') { super(`Lỗi nhà cung cấp: ${kind}.`); }
 }
 
+export interface ConversationProvider {
+  reply(messages: ChatMessage[], signal: AbortSignal): Promise<ProviderReply>;
+}
+
+// Chỉ giả lập; không có SDK, khóa hoặc lời gọi mạng tới nhà cung cấp.
 export const fakeConversationProvider: ConversationProvider = {
-  async reply(input, signal) {
+  async reply(messages, signal) {
     signal.throwIfAborted();
-    return input.toLowerCase().includes('hello')
+    const input = messages.at(-1)?.content ?? '';
+    const text = input.toLowerCase().includes('hello')
       ? 'Hello! What do you like to do in your free time?'
       : 'That sounds interesting. Can you tell me a little more?';
+    return { text, tokens: messages.reduce((sum, message) => sum + estimateTokens(message.content), estimateTokens(text)) };
   },
 };

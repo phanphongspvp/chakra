@@ -1,11 +1,11 @@
 import { conversationIdSchema, createConversationSchema, sendTurnSchema } from '@companion/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import type { ConversationProvider } from './provider.js';
+import type { Llm } from './llm.js';
 import { conversationService } from './service.js';
 
-export function registerConversations(app: FastifyInstance, database: Pool, provider?: ConversationProvider) {
-  const service = conversationService(database, provider);
+export function registerConversations(app: FastifyInstance, database: Pool, llm?: Llm) {
+  const service = conversationService(database, llm);
   // Khai báo sau hook xác thực và plugin auth trên cùng app.
   app.after(() => {
     app.get('/conversations', (request) => service.list(request.authenticatedSession!.user.id));

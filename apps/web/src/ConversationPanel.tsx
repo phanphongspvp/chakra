@@ -48,6 +48,8 @@ export function ConversationPanel() {
         if (error instanceof ConversationRequestError && error.status === 401) {
           setConversation(null); setSessions([]); setPending(null); setInput('');
           setMessage('Phiên đã hết hạn. Vui lòng đăng nhập lại.');
+        } else if (error instanceof ConversationRequestError && error.status === 429) {
+          setMessage('Đã hết hạn mức sử dụng AI. Hãy thử lại sau.');
         } else {
           setMessage('Không thể xử lý. Hãy thử lại với cùng lượt hoặc tải lại hội thoại.');
         }
@@ -69,7 +71,12 @@ export function ConversationPanel() {
         ? conversation.turns.map((item) => item.turnId === result.turnId ? result : item)
         : [...conversation.turns, result] });
       if (result.status === 'replied') { setPending(null); setInput(''); }
-      else setMessage('AI giả lập chưa trả lời được. Bạn có thể thử lại cùng lượt.');
+      else if (result.status === 'unknown') {
+        // Không gửi lại cùng ID: có thể lần trước đã được xử lý và tính phí. Giữ nội dung để gửi như tin mới.
+        setPending(null);
+        setMessage('Chưa rõ AI đã xử lý lượt này chưa. Để tránh tính phí hai lần, hãy gửi lại như một tin nhắn mới.');
+      }
+      else setMessage('AI chưa trả lời được. Bạn có thể thử lại cùng lượt.');
     });
   }
 
@@ -77,7 +84,7 @@ export function ConversationPanel() {
   return (
     <section className="status-card conversation-card" aria-labelledby="conversation-title">
       <h2 id="conversation-title">Luyện hội thoại</h2>
-      <p className="status-detail">Bản thử dùng AI giả lập. Chỉ nhập nội dung luyện tập giả.</p>
+      <p className="status-detail">Bản thử. Chỉ nhập nội dung luyện tập giả, không nhập thông tin cá nhân.</p>
       <div className="conversation-actions">
         <button type="button" disabled={busy || !!pending} onClick={() => {
           void operate(async (signal) => {
@@ -109,7 +116,7 @@ export function ConversationPanel() {
         <ol className="conversation-turns" aria-label="Nội dung hội thoại">
           {conversation.turns.map((turn) => <li key={turn.turnId}>
             <p><strong>Bạn:</strong> {turn.input}</p>
-            {turn.status === 'replied' ? <p><strong>AI giả lập:</strong> {turn.answer}</p> : <>
+            {turn.status === 'replied' ? <p><strong>AI:</strong> {turn.answer}</p> : turn.status === 'unknown' ? <p>Chưa rõ kết quả lượt này; hãy gửi như tin nhắn mới.</p> : <>
               <p>Lượt này chưa có câu trả lời.</p>
               <button type="button" disabled={busy || !!pending} onClick={() => {
                 setPending({ turnId: turn.turnId, input: turn.input }); setInput(turn.input);
