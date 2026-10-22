@@ -1,6 +1,7 @@
 ---
 name: chakra-deliver-issue
 description: Triển khai issue đã được người dùng chọn và cho phép trong AI Speaking Companion, từ đối chiếu yêu cầu đến kiểm chứng, review và bàn giao theo quyền đã có; dùng cho yêu cầu làm issue hoặc làm đến PR nháp.
+argument-hint: "[mã issue, ví dụ #15]"
 ---
 
 # Triển khai issue

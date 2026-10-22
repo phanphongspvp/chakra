@@ -1,6 +1,7 @@
 ---
 name: chakra-fix-bug
 description: Tái hiện, tìm nguyên nhân và sửa lỗi của issue đang chọn trong AI Speaking Companion; dùng khi có lỗi, hồi quy hoặc kiểm thử thất bại, rồi dùng lại kiểm chứng và bàn giao chung.
+argument-hint: "[mã issue hoặc mô tả lỗi]"
 ---
 
 # Sửa lỗi

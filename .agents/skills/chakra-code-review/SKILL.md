@@ -1,6 +1,7 @@
 ---
 name: chakra-code-review
 description: Review thay đổi Git trong Chakra bằng CLI ocr của alibaba/open-code-review; dùng khi review mã, PR, commit, thay đổi staged/unstaged hoặc so sánh nhánh, và sửa phát hiện khi người dùng yêu cầu.
+argument-hint: "[PR, commit hoặc nhánh cần review]"
 license: Apache-2.0
 metadata:
   author: alibaba
