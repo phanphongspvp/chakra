@@ -151,6 +151,10 @@ Sau khi chạy migration và đăng nhập bằng tài khoản thử, dùng mụ
 
 Hợp đồng API, cơ chế chống trùng, phục hồi và giới hạn được mô tả trong [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
 
+### Dùng Gemini thay bản giả lập (CHAKRA-16)
+
+Mặc định `LLM_PROVIDER=fake`. Để thử Gemini trên máy, đặt `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` trong `.env` (file này không được commit), rồi khởi động lại `pnpm dev`. Model, giới hạn token, timeout, hạn mức theo ngày, cách tính chi phí và hành vi lỗi nằm trong [ADR-005](docs/decisions/ADR-005-gemini-llm.md). CI và `pnpm test`/`pnpm test:integration` chỉ dùng nhà cung cấp giả lập; gọi Gemini thật cần quyền riêng. Chỉ nhập nội dung luyện tập giả cho đến khi điều khoản dữ liệu gói miễn phí được xác minh.
+
 ## Triển khai lên VPS (CHAKRA-12)
 
 Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. Ảnh container do GitHub Actions build (`.github/workflows/publish-images.yml`, chạy khi gộp vào `main`) và đẩy lên GHCR với thẻ `sha-<7 ký tự commit>`; VPS chỉ `pull`, không build. Chi tiết lựa chọn ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu và khôi phục thuộc CHAKRA-13: **tới khi CHAKRA-13 xong, VPS chỉ dùng tài khoản/dữ liệu giả.**

@@ -11,6 +11,8 @@ describe('hợp đồng hội thoại', () => {
   it('trạng thái thất bại không có answer, trạng thái replied phải có answer', () => {
     expect(turnSchema.safeParse({ turnId, input: 'Hi', status: 'failed', answer: null }).success).toBe(true);
     expect(turnSchema.safeParse({ turnId, input: 'Hi', status: 'replied', answer: null }).success).toBe(false);
+    expect(turnSchema.safeParse({ turnId, input: 'Hi', status: 'unknown', answer: null }).success).toBe(true);
+    expect(turnSchema.safeParse({ turnId, input: 'Hi', status: 'unknown', answer: 'x' }).success).toBe(false);
     expect(conversationSchema.safeParse({ id: turnId, createdAt: 'invalid', turns: [] }).success).toBe(false);
   });
 });

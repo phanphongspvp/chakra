@@ -1,6 +1,7 @@
 import { buildApp } from './app.js';
 import { openDatabase } from './db/database.js';
 import { authConfig } from './auth/config.js';
+import { createLlm } from './conversations/llm.js';
 
 let app: ReturnType<typeof buildApp> | undefined;
 
@@ -11,6 +12,7 @@ try {
   }
 
   const config = authConfig();
+  const llm = createLlm();
   const database = await openDatabase(process.env.DATABASE_URL, () => {
     app?.log.error('Kết nối PostgreSQL nhàn rỗi bị lỗi.');
   });
@@ -21,7 +23,7 @@ try {
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
       serializers: { req: (request) => ({ method: request.method }) },
     },
-  }, database, config);
+  }, database, config, llm);
   app = server;
   await server.listen({ port, host: process.env.API_HOST ?? '127.0.0.1' });
 

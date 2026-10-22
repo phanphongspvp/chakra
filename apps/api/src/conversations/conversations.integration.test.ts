@@ -9,7 +9,8 @@ import { provisionAccount } from '../auth/accounts.js';
 import { tokenHash } from '../auth/service.js';
 import { databaseUrl, openDatabase } from '../db/database.js';
 import { migrate } from '../db/migrate.js';
-import { fakeConversationProvider } from './provider.js';
+import { llmConfig } from './llm.js';
+import { fakeConversationProvider, ProviderError } from './provider.js';
 
 const base = new URL(databaseUrl(process.env.TEST_DATABASE_URL));
 if (!base.pathname.endsWith('_test')) throw new Error('TEST_DATABASE_URL phải có hậu tố _test.');
@@ -42,11 +43,12 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect(response.headers['cache-control']).toBe('no-store');
     return conversationSchema.parse(response.json());
   };
-  const openApp = async () => {
+  const openApp = async (overrides: Partial<ReturnType<typeof llmConfig>> = {}) => {
     const stream = new Writable({ write(chunk, _encoding, done) { logs += chunk.toString(); done(); } });
     app = buildApp({ logger: { stream, serializers: { req: (request) => ({ method: request.method }) },
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } },
-    await openDatabase(isolated.href), authConfig({ APP_ORIGIN: origin }), { reply });
+    await openDatabase(isolated.href), authConfig({ APP_ORIGIN: origin }),
+    { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 300, ...overrides } });
     await app.ready();
   };
 
@@ -66,7 +68,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     }
     [cookieA, cookieB] = cookies as [string, string];
   }, 15000);
-  beforeEach(async () => { logs = ''; reply.mockReset().mockImplementation(fakeConversationProvider.reply); await openApp(); });
+  beforeEach(async () => { await database.query('DELETE FROM llm_usage'); logs = ''; reply.mockReset().mockImplementation(fakeConversationProvider.reply); await openApp(); });
   afterEach(async () => { await app?.close(); });
   afterAll(async () => {
     await database?.end();
@@ -136,7 +138,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     let started!: () => void;
     let finish!: (value: string) => void;
     const entered = new Promise<void>((resolve) => { started = resolve; });
-    reply.mockImplementationOnce(() => { started(); return new Promise<string>((resolve) => { finish = resolve; }); });
+    reply.mockImplementationOnce(() => { started(); return new Promise((resolve) => { finish = (text) => resolve({ text }); }); });
     const first = send(id, randomUUID(), 'First');
     // inject là thenable; khởi chạy trước khi chờ provider.
     const firstResult = Promise.resolve(first);
@@ -147,10 +149,28 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect((await read(id)).turns.map((turn) => turn.input)).toEqual(['First', 'Second']);
   });
 
+  it('nhiều lượt chờ AI cùng lúc không chiếm hết kết nối database', async () => {
+    await app.close();
+    await openApp({ timeoutMs: 10000 });
+    const sessions = [await create(), await create(), await create(), await create(), await create()];
+    let calls = 0;
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => { open = resolve; });
+    reply.mockImplementation(async (messages, signal) => { calls++; await gate; return fakeConversationProvider.reply(messages, signal); });
+    const pending = sessions.map((id) => Promise.resolve(send(id)));
+    await vi.waitFor(() => expect(calls).toBe(3));
+    // Pool có 5 kết nối: nếu cả 5 lượt cùng giữ kết nối thì yêu cầu đọc sẽ hết giờ chờ.
+    expect((await app.inject({ url: '/conversations', headers: headers() })).statusCode).toBe(200);
+    expect(calls).toBe(3);
+    open();
+    expect((await Promise.all(pending)).map((response) => response.json().status)).toEqual(Array(5).fill('replied'));
+    expect(calls).toBe(5);
+  });
+
   it('lưu lỗi để tải lại, thử lại cùng ID phục hồi mà không tạo lượt mới', async () => {
     const id = await create();
     const turnId = randomUUID();
-    reply.mockRejectedValueOnce(new Error('fake-provider-secret-must-not-be-logged'));
+    reply.mockRejectedValueOnce(new ProviderError('rejected'));
     expect((await send(id, turnId)).json().status).toBe('failed');
     await app.close();
     await openApp();
@@ -160,21 +180,108 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect(logs).not.toContain('fake-provider-secret');
   });
 
-  it('provider không trả lời bị giới hạn thời gian, nhả khóa và cho thử lại', async () => {
+  it('provider không trả lời: hết giờ, nhả khóa, lưu unknown và gửi lại không gọi lần hai', async () => {
     const id = await create();
     const turnId = randomUUID();
     let signal: AbortSignal | undefined;
-    reply.mockImplementationOnce((_input, value) => { signal = value; return new Promise<string>(() => {}); });
-    expect((await send(id, turnId)).json().status).toBe('failed');
+    reply.mockImplementationOnce((_messages, value) => { signal = value; return new Promise(() => {}); });
+    expect((await send(id, turnId)).json().status).toBe('unknown');
     expect(signal?.aborted).toBe(true);
-    expect((await send(id, turnId)).json().status).toBe('replied');
+    expect((await send(id, turnId)).json().status).toBe('unknown');
+    expect(reply).toHaveBeenCalledTimes(1);
+    // Buổi không bị khóa: lượt mới (ID mới) vẫn được xử lý.
+    expect((await send(id, randomUUID(), 'Next')).json().status).toBe('replied');
+    expect((await read(id)).turns.map((turn) => turn.status)).toEqual(['unknown', 'replied']);
+  });
+
+  it('phân loại lỗi: rejected cho gửi lại, phản hồi không hợp lệ/lỗi lạ không tự thử lại', async () => {
+    const id = await create();
+    const rejected = randomUUID();
+    reply.mockRejectedValueOnce(new ProviderError('rejected'));
+    expect((await send(id, rejected)).json().status).toBe('failed');
+    reply.mockRejectedValueOnce(new ProviderError('invalid'));
+    expect((await send(id, randomUUID())).json().status).toBe('failed');
+    const odd = randomUUID();
+    reply.mockRejectedValueOnce(new Error('fake-provider-secret-must-not-be-logged'));
+    expect((await send(id, odd)).json().status).toBe('unknown');
+    reply.mockResolvedValueOnce({ text: '   ' });
+    expect((await send(id, randomUUID())).json().status).toBe('failed');
+    reply.mockResolvedValueOnce({ text: 'a'.repeat(2001) });
+    expect((await send(id, randomUUID())).json().status).toBe('failed');
+    expect(reply).toHaveBeenCalledTimes(5);
+    expect((await send(id, odd)).json().status).toBe('unknown');
+    expect(reply).toHaveBeenCalledTimes(5);
+    expect((await send(id, rejected)).json().status).toBe('replied');
+    expect(logs).not.toContain('fake-provider-secret');
+  });
+
+  it('lần gọi bị ngắt giữa chừng (giữ chỗ chưa chốt) được coi là unknown, không gọi lại', async () => {
+    const id = await create();
+    const turnId = randomUUID();
+    const owner = (await database.query<{ user_id: string }>('SELECT user_id FROM conversations WHERE id = $1', [id])).rows[0]!.user_id;
+    await database.query('INSERT INTO llm_usage (user_id, session_id, turn_id, reserved_tokens) VALUES ($1, $2, $3, 500)', [owner, id, turnId]);
+    expect((await send(id, turnId)).json().status).toBe('unknown');
+    expect(reply).not.toHaveBeenCalled();
     expect((await read(id)).turns).toHaveLength(1);
+  });
+
+  it('ngữ cảnh chỉ gồm các lượt đã trả lời của đúng buổi, đúng thứ tự và có giới hạn', async () => {
+    const id = await create();
+    const other = await create();
+    await send(other, randomUUID(), 'Other session secret');
+    reply.mockRejectedValueOnce(new ProviderError('rejected'));
+    await send(id, randomUUID(), 'Failed turn');
+    for (const input of ['One', 'Two', 'Three']) await send(id, randomUUID(), input);
+    reply.mockClear();
+    await send(id, randomUUID(), 'Four');
+    const messages = reply.mock.calls[0]![0];
+    expect(messages.filter((message) => message.role === 'user').map((message) => message.content)).toEqual(['One', 'Two', 'Three', 'Four']);
+    expect(messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user']);
+    expect(JSON.stringify(messages)).not.toContain('Other session secret');
+    expect(JSON.stringify(messages)).not.toContain('Failed turn');
+    await app.close();
+    await openApp({ contextTurns: 2 });
+    reply.mockClear();
+    await send(id, randomUUID(), 'Five');
+    expect(reply.mock.calls[0]![0].filter((message) => message.role === 'user').map((message) => message.content)).toEqual(['Three', 'Four', 'Five']);
+  });
+
+  it('hạn mức: từ chối trước khi gọi, đúng khi gửi đồng thời và sau khi khởi động lại', async () => {
+    await app.close();
+    await openApp({ userDailyRequests: 3 });
+    const sessions = [await create(), await create(), await create(), await create(), await create()];
+    const responses = await Promise.all(sessions.map((id) => send(id, randomUUID(), 'Hello!')));
+    expect(responses.filter((response) => response.statusCode === 200)).toHaveLength(3);
+    expect(responses.filter((response) => response.statusCode === 429)).toHaveLength(2);
+    expect(reply).toHaveBeenCalledTimes(3);
+    await app.close();
+    await openApp({ userDailyRequests: 3 });
+    reply.mockClear();
+    expect((await send(sessions[0]!, randomUUID())).statusCode).toBe(429);
+    expect(reply).not.toHaveBeenCalled();
+    // Lượt bị từ chối không ghi thêm mức dùng.
+    const used = await database.query<{ n: number }>('SELECT count(*)::int AS n FROM llm_usage WHERE session_id = ANY($1)', [sessions]);
+    expect(used.rows[0]!.n).toBe(3);
+  });
+
+  it('hạn mức token và toàn hệ thống đều chặn; lượt unknown vẫn tính phần giữ chỗ', async () => {
+    await app.close();
+    await openApp({ userDailyTokens: 500, userDailyRequests: 100 });
+    const id = await create();
+    reply.mockRejectedValueOnce(new Error('unknown outcome'));
+    expect((await send(id, randomUUID())).json().status).toBe('unknown');
+    expect((await send(id, randomUUID())).statusCode).toBe(429);
+    await app.close();
+    await openApp({ globalDailyRequests: 1 });
+    expect((await send(id, randomUUID())).statusCode).toBe(429);
   });
 
   it('PostgreSQL cưỡng chế trạng thái/kết quả, không chỉ dựa vào validation HTTP', async () => {
     const id = await create();
     await expect(database.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'replied', NULL)", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
     await expect(database.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'pending', NULL)", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
+    await expect(database.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'unknown', 'x')", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
+    await database.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'unknown', NULL)", [id, randomUUID()]);
   });
 
   it('log không chứa nội dung hội thoại, cookie, token hoặc query riêng tư', async () => {

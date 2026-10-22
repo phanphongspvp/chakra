@@ -9,7 +9,7 @@ const turn = { turnId, input: 'Hello!', status: 'replied', answer: 'Hello! What 
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const fill = (value = 'Hello!') => fireEvent.change(screen.getByLabelText('Tin nhắn tiếng Anh'), { target: { value } });
 
-describe('hội thoại với AI giả lập', () => {
+describe('hội thoại với AI', () => {
   it('tạo buổi, gửi 3 lượt và giữ đúng thứ tự', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(response([])).mockResolvedValueOnce(response(summary))
       .mockImplementation(async (_url: string, init: RequestInit) => {
@@ -27,7 +27,7 @@ describe('hội thoại với AI giả lập', () => {
       await waitFor(() => expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLTextAreaElement).value).toBe(''));
     }
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Bạn: Hello!AI giả lập: Tell me more.', 'Bạn: I like music.AI giả lập: Tell me more.', 'Bạn: I play guitar.AI giả lập: Tell me more.',
+      'Bạn: Hello!AI: Tell me more.', 'Bạn: I like music.AI: Tell me more.', 'Bạn: I play guitar.AI: Tell me more.',
     ]);
     const requests = fetchMock.mock.calls.slice(2).map(([, init]) => JSON.parse(init.body as string));
     expect(new Set(requests.map((request) => request.turnId)).size).toBe(3);
@@ -74,6 +74,34 @@ describe('hội thoại với AI giả lập', () => {
     expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
     expect(JSON.parse(fetchMock.mock.calls[2]![1].body)).toEqual({ turnId, input: 'Hello!' });
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('lượt unknown không bắt thử lại cùng ID, giữ nội dung để gửi như tin mới', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] }))
+      .mockImplementationOnce(async (_url: string, init: RequestInit) => response({ ...JSON.parse(init.body as string), status: 'unknown', answer: null }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel />);
+    await screen.findByLabelText('Tin nhắn tiếng Anh');
+    fill('Maybe charged');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Chưa rõ');
+    expect(screen.queryByRole('button', { name: 'Chuẩn bị thử lại' })).toBeNull();
+    const box = screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLTextAreaElement;
+    expect(box.value).toBe('Maybe charged');
+    expect(box.disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Gửi tin nhắn' })).toBeTruthy();
+  });
+
+  it('hết hạn mức (429) hiện thông báo riêng', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] }))
+      .mockResolvedValueOnce(response({}, 429)));
+    render(<ConversationPanel />);
+    await screen.findByLabelText('Tin nhắn tiếng Anh');
+    fill('Hello!');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('hết hạn mức');
   });
 
   it('phiên bị thu hồi khi gửi sẽ xóa nội dung và thông báo đăng nhập lại', async () => {
