@@ -19,8 +19,11 @@ export function registerAuth(app: FastifyInstance, database: Pool, config: AuthC
 
   app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
   app.addHook('preValidation', async (request, reply) => {
+    // Lượt ghi âm gửi body nhị phân, không phải JSON; route tự kiểm tra MIME và chữ ký file.
+    const audioUpload = request.routeOptions.url === '/conversations/:sessionId/turns/:turnId/audio';
+    const jsonBody = request.headers['content-type']?.split(';')[0]?.trim() === 'application/json';
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
-        (request.headers.origin !== config.origin || request.headers['content-type']?.split(';')[0]?.trim() !== 'application/json')) {
+        (request.headers.origin !== config.origin || (!audioUpload && !jsonBody))) {
       return reply.code(403).send({ message: 'Yêu cầu không được phép.' });
     }
     const publicRoute = (request.method === 'GET' && request.routeOptions.url === '/health') ||
@@ -52,9 +55,13 @@ export function registerAuth(app: FastifyInstance, database: Pool, config: AuthC
   });
 
   app.setErrorHandler<FastifyError>((error, _request, reply) => {
-    const status = error.statusCode && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
+    const status = error.statusCode && error.statusCode >= 400 && error.statusCode <= 599 ? error.statusCode : 500;
     if (status === 500) app.log.error('Không thể xử lý yêu cầu API.');
-    reply.code(status).send({ message: status === 429 ? 'Bạn đã thử quá nhiều lần. Vui lòng chờ một phút.' : 'Không thể xử lý yêu cầu.' });
+    const message = status === 429 ? 'Bạn đã thử quá nhiều lần. Vui lòng chờ một phút.'
+      : status === 413 ? 'Dữ liệu gửi lên quá lớn.'
+      : status === 415 ? 'Định dạng gửi lên không được hỗ trợ.'
+      : 'Không thể xử lý yêu cầu.';
+    reply.code(status).send({ message });
   });
   app.setNotFoundHandler((_request, reply) => {
     reply.code(404).send({ message: 'Không tìm thấy API.' });

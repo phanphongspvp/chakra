@@ -153,7 +153,25 @@ Hợp đồng API, cơ chế chống trùng, phục hồi và giới hạn đư�
 
 ### Dùng Gemini thay bản giả lập (CHAKRA-16)
 
-Mặc định `LLM_PROVIDER=fake`. Để thử Gemini trên máy, đặt `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` trong `.env` (file này không được commit), rồi khởi động lại `pnpm dev`. Model, giới hạn token, timeout, hạn mức theo ngày, cách tính chi phí và hành vi lỗi nằm trong [ADR-005](docs/decisions/ADR-005-gemini-llm.md). CI và `pnpm test`/`pnpm test:integration` chỉ dùng nhà cung cấp giả lập; gọi Gemini thật cần quyền riêng. Chỉ nhập nội dung luyện tập giả cho đến khi điều khoản dữ liệu gói miễn phí được xác minh.
+Mặc định `LLM_PROVIDER=fake`. Để thử Gemini trên máy, đặt `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` trong `.env` (file này không được commit), rồi khởi động lại `pnpm dev`. Với khóa mới, `gemini-2.5-flash-lite` có thể bị trả 404; đặt `LLM_MODEL=gemini-2.5-flash` và `LLM_MAX_OUTPUT_TOKENS=1000` vì model này dùng token suy luận. Model, giới hạn token, timeout, hạn mức theo ngày, cách tính chi phí và hành vi lỗi nằm trong [ADR-005](docs/decisions/ADR-005-gemini-llm.md). CI và `pnpm test`/`pnpm test:integration` chỉ dùng nhà cung cấp giả lập; gọi Gemini thật cần quyền riêng. Chỉ nhập nội dung luyện tập giả cho đến khi điều khoản dữ liệu gói miễn phí được xác minh.
+
+## Ghi âm và chuyển giọng nói thành chữ (CHAKRA-17)
+
+Trong mục **Luyện hội thoại**, bấm **Ghi âm**, cho phép trình duyệt dùng micro, nói tiếng Anh, rồi bấm **Dừng và gửi** (hoặc **Hủy bản ghi**). Backend chép lời, lưu bản chép lời vào đúng lượt rồi tiếp tục gọi LLM để trả lời bằng văn bản. Khi gửi lỗi mạng, nút **Gửi lại bản ghi** dùng đúng lượt cũ nên không tạo lời gọi trùng.
+
+Mặc định `STT_PROVIDER=fake`: nhận bản chép lời giả lập, không cần micro thật và không gọi dịch vụ có phí. Để thử Gemini, đặt trong `.env`:
+
+```env
+STT_PROVIDER=gemini
+GEMINI_API_KEY=<khóa thật>
+STT_MODEL=gemini-2.5-flash
+```
+
+`gemini-2.5-flash-lite` hiện bị Google trả 404 với khóa mới dù vẫn có trong danh sách model; dùng `gemini-2.5-flash` (đã kiểm chứng với âm thanh mẫu) hoặc model khác mà khóa có quyền. Nếu Gemini trả 429, chờ khoảng một phút rồi thử lại; giao diện giữ bản ghi để gửi lại.
+
+Giới hạn mặc định: **5 MB**, tối đa **120 giây/lượt**, timeout **20 giây**, **40 lượt/người/ngày** và **200 lượt/ngày** toàn hệ thống (UTC). Chỉ nhận `audio/webm`, `audio/ogg`, `audio/mp4` do trình duyệt tạo; backend kiểm tra chữ ký file, MIME và header `X-Audio-Seconds`. Âm thanh chỉ giữ tạm trong lúc xử lý, bị xóa sau khi thành công/lỗi/hủy và được quét dọn khi khởi động; không lưu âm thanh lâu dài, không ghi bản chép lời hay khóa vào log. Web không nhận khóa nhà cung cấp và không gọi trực tiếp dịch vụ AI.
+
+Chi tiết quyết định và giới hạn ở [ADR-006](docs/decisions/ADR-006-gemini-stt.md); hợp đồng API, chống trùng và kiểm chứng ở [hướng dẫn lượt ghi âm](docs/architecture/VOICE-TURNS.md). **Chưa kiểm chứng** gọi Gemini thật (chưa có khóa trong môi trường phát triển) và điện thoại thật qua HTTPS; cần quyền riêng trước khi thử âm thanh/dịch vụ thật.
 
 ## Triển khai lên VPS (CHAKRA-12)
 
@@ -199,8 +217,8 @@ Vô hiệu hóa: thay `create ...` bằng `disable learner_a` (bỏ phần `prin
 
 ```text
 apps/
-  api/src/          # Khởi tạo app, đường dẫn health, chạy máy chủ và kiểm thử inject
-  web/src/          # Giao diện co giãn theo màn hình, gọi health và kiểm thử giao diện
+  api/src/          # Fastify, đăng nhập, hội thoại, lớp STT (stt/) và kiểm thử
+  web/src/          # Giao diện co giãn, ghi âm trên trình duyệt, gọi API và kiểm thử
 packages/
   shared/src/       # healthResponseSchema và kiểu HealthResponse suy ra từ schema
 docs/
@@ -235,7 +253,7 @@ pnpm check:agents
 
 ## Phạm vi và review
 
-PostgreSQL và lưu trữ người dùng tối thiểu đã được gộp qua CHAKRA-8. Đăng nhập riêng/phân quyền thuộc CHAKRA-10, chờ review. Dữ liệu học tập, API giọng nói/AI, cài PWA và triển khai hệ thống thuộc các issue sau. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
+PostgreSQL và lưu trữ người dùng tối thiểu đã được gộp qua CHAKRA-8. Đăng nhập riêng/phân quyền thuộc CHAKRA-10, chờ review. Ghi âm/STT (CHAKRA-17) đã triển khai trên máy, chờ review; phát âm thanh TTS, dữ liệu học tập, cài PWA và triển khai hệ thống thuộc các issue sau. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
 
 Trước khi mở rộng nền tảng, đọc [thiết kế tổng thể đã duyệt](docs/product/PROJECT-BLUEPRINT.md), [kiến trúc](docs/architecture/ARCHITECTURE.md), [quy tắc cho agent](AGENTS.md), [issue hiện tại](docs/issues/M1-001.md) và [ADR nền tảng](docs/decisions/ADR-001-foundation.md). Xem [bằng chứng kiểm tra](docs/issues/M1-001-verification.md) để biết các kiểm tra đã thực hiện và giới hạn.
 
