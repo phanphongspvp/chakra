@@ -94,10 +94,13 @@ Mỗi nhận xét phải theo cấu trúc sau:
 | end_line | integer | không | Dòng kết thúc trong file mới |
 | category | enum | không | bug, security, performance, maintainability, test, style, documentation, other |
 | severity | enum | không | critical, high, medium, low |
+| evidence | string | có | Bằng chứng tái hiện dạng `lệnh → kết quả một dòng` hoặc `file:dòng` đã đọc |
+
+Liệt kê mọi nghi vấn trước, rồi mới gắn bằng chứng cho từng mục. Nhận xét không có `evidence` tái hiện được thì bỏ; bỏ sau khi đã liệt kê, không dùng việc thiếu bằng chứng để bỏ qua bước liệt kê.
 
 ### Bước 6: Phân loại và báo cáo
 
-Trước khi báo cáo, xác nhận mọi file trong preview đều đã được xử lý. Ghi `total_files`, `reviewed_files`, `skipped_files` và `coverage_rate` trong phần tóm tắt. File bị bỏ qua phải kèm lý do.
+Trước khi báo cáo, xác nhận mọi file trong preview đều đã được xử lý. Ghi `total_files`, `reviewed_files`, `skipped_files` và `coverage_rate` trong phần tóm tắt. File bị bỏ qua phải kèm lý do. Kết thúc bằng dòng `Coverage: đã review <K> file / <L> nhóm quy tắc → <R> phát hiện`, kể cả khi không có phát hiện; kết luận "không có lỗi" mà thiếu dòng này thì chưa được chấp nhận.
 
 Nhóm phát hiện theo mức độ:
 

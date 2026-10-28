@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -9,9 +9,12 @@ let fixture;
 beforeEach(() => {
   fixture = mkdtempSync(resolve(tmpdir(), 'chakra-workflow-'));
   const root = resolve(import.meta.dirname, '..');
-  for (const file of ['package.json', 'AGENTS.md', 'README.md', '.agents', '.github', 'docs', 'scripts']) {
+  for (const file of ['package.json', 'AGENTS.md', 'README.md', '.agents', '.github', '.opencode', 'docs', 'scripts']) {
     cpSync(resolve(root, file), resolve(fixture, file), { recursive: true });
   }
+  // Tạo lại symlink tương đối; cpSync sẽ đổi nó thành đường dẫn tuyệt đối về repo thật.
+  mkdirSync(resolve(fixture, '.claude'));
+  symlinkSync('../.agents/skills', resolve(fixture, '.claude/skills'));
 });
 afterEach(() => rmSync(fixture, { recursive: true, force: true }));
 
@@ -39,6 +42,22 @@ test('phát hiện tên script đã lỗi thời', () => {
   const path = resolve(fixture, 'docs/issues/README.md');
   writeFileSync(path, `${readFileSync(path, 'utf8')}\nChạy \`pnpm obsolete-check\`.\n`);
   assert.ok(checkWorkflow(fixture).some((error) => error.includes('script gốc không tồn tại: obsolete-check')));
+});
+
+test('phát hiện skill thiếu lệnh OpenCode', () => {
+  rmSync(resolve(fixture, '.opencode/commands/chakra-verify-change.md'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('chakra-verify-change.md: thiếu lệnh OpenCode')));
+});
+
+test('phát hiện lệnh OpenCode nạp sai skill', () => {
+  const path = resolve(fixture, '.opencode/commands/chakra-fix-bug.md');
+  writeFileSync(path, readFileSync(path, 'utf8').replace('`chakra-fix-bug`', '`chakra-other`'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('không nạp đúng skill chakra-fix-bug')));
+});
+
+test('phát hiện symlink skill của Claude Code bị hỏng', () => {
+  rmSync(resolve(fixture, '.claude/skills'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('.claude/skills')));
 });
 
 test('không nhận nhầm câu tiếng Việt thành lệnh pnpm', () => {

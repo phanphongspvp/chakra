@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +49,21 @@ export function checkWorkflow(root) {
       }
     }
   }
+
+  // Claude Code đọc skill qua symlink `.claude/skills`; OpenCode gọi skill qua lệnh trong `.opencode/commands`.
+  const claudeSkills = resolve(root, '.claude/skills');
+  if (!existsSync(claudeSkills) || realpathSync(claudeSkills) !== realpathSync(resolve(root, '.agents/skills'))) {
+    errors.push('.claude/skills: phải là symlink trỏ tới .agents/skills.');
+  }
+  for (const name of skillNames) {
+    const file = `.opencode/commands/${name}.md`;
+    const path = resolve(root, file);
+    if (!existsSync(path)) {
+      errors.push(`${file}: thiếu lệnh OpenCode cho skill.`);
+    } else if (!readFileSync(path, 'utf8').includes(`\`${name}\``)) {
+      errors.push(`${file}: không nạp đúng skill ${name}.`);
+    }
+  }
   return errors;
 }
 
@@ -59,7 +74,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.error(errors.join('\n'));
       process.exitCode = 1;
     } else {
-      console.log('Đạt: khai báo 5 skill, liên kết file và tên script của quy trình.');
+      console.log('Đạt: khai báo 5 skill, liên kết file, tên script, symlink skill và lệnh OpenCode của quy trình.');
     }
   } catch (error) {
     console.error(`Không kiểm tra được quy trình: ${error.message}`);
