@@ -154,14 +154,16 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
     await transact(client, async () => { await markSttUsage(client, sessionId, turnId, status); }).catch(() => undefined);
   }
 
-  async function callStt(audio: Buffer, mimeType: AudioMimeType, signal?: AbortSignal) {
+  async function callStt(file: string, mimeType: AudioMimeType, signal?: AbortSignal) {
     const controller = new AbortController();
     const relay = () => controller.abort();
     signal?.addEventListener('abort', relay, { once: true });
+    // Sự kiện abort đã qua trước khi đăng ký thì không tới relay; hủy ngay để không gửi âm thanh đi.
+    if (signal?.aborted) controller.abort();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
-        stt.provider.transcribe(audio, mimeType, controller.signal),
+        stt.provider.transcribe(file, mimeType, controller.signal),
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => { controller.abort(); reject(new SttTimeout()); }, stt.config.timeoutMs);
         }),
@@ -188,6 +190,8 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
       // Lượt đã có giữ chỗ nghĩa là lần gọi trước đang chạy hoặc tiến trình đã dừng: không gọi STT lần hai.
       const usage = await sttUsageStatus(client, sessionId, request.turnId);
       if (usage && usage !== 'failed') throw new ConversationError(409, 'Lượt ghi âm này đã hoặc đang được xử lý. Hãy ghi một lượt mới.');
+      // Trình duyệt đã ngắt kết nối trong lúc chờ slot/khóa: không giữ chỗ, không gọi STT; gửi lại cùng lượt vẫn được.
+      if (signal?.aborted) throw new ConversationError(503, 'Yêu cầu đã bị hủy. Hãy gửi lại bản ghi.');
       const reserved = await reserveSttUsage(client, { userId, sessionId, turnId: request.turnId }, request.audio.length, stt.config);
       if (!reserved) throw new ConversationError(429, 'Đã hết hạn mức nhận dạng giọng nói. Hãy thử lại sau.');
       return { reserved: true };
@@ -198,7 +202,7 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
       return prepared.turn;
     }
 
-    let file: string | undefined;
+    let file: string;
     try {
       file = await stt.tempStore.write(request.audio);
     } catch {
@@ -208,7 +212,7 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
 
     let transcript: string;
     try {
-      transcript = (await callStt(request.audio, request.mimeType, signal) ?? '').replaceAll('\u0000', '').trim();
+      transcript = (await callStt(file, request.mimeType, signal) ?? '').replaceAll('\u0000', '').trim();
     } catch (error) {
       const aborted = signal?.aborted ?? false;
       if (error instanceof SttError) {
@@ -218,17 +222,24 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
         // 429 của Gemini là giới hạn tần suất/hạn mức, không phải âm thanh sai; cho thử lại sau và báo đúng loại.
         if (status === 'failed' && error.status === 429) throw new ConversationError(429, 'Gemini đang giới hạn tần suất nhận dạng. Hãy chờ một phút rồi thử lại.');
         if (status === 'failed') throw new ConversationError(422, 'Không nhận dạng được âm thanh. Hãy ghi âm lại.');
+        // Đã xử lý (có thể đã tính phí) nhưng không có lời nói: không gọi lại lượt này, báo người dùng ghi lại.
+        if (error.kind === 'empty') throw new ConversationError(422, 'Không nghe thấy lời nói. Hãy ghi âm lại.');
         throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã xử lý âm thanh chưa. Hãy ghi một lượt mới.');
       }
       log.warn({ stt: { reason: error instanceof SttTimeout ? 'timeout' : aborted ? 'cancelled' : 'error' } }, 'Không rõ nhà cung cấp nhận dạng giọng nói đã xử lý chưa.');
       await markStt(client, sessionId, request.turnId, 'unknown');
       throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã xử lý âm thanh chưa. Hãy ghi một lượt mới.');
     } finally {
-      if (file) await stt.tempStore.remove(file);
+      await stt.tempStore.remove(file);
     }
 
+    if (!transcript) {
+      log.warn({ stt: { reason: 'empty' } }, 'Bản chép lời rỗng.');
+      await markStt(client, sessionId, request.turnId, 'unknown');
+      throw new ConversationError(422, 'Không nghe thấy lời nói. Hãy ghi âm lại.');
+    }
     // Model có thể trả câu giải thích thay vì bản chép lời; chỉ nhận nội dung nằm trong giới hạn của hợp đồng.
-    if (transcript.length < 1 || transcript.length > 2000) {
+    if (transcript.length > 2000) {
       log.warn({ stt: { reason: 'invalid' } }, 'Bản chép lời không dùng được.');
       await markStt(client, sessionId, request.turnId, 'unknown');
       throw new ConversationError(502, 'Không nhận dạng được nội dung phù hợp. Hãy ghi một lượt mới.');

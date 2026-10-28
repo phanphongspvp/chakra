@@ -61,6 +61,19 @@ describe('ghi âm trong hội thoại', () => {
     expect(calls[1]![1].body).toBe(calls[0]![1].body);
   });
 
+  it('503 giữ bản ghi để gửi lại cùng lượt; 502 thì bỏ bản ghi', async () => {
+    const fetchMock = await setup();
+    fetchMock.mockImplementationOnce(async () => response({}, 503)).mockImplementationOnce(async () => response({}, 502));
+    start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Gửi lại bản ghi' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('ghi một lượt mới');
+    expect(screen.queryByRole('button', { name: 'Gửi lại bản ghi' })).toBeNull();
+    const calls = audioCalls(fetchMock) as [string, RequestInit][];
+    expect(calls).toHaveLength(2);
+    expect(calls[1]![0]).toBe(calls[0]![0]);
+  });
+
   it('hủy bản ghi không gửi lên máy chủ', async () => {
     const fetchMock = await setup();
     const cancel = vi.fn();

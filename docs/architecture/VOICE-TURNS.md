@@ -31,7 +31,7 @@ Chỉ nhập nội dung luyện tập giả cho tới khi điều khoản dữ l
 - `unknown`: không rõ nhà cung cấp đã xử lý chưa; **không** gửi lại cùng lượt.
 - `transcribed`: đã có bản chép lời nhưng chưa có câu trả lời (ví dụ tiến trình dừng); gửi lại cùng lượt chỉ gọi LLM, không gọi lại STT.
 
-Mã lỗi: 400 dữ liệu/định dạng/chữ ký/thời lượng không hợp lệ; 401 thiếu phiên; 403 sai Origin; 404 buổi không thuộc người dùng; 409 lượt đã/đang xử lý; 413 quá 5 MB; 415 MIME không hỗ trợ; 422 STT từ chối rõ ràng (được thử lại); 429 hết hạn mức STT/LLM; 502 kết quả STT không xác định/không dùng được; 503 lỗi hệ thống. Mọi phản hồi có `Cache-Control: no-store`.
+Mã lỗi: 400 dữ liệu/định dạng/chữ ký/thời lượng không hợp lệ; 401 thiếu phiên; 403 sai Origin; 404 buổi không thuộc người dùng; 409 lượt đã/đang xử lý; 413 quá 5 MB; 415 MIME không hỗ trợ; 422 STT từ chối rõ ràng (được thử lại cùng lượt) hoặc không có lời nói (đã xử lý, phải ghi lượt mới); 429 hết hạn mức STT/LLM; 502 kết quả STT không xác định/không dùng được (bị chặn, bị cắt do `finishReason` khác `STOP`, sai cú pháp); 503 lỗi hệ thống hoặc yêu cầu bị hủy trước khi gọi STT (giao diện giữ bản ghi để gửi lại cùng lượt). Mọi phản hồi có `Cache-Control: no-store`.
 
 ## Luồng và chống trùng
 
@@ -54,5 +54,5 @@ Mã lỗi: 400 dữ liệu/định dạng/chữ ký/thời lượng không hợp
 
 - Unit: cấu hình, MIME/chữ ký, kho tạm, adapter Gemini với `fetch` giả, trình ghi âm của trình duyệt.
 - Tích hợp PostgreSQL thật: quyền A/B, luồng thành công, gửi lại/đồng thời, LLM lỗi sau STT, STT từ chối/không dùng được/hết giờ, hủy, hạn mức, lượt `transcribed` sót, ràng buộc database và log không chứa dữ liệu riêng tư.
-- Giao diện: ghi âm thành công, từ chối quyền micro, lỗi mạng + gửi lại cùng lượt, hủy, lỗi 422/413, hiển thị lượt `transcribed`.
+- Giao diện: ghi âm thành công, từ chối quyền micro, lỗi mạng/503 + gửi lại cùng lượt, 502 bỏ bản ghi, hủy, lỗi 422/413, hiển thị lượt `transcribed`.
 - **Chưa kiểm chứng:** gọi Gemini thật, âm thanh thật và điện thoại thật qua HTTPS (AC-05). Không tuyên bố đạt các mục này.

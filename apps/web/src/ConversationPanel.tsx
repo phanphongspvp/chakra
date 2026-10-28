@@ -172,7 +172,11 @@ export function ConversationPanel() {
         } else if (error.status === 429) {
           setAudioError('Đã hết hạn mức nhận dạng giọng nói hoặc AI. Hãy thử lại sau.');
           setPendingAudio({ turnId, blob, seconds });
-        } else if (error.status === 502 || error.status === 503) {
+        } else if (error.status === 503) {
+          // 503 xảy ra trước khi có bản chép lời (file tạm, cơ sở dữ liệu, hủy khi chờ); gửi lại cùng lượt không tính phí trùng.
+          setAudioError('Hệ thống đang bận. Hãy gửi lại bản ghi.');
+          setPendingAudio({ turnId, blob, seconds });
+        } else if (error.status === 502) {
           setAudioError('Chưa rõ nhà cung cấp đã xử lý bản ghi chưa. Hãy ghi một lượt mới để tránh tính phí hai lần.');
           setPendingAudio(null);
         } else {

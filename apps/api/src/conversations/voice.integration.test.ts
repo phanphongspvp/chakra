@@ -127,6 +127,8 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     expect(turn).toMatchObject({ status: 'replied', input: transcript });
     expect(turn.answer).toBeTruthy();
     expect(sttTranscribe).toHaveBeenCalledTimes(1);
+    // Nhà cung cấp nhận đường dẫn file tạm, không nhận Buffer trong bộ nhớ.
+    expect(sttTranscribe.mock.calls[0]![0]).toMatch(new RegExp(`^${tempDir}/`));
     expect(reply).toHaveBeenCalledTimes(1);
     expect((await read(id)).turns).toEqual([turn]);
     expect(await readdir(tempDir)).toEqual([]);
@@ -222,6 +224,29 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     expect(sttTranscribe).toHaveBeenCalledTimes(3);
   });
 
+  it('không có lời nói trả 422 nhưng không gọi lại STT cho lượt đã tính phí', async () => {
+    const id = await create();
+    const turnId = randomUUID();
+    sttTranscribe.mockRejectedValueOnce(new SttError('empty'));
+    expect((await upload(id, { turnId })).statusCode).toBe(422);
+    expect(await readdir(tempDir)).toEqual([]);
+    expect((await read(id)).turns).toEqual([]);
+    expect((await upload(id, { turnId })).statusCode).toBe(409);
+    expect(sttTranscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('yêu cầu đã bị hủy trước khi giữ chỗ thì không gọi STT và cho gửi lại', async () => {
+    const id = await create();
+    const turnId = randomUUID();
+    const service = conversationService(database, app.log, { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt!);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(service.transcribe(userA, id, { turnId, audio: webm(), mimeType: 'audio/webm' }, controller.signal)).rejects.toMatchObject({ statusCode: 503 });
+    expect(sttTranscribe).not.toHaveBeenCalled();
+    expect((await database.query('SELECT 1 FROM stt_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId])).rowCount).toBe(0);
+    expect((await upload(id, { turnId })).statusCode).toBe(200);
+  });
+
   it('Gemini giới hạn tần suất trả 429 và cho thử lại', async () => {
     const id = await create();
     const turnId = randomUUID();
@@ -251,7 +276,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     const turnId = randomUUID();
     let started!: () => void;
     const entered = new Promise<void>((resolve) => { started = resolve; });
-    const hanging = vi.fn((_audio: Buffer, _mime: string, signal: AbortSignal) => new Promise<string>((_resolve, reject) => {
+    const hanging = vi.fn((_file: string, _mime: string, signal: AbortSignal) => new Promise<string>((_resolve, reject) => {
       started();
       signal.addEventListener('abort', () => reject(new Error('cancelled')));
     }));
