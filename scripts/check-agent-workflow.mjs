@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -64,6 +64,37 @@ export function checkWorkflow(root) {
       errors.push(`${file}: không nạp đúng skill ${name}.`);
     }
   }
+
+  // Cấu hình harness của Claude Code và OpenCode phải khớp nhau để mọi agent có cùng quy tắc.
+  const readJson = (file, filter) => JSON.parse(execFileSync('jq', ['-c', filter, resolve(root, file)], { encoding: 'utf8' }));
+  const claude = readJson('.claude/settings.json', '{permissions, plugins: (.enabledPlugins // {} | keys)}');
+  const opencode = readJson('opencode.json', '{instructions, permission, plugin}');
+  const rules = readdirSync(resolve(root, '.claude/rules')).filter((file) => file.endsWith('.md')).map((file) => `.claude/rules/${file}`);
+  for (const file of ['AGENTS.md', ...rules]) {
+    if (!opencode.instructions?.includes(file)) errors.push(`opencode.json: instructions thiếu ${file}.`);
+  }
+  const toolMap = { Bash: 'bash', Read: 'read', Edit: 'edit', Write: 'edit' };
+  for (const action of ['ask', 'deny']) {
+    for (const rule of claude.permissions?.[action] ?? []) {
+      const [, tool, pattern] = rule.match(/^(\w+)\((.+)\)$/) ?? [];
+      const key = toolMap[tool];
+      if (!key) {
+        errors.push(`.claude/settings.json: chưa có ánh xạ sang OpenCode cho ${rule}.`);
+      } else if (opencode.permission?.[key]?.[pattern] !== action) {
+        errors.push(`opencode.json: permission.${key}["${pattern}"] phải là "${action}" như ${rule} của Claude.`);
+      }
+    }
+  }
+  const hasSafetyNet = (names) => (names ?? []).some((name) => name.startsWith('cc-safety-net@'));
+  if (!hasSafetyNet(claude.plugins) || !hasSafetyNet(opencode.plugin)) {
+    errors.push('cc-safety-net: phải bật ở cả .claude/settings.json (enabledPlugins) và opencode.json (plugin).');
+  }
+  for (const file of ['.claude/hooks/lint-file.sh', '.opencode/plugins/chakra-lint.js']) {
+    const path = resolve(root, file);
+    if (!existsSync(path) || !readFileSync(path, 'utf8').includes('scripts/agent-hooks/lint-file.sh')) {
+      errors.push(`${file}: phải tồn tại và gọi script lint dùng chung scripts/agent-hooks/lint-file.sh.`);
+    }
+  }
   return errors;
 }
 
@@ -74,7 +105,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.error(errors.join('\n'));
       process.exitCode = 1;
     } else {
-      console.log('Đạt: khai báo 5 skill, liên kết file, tên script, symlink skill và lệnh OpenCode của quy trình.');
+      console.log('Đạt: khai báo 5 skill, liên kết file, tên script, symlink skill, lệnh OpenCode và cấu hình khớp giữa Claude/OpenCode.');
     }
   } catch (error) {
     console.error(`Không kiểm tra được quy trình: ${error.message}`);

@@ -9,12 +9,15 @@ let fixture;
 beforeEach(() => {
   fixture = mkdtempSync(resolve(tmpdir(), 'chakra-workflow-'));
   const root = resolve(import.meta.dirname, '..');
-  for (const file of ['package.json', 'AGENTS.md', 'README.md', '.agents', '.github', '.opencode', 'docs', 'scripts']) {
+  for (const file of ['package.json', 'opencode.json', 'AGENTS.md', 'README.md', '.agents', '.github', '.opencode', 'docs', 'scripts']) {
     cpSync(resolve(root, file), resolve(fixture, file), { recursive: true });
   }
   // Tạo lại symlink tương đối; cpSync sẽ đổi nó thành đường dẫn tuyệt đối về repo thật.
   mkdirSync(resolve(fixture, '.claude'));
   symlinkSync('../.agents/skills', resolve(fixture, '.claude/skills'));
+  for (const file of ['settings.json', 'rules', 'hooks']) {
+    cpSync(resolve(root, '.claude', file), resolve(fixture, '.claude', file), { recursive: true });
+  }
 });
 afterEach(() => rmSync(fixture, { recursive: true, force: true }));
 
@@ -58,6 +61,28 @@ test('phát hiện lệnh OpenCode nạp sai skill', () => {
 test('phát hiện symlink skill của Claude Code bị hỏng', () => {
   rmSync(resolve(fixture, '.claude/skills'));
   assert.ok(checkWorkflow(fixture).some((error) => error.includes('.claude/skills')));
+});
+
+test('phát hiện OpenCode thiếu quy tắc theo thư mục của Claude', () => {
+  writeFileSync(resolve(fixture, '.claude/rules/new.md'), '# Quy tắc mới\n');
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('instructions thiếu .claude/rules/new.md')));
+});
+
+test('phát hiện quyền deny của Claude chưa có ở OpenCode', () => {
+  const path = resolve(fixture, 'opencode.json');
+  writeFileSync(path, readFileSync(path, 'utf8').replace('"git reset --hard*": "deny"', '"git reset --hard*": "ask"'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('permission.bash["git reset --hard*"] phải là "deny"')));
+});
+
+test('phát hiện OpenCode thiếu cc-safety-net', () => {
+  const path = resolve(fixture, 'opencode.json');
+  writeFileSync(path, readFileSync(path, 'utf8').replace(/"plugin": \[[^\]]*\],\n/, ''));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('cc-safety-net')));
+});
+
+test('phát hiện plugin lint của OpenCode không dùng script chung', () => {
+  rmSync(resolve(fixture, '.opencode/plugins/chakra-lint.js'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('chakra-lint.js: phải tồn tại')));
 });
 
 test('không nhận nhầm câu tiếng Việt thành lệnh pnpm', () => {
