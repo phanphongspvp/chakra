@@ -25,6 +25,6 @@ Clone repo, cài công cụ theo [README](../../README.md), mở phiên Codex m�
 - `$chakra-fix-bug`: tái hiện, tìm nguyên nhân, sửa và kiểm tra trước/sau.
 - `$chakra-verify-change`: chạy kiểm chứng và chuẩn bị bằng chứng.
 - `$chakra-github-delivery`: chuẩn bị nhánh, bàn giao PR theo quyền đã có và cập nhật issue cuối.
-- [`$chakra-code-review`](../../.agents/skills/chakra-code-review/SKILL.md): review thay đổi Git bằng CLI `ocr`; cần công cụ và nhà cung cấp LLM đã cấu hình.
+- [`$chakra-code-review`](../../.agents/skills/chakra-code-review/SKILL.md): review thay đổi Git bằng `ocr delegate` (OCR chọn file và quy tắc, agent tự review); cần CLI `ocr`, không cần cấu hình nhà cung cấp LLM.
 
 Chạy `pnpm check:agents` để kiểm tra khai báo năm skill, liên kết file nội bộ và tên script trong hướng dẫn. Công cụ hỗ trợ frontmatter một dòng (`name`, `description`), đường dẫn liên kết Markdown và lệnh `pnpm <script>`; không đánh giá hành vi agent, anchor hoặc đích web. Khi chạy thử, đối chiếu tình huống thành công/lỗi từ issue GitHub; bằng chứng cuối cũng lưu ở đó.
