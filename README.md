@@ -182,11 +182,11 @@ Mặc định `TTS_PROVIDER=fake`: trả một tiếng bíp ngắn (WAV) để k
 ```env
 TTS_PROVIDER=gemini
 GEMINI_API_KEY=<khóa thật>
-# TTS_MODEL=gemini-2.5-flash-preview-tts
+# TTS_MODEL=gemini-3.8-flash-lite-tts
 # TTS_VOICE=Kore
 ```
 
-Giới hạn mặc định: tối đa **400 ký tự** mỗi lần đọc, timeout **20 giây**, **40 lượt/người/ngày** và **200 lượt/ngày** toàn hệ thống (UTC), giữ file âm thanh đầu ra **24 giờ** rồi tự dọn. Backend không gọi lại STT/LLM và không tạo lượt mới khi tạo giọng nói; nếu kết quả lần trước chưa xác định thì không tự thử lại để tránh tính phí hai lần. Web không nhận khóa nhà cung cấp.
+Model mặc định `gemini-3.8-flash-lite-tts` gọi qua Interactions API; đổi sang `gemini-3.8-flash-tts` nếu cần giọng chất lượng cao hơn. Giới hạn mặc định: tối đa **400 ký tự** mỗi lần đọc, timeout **20 giây**, **40 lượt/người/ngày** và **200 lượt/ngày** toàn hệ thống (UTC), giữ file âm thanh đầu ra **24 giờ** rồi tự dọn. Backend không gọi lại STT/LLM và không tạo lượt mới khi tạo giọng nói; nếu kết quả lần trước chưa xác định thì không tự thử lại để tránh tính phí hai lần. Web không nhận khóa nhà cung cấp.
 
 Chi tiết quyết định ở [ADR-007](docs/decisions/ADR-007-gemini-tts.md); hợp đồng API, mã lỗi, trạng thái và cách dọn file ở [hướng dẫn phát giọng nói](docs/architecture/SPEECH.md). **Chưa kiểm chứng** Gemini TTS thật, chất lượng giọng đọc và điện thoại thật qua HTTPS.
 

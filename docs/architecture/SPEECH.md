@@ -6,7 +6,7 @@ Tài liệu này mô tả hợp đồng API, trạng thái và giới hạn củ
 
 1. Người dùng gửi văn bản hoặc ghi âm; lượt được lưu với trạng thái `replied` và câu trả lời văn bản (CHAKRA-15/16/17).
 2. Giao diện hiện câu trả lời văn bản ngay, kèm nút **Phát**.
-3. Bấm **Phát** → `POST /conversations/:sessionId/turns/:turnId/speech`. Backend kiểm tra chủ sở hữu, dùng lại file còn hạn nếu có, nếu không thì giữ chỗ hạn mức rồi gọi lớp TTS.
+3. Bấm **Phát** → `POST /conversations/:sessionId/turns/:turnId/speech`. Backend kiểm tra chủ sở hữu, dùng lại file còn hạn nếu có, nếu không thì giữ chỗ hạn mức rồi gọi lớp TTS (Gemini Interactions API trả WAV, hoặc PCM thô được đóng gói WAV).
 4. Backend trả `audio/wav`; giao diện phát bằng đúng thao tác người dùng nên không phụ thuộc quyền tự phát của trình duyệt.
 5. **Dừng** chỉ tạm dừng phát; **Phát lại** dùng lại âm thanh đã tải trong phiên, sau đó dùng file còn hạn ở máy chủ, nên không gọi nhà cung cấp lần hai.
 

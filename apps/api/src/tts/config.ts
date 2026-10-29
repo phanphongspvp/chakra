@@ -8,8 +8,9 @@ function integer(env: NodeJS.ProcessEnv, name: string, fallback: number, min: nu
 export function ttsConfig(env: NodeJS.ProcessEnv = process.env) {
   const provider = env.TTS_PROVIDER || 'fake';
   if (provider !== 'fake' && provider !== 'gemini') throw new Error('TTS_PROVIDER phải là fake hoặc gemini.');
-  // Cùng họ model/khóa với LLM và STT; chất lượng giọng đọc cần kiểm tra riêng bằng khóa thật.
-  const model = env.TTS_MODEL || 'gemini-2.5-flash-preview-tts';
+  // Gemini 3.8 TTS là dòng model TTS hiện hành; Flash-Lite phù hợp đọc câu trả lời ngắn, chi phí thấp hơn.
+  // Chất lượng giọng đọc vẫn cần kiểm tra riêng bằng khóa thật.
+  const model = env.TTS_MODEL || 'gemini-3.8-flash-lite-tts';
   if (!/^[a-z0-9][a-z0-9.-]{0,63}$/.test(model)) throw new Error('TTS_MODEL không hợp lệ.');
   const voice = env.TTS_VOICE || 'Kore';
   if (!/^[A-Za-z][A-Za-z0-9]{0,31}$/.test(voice)) throw new Error('TTS_VOICE không hợp lệ.');

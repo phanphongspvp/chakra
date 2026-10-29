@@ -5,7 +5,7 @@ describe('cấu hình TTS', () => {
   it('mặc định dùng bản giả lập, không cần khóa', () => {
     const config = ttsConfig({});
     expect(config).toMatchObject({
-      provider: 'fake', model: 'gemini-2.5-flash-preview-tts', voice: 'Kore', timeoutMs: 20000,
+      provider: 'fake', model: 'gemini-3.8-flash-lite-tts', voice: 'Kore', timeoutMs: 20000,
       maxChars: 400, retentionHours: 24, userDailyRequests: 40, globalDailyRequests: 200,
     });
   });
