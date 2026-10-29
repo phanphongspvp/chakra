@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -59,7 +59,8 @@ test('phát hiện lệnh OpenCode nạp sai skill', () => {
 });
 
 test('phát hiện symlink skill của Claude Code bị hỏng', () => {
-  rmSync(resolve(fixture, '.claude/skills'));
+  // unlinkSync gỡ chính symlink. rmSync trên symlink trỏ tới thư mục ném ERR_FS_EISDIR với Node 24.
+  unlinkSync(resolve(fixture, '.claude/skills'));
   assert.ok(checkWorkflow(fixture).some((error) => error.includes('.claude/skills')));
 });
 
