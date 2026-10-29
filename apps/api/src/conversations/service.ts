@@ -58,7 +58,13 @@ const upsertTurn = (client: PoolClient, sessionId: string, turn: { turnId: strin
      ON CONFLICT (session_id, turn_id) DO UPDATE SET status = EXCLUDED.status, answer = EXCLUDED.answer`,
     [sessionId, turn.turnId, turn.input, turn.status, turn.answer]);
 
-export function conversationService(database: Pool, log: FastifyBaseLogger, llm: Llm = createLlm({}), stt: Stt = createStt({}), tts: Tts = createTts({})) {
+export type ConversationDeps = { llm?: Llm; stt?: Stt; tts?: Tts };
+
+// Gom phụ thuộc nhà cung cấp vào một đối tượng: thêm lớp mới không phải sửa danh sách tham số ở mọi nơi gọi.
+export function conversationService(database: Pool, log: FastifyBaseLogger, deps: ConversationDeps = {}) {
+  const llm = deps.llm ?? createLlm({});
+  const stt = deps.stt ?? createStt({});
+  const tts = deps.tts ?? createTts({});
   const { provider, config } = llm;
   const allowedBytes = stt.config.maxBytes;
   let activeSends = 0;
@@ -338,11 +344,10 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
   }
 
   // Gọi TTS ngoài giao dịch, không tự thử lại: lỗi không rõ kết quả → 'unknown' và không gọi lại cùng lượt.
-  async function callTts(text: string, signal?: AbortSignal) {
+  // Không ngắt lời gọi khi trình duyệt đóng kết nối: để nó chạy tới hạn của chính nó rồi lưu âm thanh, vì kết quả
+  // chắc chắn (đã trả phí hoặc chưa) tốt hơn trạng thái "chưa xác định" khóa vĩnh viễn lượt đọc.
+  async function callTts(text: string) {
     const controller = new AbortController();
-    const relay = () => controller.abort();
-    signal?.addEventListener('abort', relay, { once: true });
-    if (signal?.aborted) controller.abort();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const wav = await Promise.race([
@@ -353,21 +358,24 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
       ]);
       // Chỉ nhận WAV hoàn chỉnh: adapter chịu trách nhiệm thêm header cho PCM thô.
       if (wav.length === 0 || wav.subarray(0, 4).toString('latin1') !== 'RIFF') {
+        // Nhà cung cấp đã xử lý nhưng trả dữ liệu không dùng được: có thể đã tính phí → 'unknown', không gọi lại.
         log.warn({ tts: { reason: 'invalid' } }, 'Nhà cung cấp giọng nói không trả âm thanh dùng được.');
-        return { status: 'failed' as const, httpStatus: undefined };
+        return { status: 'unknown' as const };
       }
       return { status: 'done' as const, wav };
     } catch (error) {
       if (error instanceof TtsError) {
         log.warn({ tts: { reason: error.kind, status: error.status } }, 'Nhà cung cấp giọng nói không trả kết quả dùng được.');
-        return { status: 'failed' as const, httpStatus: error.status };
+        // Chỉ 'rejected' (4xx: chưa tạo âm thanh, chưa tính phí) mới chắc chắn được thử lại.
+        return error.kind === 'rejected'
+          ? { status: 'failed' as const, httpStatus: error.status }
+          : { status: 'unknown' as const };
       }
       // Chỉ ghi loại lỗi, không ghi thông điệp: có thể chứa dữ liệu từ nhà cung cấp.
       log.warn({ tts: { reason: controller.signal.aborted ? 'timeout' : 'error' } }, 'Không rõ nhà cung cấp giọng nói đã xử lý lượt chưa.');
       return { status: 'unknown' as const };
     } finally {
       clearTimeout(timer);
-      signal?.removeEventListener('abort', relay);
     }
   }
 
@@ -379,6 +387,8 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
 
   // Tạo giọng nói cho câu trả lời đã lưu: không gọi lại STT/LLM, không tạo lượt mới.
   async function speech(userId: string, sessionId: string, turnId: string, signal?: AbortSignal) {
+    // Giữ chỗ quá lâu nghĩa là tiến trình đã dừng giữa chừng: cho tạo lại thay vì khóa lượt đọc vĩnh viễn.
+    const staleBefore = new Date(Date.now() - Math.max(2 * tts.config.timeoutMs, 60_000));
     const client = await database.connect();
     let prepared: { fileName: string } | { text: string };
     try {
@@ -392,7 +402,9 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
         if (usage?.status === 'done' && usage.file_name && usage.expires_at && usage.expires_at.getTime() > Date.now()) {
           return { fileName: usage.file_name };
         }
-        if (usage?.status === 'reserved') throw new ConversationError(409, 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.');
+        if (usage?.status === 'reserved' && usage.reserved_at.getTime() > staleBefore.getTime()) {
+          throw new ConversationError(409, 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.');
+        }
         // Kết quả trước đó chưa xác định: không gọi lại để tránh tính phí hai lần.
         if (usage?.status === 'unknown') {
           throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh cho lượt này chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');
@@ -400,12 +412,15 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
         // Trình duyệt đã đóng kết nối trước khi giữ chỗ: không phát sinh phí.
         if (signal?.aborted) throw new ConversationError(503, 'Yêu cầu đã bị hủy. Hãy bấm Phát lại.');
         const text = speechText(turn.answer, tts.config.maxChars);
-        const reserved = await reserveTtsUsage(client, { userId, sessionId, turnId }, text.length, tts.config);
+        const reserved = await reserveTtsUsage(client, { userId, sessionId, turnId }, text.length, tts.config, staleBefore);
         if (!reserved) {
-          // Lượt khác vừa giữ chỗ trước (yêu cầu đồng thời) hoặc đã có kết quả: báo 409 thay vì hết hạn mức.
+          // Lượt khác vừa giữ chỗ/kết thúc trong lúc ta chờ khóa, hoặc đã hết hạn mức.
           const current = await ttsUsageRow(client, sessionId, turnId);
-          if (current && current.status !== 'failed') {
+          if (current?.status === 'reserved' || current?.status === 'done') {
             throw new ConversationError(409, 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.');
+          }
+          if (current?.status === 'unknown') {
+            throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh cho lượt này chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');
           }
           throw new ConversationError(429, 'Đã hết hạn mức tạo giọng nói. Hãy đọc câu trả lời bằng văn bản và thử lại sau.');
         }
@@ -427,7 +442,7 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
       }
     }
 
-    const outcome = await callTts(prepared.text, signal);
+    const outcome = await callTts(prepared.text);
     if (outcome.status === 'unknown') {
       await markTts(sessionId, turnId, 'unknown');
       throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');

@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const conversationIdSchema = z.uuid();
 export const turnIdSchema = z.uuid();
 export const createConversationSchema = z.object({}).strict();
+// Body JSON rỗng của các lệnh POST không mang dữ liệu (ví dụ yêu cầu tạo giọng nói).
+export const emptyJsonBodySchema = z.object({}).strict();
 // Ba định dạng MediaRecorder tạo ra trên Chrome/Edge, Firefox và Safari. Backend chỉ nhận đúng các giá trị này.
 export const audioMimeTypes = ['audio/webm', 'audio/ogg', 'audio/mp4'] as const;
 export const audioMimeTypeSchema = z.enum(audioMimeTypes);

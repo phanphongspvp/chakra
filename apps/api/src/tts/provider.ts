@@ -1,7 +1,8 @@
 import { toneWav } from './wav.js';
 
-// rejected: nhà cung cấp từ chối rõ ràng, chưa tạo âm thanh nên không phát sinh phí. invalid: đã xử lý nhưng
-// phản hồi không dùng được. Mọi lỗi khác (mạng, timeout, 5xx) là "chưa xác định" và không được tự thử lại.
+// rejected: nhà cung cấp từ chối rõ ràng, chưa tạo âm thanh nên không phát sinh phí → được thử lại.
+// invalid: đã xử lý nhưng phản hồi không dùng được, có thể đã tính phí → coi là "chưa xác định", không gọi lại.
+// Mọi lỗi khác (mạng, timeout, 5xx) cũng là "chưa xác định" và không được tự thử lại.
 export class TtsError extends Error {
   constructor(public kind: 'rejected' | 'invalid', public status?: number) { super(`Lỗi tạo giọng nói: ${kind}.`); }
 }

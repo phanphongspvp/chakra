@@ -18,9 +18,12 @@ import { fakeConversationProvider } from './provider.js';
 import { createAudioTempStore } from '../stt/temp-store.js';
 import { sttConfig } from '../stt/config.js';
 import { fakeSttProvider } from '../stt/provider.js';
+import type { Stt } from '../stt/stt.js';
+import type { Tts } from '../tts/tts.js';
 import { ttsConfig } from '../tts/config.js';
 import { fakeTtsProvider, TtsError } from '../tts/provider.js';
 import { createSpeechStore } from '../tts/storage.js';
+import { toneWav } from '../tts/wav.js';
 
 const base = new URL(databaseUrl(process.env.TEST_DATABASE_URL));
 if (!base.pathname.endsWith('_test')) throw new Error('TEST_DATABASE_URL phải có hậu tố _test.');
@@ -41,8 +44,8 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
   let cookieB: string;
   let userA: string;
   let logs = '';
-  let speech: Parameters<typeof buildApp>[5];
-  let stt: Parameters<typeof buildApp>[4];
+  let speech: Tts;
+  let stt: Stt;
   const reply = vi.fn(fakeConversationProvider.reply);
   const sttTranscribe = vi.fn(fakeSttProvider.transcribe);
   const synthesize = vi.fn(fakeTtsProvider.synthesize);
@@ -88,7 +91,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     app = buildApp({ logger: { stream, serializers: { req: (request) => ({ method: request.method }) },
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } },
     await openDatabase(isolated.href), authConfig({ APP_ORIGIN: origin }),
-    { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, speech);
+    { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
     await app.ready();
   };
 
@@ -324,10 +327,105 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     const id = await create();
     const { turnId } = await record(id);
     const service = conversationService(database, app.log,
-      { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt!, speech!);
+      { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
     await expect(service.speech(userA, id, turnId, undefined)).resolves.toMatchObject({ cached: false });
     const other = await provisionAccount(database, 'speech_user_c', 'fake-speech-testing-password-456');
     await expect(service.speech(other, id, randomUUID())).rejects.toMatchObject({ statusCode: 404 });
+    expect(synthesize).toHaveBeenCalledTimes(1);
+  });
+
+  it('phản hồi không dùng được là chưa xác định: không gọi lại', async () => {
+    const id = await create();
+    const { turnId, turn } = await record(id);
+    synthesize.mockRejectedValueOnce(new TtsError('invalid'));
+    expect((await speak(id, turnId)).statusCode).toBe(502);
+    const usage = await database.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
+    expect(usage.rows[0]!.status).toBe('unknown');
+    // Đã xử lý nhưng không dùng được: có thể đã tính phí nên không gọi lại.
+    expect((await speak(id, turnId)).statusCode).toBe(502);
+    expect(synthesize).toHaveBeenCalledTimes(1);
+    expect((await read(id)).turns).toEqual([turn]);
+  });
+
+  it('âm thanh không phải WAV là chưa xác định: không gọi lại', async () => {
+    const id = await create();
+    const { turnId } = await record(id);
+    synthesize.mockResolvedValueOnce(Buffer.from('not-a-wav'));
+    expect((await speak(id, turnId)).statusCode).toBe(502);
+    const usage = await database.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
+    expect(usage.rows[0]!.status).toBe('unknown');
+    expect((await speak(id, turnId)).statusCode).toBe(502);
+    expect(synthesize).toHaveBeenCalledTimes(1);
+  });
+
+  it('thử lại sau khi bị từ chối vẫn tốn một suất hạn mức', async () => {
+    const id = await create();
+    const first = await record(id);
+    const second = await record(id);
+    await app.close();
+    await openApp({ tts: { TTS_USER_DAILY_REQUESTS: '2' } });
+    synthesize.mockRejectedValueOnce(new TtsError('rejected', 400));
+    expect((await speak(id, first.turnId)).statusCode).toBe(502);
+    expect((await speak(id, first.turnId)).statusCode).toBe(200);
+    // Hai lần gọi cho lượt đầu đã dùng hết hạn mức 2 lượt/ngày.
+    expect((await speak(id, second.turnId)).statusCode).toBe(429);
+    expect(synthesize).toHaveBeenCalledTimes(2);
+  });
+
+  it('giữ chỗ quá cũ được coi là tiến trình đã dừng và cho tạo lại', async () => {
+    const id = await create();
+    const { turnId } = await record(id);
+    await database.query(
+      `INSERT INTO tts_usage (user_id, session_id, turn_id, characters, status, reserved_at)
+       VALUES ($1, $2, $3, 10, 'reserved', CURRENT_TIMESTAMP - interval '5 minutes')`, [userA, id, turnId]);
+    expect((await speak(id, turnId)).statusCode).toBe(200);
+    expect(synthesize).toHaveBeenCalledTimes(1);
+  });
+
+  it('giữ chỗ mới vẫn báo đang xử lý thay vì gọi lại', async () => {
+    const id = await create();
+    const { turnId } = await record(id);
+    await database.query(
+      "INSERT INTO tts_usage (user_id, session_id, turn_id, characters, status) VALUES ($1, $2, $3, 10, 'reserved')",
+      [userA, id, turnId]);
+    expect((await speak(id, turnId)).statusCode).toBe(409);
+    expect(synthesize).not.toHaveBeenCalled();
+  });
+
+  it('trình duyệt đóng kết nối giữa chừng vẫn hoàn tất và lưu âm thanh', async () => {
+    const id = await create();
+    const { turnId } = await record(id);
+    const controller = new AbortController();
+    synthesize.mockImplementationOnce(async () => {
+      controller.abort();
+      return toneWav(0.2);
+    });
+    const service = conversationService(database, app.log,
+      { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
+    await expect(service.speech(userA, id, turnId, controller.signal)).resolves.toMatchObject({ cached: false });
+    const usage = await database.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
+    expect(usage.rows[0]!.status).toBe('done');
+  });
+
+  it('yêu cầu đã bị hủy trước khi giữ chỗ không gọi nhà cung cấp', async () => {
+    const id = await create();
+    const { turnId } = await record(id);
+    const service = conversationService(database, app.log,
+      { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
+    await expect(service.speech(userA, id, turnId, AbortSignal.abort())).rejects.toMatchObject({ statusCode: 503 });
+    expect(synthesize).not.toHaveBeenCalled();
+  });
+
+  it('hai yêu cầu đồng thời cùng lượt chỉ gọi nhà cung cấp một lần', async () => {
+    const id = await create();
+    const { turnId } = await record(id);
+    let release!: (wav: Buffer) => void;
+    synthesize.mockImplementationOnce(() => new Promise<Buffer>((resolve) => { release = resolve; }));
+    const first = speak(id, turnId);
+    await vi.waitFor(() => expect(synthesize).toHaveBeenCalledTimes(1));
+    expect((await speak(id, turnId)).statusCode).toBe(409);
+    release(toneWav(0.2));
+    expect((await first).statusCode).toBe(200);
     expect(synthesize).toHaveBeenCalledTimes(1);
   });
 });

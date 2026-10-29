@@ -11,13 +11,13 @@ Tài liệu Gemini (xem ngày 29/10/2026) đã chuyển TTS sang **Interactions 
 ## Phương án
 
 - **Nhà cung cấp:** Gemini qua REST Interactions API, gọi bằng `fetch` (không thêm SDK) trong `apps/api/src/tts/gemini-provider.ts`. Giao diện `TtsProvider` giữ nhà cung cấp tách biệt; `TTS_PROVIDER=fake` là mặc định, trả một tiếng bíp ngắn để kiểm tra loa/luồng phát và là thứ duy nhất CI/kiểm thử dùng.
-- **Model/giọng:** `TTS_MODEL` mặc định `gemini-3.8-flash-lite-tts` (đọc câu trả lời ngắn, chi phí thấp; đổi sang `gemini-3.8-flash-tts` nếu cần chất lượng cao hơn), `TTS_VOICE` mặc định `Kore`; đổi bằng biến môi trường mà không sửa nghiệp vụ. Cả hai giá trị **chưa được kiểm chứng** với khóa thật.
+- **Model/giọng:** `TTS_MODEL` mặc định `gemini-3.8-flash-lite-tts` (đọc câu trả lời ngắn, chi phí thấp; đổi sang `gemini-3.8-flash-tts` nếu cần chất lượng cao hơn), `TTS_VOICE` mặc định `Kore`; đổi bằng biến môi trường mà không sửa nghiệp vụ. Đã thử **một lần** với khóa thật (xem mục Giới hạn đã biết); chất lượng trên nhiều câu và nhiều giọng vẫn cần review.
 - **Khóa:** `GEMINI_API_KEY` chỉ ở backend, đi qua header `x-goog-api-key`; không nằm trong URL, log, thông báo lỗi hay gói web. API không khởi động nếu `TTS_PROVIDER=gemini` mà thiếu khóa.
 - **Chỉ dẫn:** đọc đúng văn bản đã lưu, không thêm/bớt nội dung. Không dùng TTS để sửa lỗi hay thêm lời khuyên.
 - **Định dạng:** phản hồi không stream thường đã là WAV 24 kHz/16 bit/mono nên trả nguyên; nếu là PCM thô (`audio/l16`) thì đóng gói WAV (`apps/api/src/tts/wav.ts`), dùng `rate=` trong MIME nếu có. Web luôn nhận `audio/wav`.
 - **Đầu vào:** chỉ đọc phần đầu câu trả lời tối đa `TTS_MAX_CHARS` ký tự, cắt tại ranh giới từ. Câu trả lời văn bản đầy đủ vẫn được lưu và hiển thị.
 - **Timeout:** 20 giây; hết giờ hủy lời gọi và **không tự thử lại**.
-- **Hạn mức:** đếm số lượt TTS theo ngày UTC, giữ chỗ trong `tts_usage` trước khi gọi (khóa advisory nhóm 4), cùng cách với `llm_usage`/`stt_usage`.
+- **Hạn mức:** đếm **số lần gọi** TTS (cột `attempts`, gồm cả lần thử lại) theo ngày UTC, giữ chỗ trong `tts_usage` trước khi gọi (khóa advisory nhóm 4), cùng cách với `llm_usage`/`stt_usage`.
 - **Giữ âm thanh:** file WAV tạm trong `os.tmpdir()/chakra-tts` (thư mục 0700, file 0600), tên ngẫu nhiên; hạn `TTS_RETENTION_HOURS` (24) tính từ lúc tạo. Hết hạn thì lần bấm Phát sau tạo lại. Không lưu âm thanh trong Git, cơ sở dữ liệu hay log.
 
 ## Giá trị cấu hình (đổi bằng biến môi trường)
@@ -43,6 +43,8 @@ Tài liệu Gemini (xem ngày 29/10/2026) đã chuyển TTS sang **Interactions 
 - Từ chối rõ ràng (4xx) ghi `failed` và cho thử lại; 429 trả 429 cho người dùng.
 - Timeout, lỗi mạng, 5xx hoặc phản hồi không dùng được ghi `unknown`; **không** cho gọi lại cùng lượt để tránh tính phí lần hai. Người dùng vẫn đọc được câu trả lời văn bản.
 - File đã có nhưng không đọc được (máy chủ khởi động lại) trả 410 và chuyển trạng thái để lần bấm Phát sau tạo lại.
+- Giữ chỗ `reserved` cũ hơn **1 phút** (hoặc hai lần timeout nếu lớn hơn) coi như tiến trình đã dừng: lần bấm Phát sau được tạo lại, nên sự cố không khóa vĩnh viễn lượt đọc.
+- Trình duyệt đóng kết nối **không** ngắt lời gọi TTS đã bắt đầu: lời gọi chạy tới hạn rồi lưu âm thanh để lần sau dùng lại, thay vì ghi `unknown` và mất lượt đọc. Yêu cầu bị hủy trước lúc giữ chỗ trả 503 và không gọi nhà cung cấp.
 
 ## Chi phí
 

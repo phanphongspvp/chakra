@@ -1,14 +1,13 @@
-import { audioMimeTypes, conversationIdSchema, createConversationSchema, sendTurnSchema, turnIdSchema } from '@companion/shared';
+import { audioMimeTypes, conversationIdSchema, createConversationSchema, emptyJsonBodySchema, sendTurnSchema, turnIdSchema } from '@companion/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import type { Llm } from './llm.js';
-import { conversationService } from './service.js';
+import { conversationService, type ConversationDeps } from './service.js';
 import { parseAudioMimeType } from '../stt/audio.js';
-import { createStt, type Stt } from '../stt/stt.js';
-import { createTts, type Tts } from '../tts/tts.js';
+import { createStt } from '../stt/stt.js';
 
-export function registerConversations(app: FastifyInstance, database: Pool, llm?: Llm, stt: Stt = createStt({}), tts?: Tts) {
-  const service = conversationService(database, app.log, llm, stt, tts ?? createTts({}));
+export function registerConversations(app: FastifyInstance, database: Pool, deps: ConversationDeps = {}) {
+  const stt = deps.stt ?? createStt({});
+  const service = conversationService(database, app.log, { ...deps, stt });
   // Chỉ ba định dạng MediaRecorder của trình duyệt; body được đọc thành Buffer, giới hạn theo byte.
   for (const mimeType of audioMimeTypes) {
     app.addContentTypeParser(mimeType, { parseAs: 'buffer', bodyLimit: stt.config.maxBytes }, (_request, body, done) => done(null, body));
@@ -63,10 +62,11 @@ export function registerConversations(app: FastifyInstance, database: Pool, llm?
       const sessionId = conversationIdSchema.safeParse(request.params.sessionId);
       const turnId = turnIdSchema.safeParse(request.params.turnId);
       // Body JSON rỗng giữ nguyên quy tắc kiểm tra Origin/Content-Type của hook xác thực.
-      if (!sessionId.success || !turnId.success || !createConversationSchema.safeParse(request.body).success) {
+      if (!sessionId.success || !turnId.success || !emptyJsonBodySchema.safeParse(request.body).success) {
         return reply.code(400).send({ message: 'Lượt cần đọc không hợp lệ.' });
       }
-      // Hủy khi trình duyệt đóng kết nối: dừng nhà cung cấp sớm, kết quả chưa xác định thì không gọi lại.
+      // Trình duyệt đóng kết nối trước lúc giữ chỗ thì không giữ chỗ, không phát sinh phí. Lời gọi đã bắt đầu
+      // vẫn chạy tới hạn của nó để lưu âm thanh, thay vì bị ngắt và rơi vào trạng thái "chưa xác định".
       const controller = new AbortController();
       const abort = () => controller.abort();
       const close = () => { if (!reply.raw.writableFinished) controller.abort(); };

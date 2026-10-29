@@ -34,7 +34,7 @@ try {
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
       serializers: { req: (request) => ({ method: request.method }) },
     },
-  }, database, config, llm, stt, tts);
+  }, database, config, { llm, stt, tts });
   app = server;
   // Ghi rõ nhà cung cấp đang dùng (không phải bí mật) để biết `.env` đã được nạp sau khi khởi động lại.
   server.log.info({ tts: { provider: tts.config.provider, model: tts.config.model, voice: tts.config.voice } }, 'Cấu hình TTS.');
