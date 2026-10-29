@@ -55,4 +55,4 @@ Bảng chỉ lưu `user_id`, mã buổi/lượt, ngày, trạng thái, số ký 
 
 - Kiểm thử đơn vị: đóng gói WAV, tiếng bíp của bản giả lập, đọc MIME/tần số mẫu, adapter Gemini với `fetch` giả, kho file (đường dẫn lạ, quét hạn), cắt văn bản.
 - Kiểm thử tích hợp PostgreSQL: 3 lượt STT → LLM → TTS, phát lại dùng cache, chặn người lạ/chưa đăng nhập/sai `Origin`, lượt chưa có câu trả lời, từ chối/429/timeout, hạn mức, hết hạn và mất file, không gọi lại STT/LLM, log không lộ nội dung.
-- Chưa kiểm chứng: Gemini TTS thật, chất lượng giọng đọc, điện thoại thật qua HTTPS.
+- Đã kiểm chứng Gemini TTS thật ngày 29/10/2026 trên máy: WAV 24 kHz/mono/16 bit, 9,04 giây cho câu trả lời 96 ký tự, trình duyệt phát bình thường. Chưa kiểm chứng: nhiều giọng/giọng khác nhau, độ trễ, điện thoại thật qua HTTPS.

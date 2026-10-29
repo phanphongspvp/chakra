@@ -58,7 +58,8 @@ Gói miễn phí hiện không quy đổi ra tiền; hệ thống chỉ đếm s
 ## Giới hạn đã biết và chưa kiểm chứng
 
 - Bản giả lập chỉ trả tiếng bíp: đủ để kiểm tra phát/dừng/phát lại và loa, nhưng không có lời nói. Muốn nghe giọng thật phải đặt `TTS_PROVIDER=gemini` cùng khóa.
-- **Chưa gọi Gemini TTS thật.** Model `gemini-3.8-flash-lite-tts`, giọng `Kore` và chất lượng giọng đọc cần một đợt kiểm tra riêng được người dùng cho phép. Nếu khóa không có quyền với dòng 3.8, có thể thử `gemini-3.8-flash-tts` hoặc model TTS khác cùng Interactions API.
+- **Đã thử Gemini TTS thật ngày 29/10/2026** trên máy phát triển với một câu trả lời dài 96 ký tự: nhận WAV 24 kHz/mono/16 bit dài **9,04 giây**, biên độ đỉnh 26.907, có thêm chunk `C2PA` (6.065 byte) do Gemini gắn; trình duyệt phát và đọc tiếng Anh bình thường. Model/giọng theo `TTS_MODEL` (mặc định `gemini-3.8-flash-lite-tts`) và `TTS_VOICE=Kore`; chất lượng trên nhiều câu và giọng khác vẫn cần review. Nếu khóa không có quyền với dòng 3.8, thử `gemini-3.8-flash-tts` hoặc model TTS khác cùng Interactions API.
+- **Chưa đo độ trễ** từ lúc bấm Phát đến lúc có âm thanh; mới xác nhận âm thanh đúng độ dài và phát được.
 - **Chưa thử trên điện thoại thật qua HTTPS** (AC-01). Cần triển khai HTTPS hoặc đường hầm tạm và thiết bị thật; issue này không cho phép thao tác VPS.
 - **Chưa xác minh điều khoản dữ liệu gói miễn phí**; chỉ dùng nội dung luyện tập giả cho tới khi #13 và điều kiện dữ liệu được đáp ứng.
 - Trình duyệt tự phát có thể bị chặn; sản phẩm dùng thao tác phát chủ động thay vì tự phát.
