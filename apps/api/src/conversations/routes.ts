@@ -5,9 +5,10 @@ import type { Llm } from './llm.js';
 import { conversationService } from './service.js';
 import { parseAudioMimeType } from '../stt/audio.js';
 import { createStt, type Stt } from '../stt/stt.js';
+import { createTts, type Tts } from '../tts/tts.js';
 
-export function registerConversations(app: FastifyInstance, database: Pool, llm?: Llm, stt: Stt = createStt({})) {
-  const service = conversationService(database, app.log, llm, stt);
+export function registerConversations(app: FastifyInstance, database: Pool, llm?: Llm, stt: Stt = createStt({}), tts?: Tts) {
+  const service = conversationService(database, app.log, llm, stt, tts ?? createTts({}));
   // Chỉ ba định dạng MediaRecorder của trình duyệt; body được đọc thành Buffer, giới hạn theo byte.
   for (const mimeType of audioMimeTypes) {
     app.addContentTypeParser(mimeType, { parseAs: 'buffer', bodyLimit: stt.config.maxBytes }, (_request, body, done) => done(null, body));
@@ -53,6 +54,31 @@ export function registerConversations(app: FastifyInstance, database: Pool, llm?
         return await service.transcribe(request.authenticatedSession!.user.id, sessionId.data, {
           turnId: turnId.data, audio: request.body, mimeType,
         }, controller.signal);
+      } finally {
+        request.raw.off('aborted', abort);
+        reply.raw.off('close', close);
+      }
+    });
+    app.post<{ Params: { sessionId: string; turnId: string } }>('/conversations/:sessionId/turns/:turnId/speech', { bodyLimit: 256 }, async (request, reply) => {
+      const sessionId = conversationIdSchema.safeParse(request.params.sessionId);
+      const turnId = turnIdSchema.safeParse(request.params.turnId);
+      // Body JSON rỗng giữ nguyên quy tắc kiểm tra Origin/Content-Type của hook xác thực.
+      if (!sessionId.success || !turnId.success || !createConversationSchema.safeParse(request.body).success) {
+        return reply.code(400).send({ message: 'Lượt cần đọc không hợp lệ.' });
+      }
+      // Hủy khi trình duyệt đóng kết nối: dừng nhà cung cấp sớm, kết quả chưa xác định thì không gọi lại.
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      const close = () => { if (!reply.raw.writableFinished) controller.abort(); };
+      request.raw.once('aborted', abort);
+      reply.raw.once('close', close);
+      try {
+        const speech = await service.speech(request.authenticatedSession!.user.id, sessionId.data, turnId.data, controller.signal);
+        return reply
+          .header('Content-Type', 'audio/wav')
+          .header('Content-Length', speech.wav.length)
+          .header('X-Speech-Cache', speech.cached ? 'hit' : 'miss')
+          .send(speech.wav);
       } finally {
         request.raw.off('aborted', abort);
         reply.raw.off('close', close);

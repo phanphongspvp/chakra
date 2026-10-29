@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Conversation, ConversationSummary, SendTurn } from '@companion/shared';
 import {
   ConversationRequestError, createConversation, listConversations, readConversation, sendConversationAudio, sendConversationTurn,
+  speakConversationTurn,
 } from './conversations';
 import { MAX_AUDIO_SECONDS, RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from './audio-recorder';
 
@@ -10,6 +11,14 @@ const RECORDING_MESSAGES: Record<RecordingErrorCode, string> = {
   missing: 'Không tìm thấy micro trên thiết bị này.',
   unsupported: 'Trình duyệt hoặc thiết bị này không hỗ trợ ghi âm.',
   failed: 'Không bắt đầu được ghi âm. Hãy thử lại.',
+};
+
+const SPEECH_ERRORS: Record<number, string> = {
+  401: 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
+  409: 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.',
+  410: 'Âm thanh đã được dọn. Hãy bấm Phát để tạo lại.',
+  429: 'Đã hết hạn mức tạo giọng nói. Bạn vẫn đọc được câu trả lời bằng văn bản.',
+  502: 'Chưa tạo được giọng nói cho lượt này. Câu trả lời văn bản vẫn có sẵn.',
 };
 
 export function ConversationPanel() {
@@ -30,6 +39,11 @@ export function ConversationPanel() {
   const recordingRef = useRef<Recording | null>(null);
   const secondsRef = useRef(0);
   const inFlight = useRef(false);
+  const [speech, setSpeech] = useState<{ turnId: string; state: 'loading' | 'playing' } | null>(null);
+  const [speechError, setSpeechError] = useState<{ turnId: string; message: string } | null>(null);
+  const speechUrls = useRef(new Map<string, string>());
+  const speechController = useRef<AbortController | null>(null);
+  const player = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     const active = new AbortController();
@@ -55,10 +69,16 @@ export function ConversationPanel() {
   }, [attempt]);
 
   useEffect(() => { recordingRef.current = recording; }, [recording]);
+  // Đổi buổi thì bỏ âm thanh đã tải của buổi trước.
+  useEffect(() => { clearSpeech(); }, [conversation?.id]);
   useEffect(() => () => {
-    // Rời trang khi đang ghi hoặc đang gửi: dừng micro/kết nối, dữ liệu không được gửi tiếp.
+    // Rời trang khi đang ghi, đang gửi hoặc đang phát: dừng micro/kết nối/âm thanh, dữ liệu không được gửi tiếp.
     recordingRef.current?.cancel();
     audioController.current?.abort();
+    speechController.current?.abort();
+    stopPlayer();
+    for (const url of speechUrls.current.values()) URL.revokeObjectURL(url);
+    speechUrls.current.clear();
   }, []);
 
   async function operate(action: (signal: AbortSignal) => Promise<void>) {
@@ -193,6 +213,78 @@ export function ConversationPanel() {
     }
   }
 
+  // Chỉ gọi pause() khi đã gán nguồn: tránh lỗi "not implemented" ở môi trường kiểm thử.
+  function stopPlayer() {
+    const audio = player.current;
+    if (audio?.src) audio.pause();
+  }
+
+  function clearSpeech() {
+    speechController.current?.abort();
+    stopPlayer();
+    for (const url of speechUrls.current.values()) URL.revokeObjectURL(url);
+    speechUrls.current.clear();
+    setSpeech(null);
+    setSpeechError(null);
+  }
+
+  function speechLabel(turnId: string) {
+    if (speech?.turnId === turnId) {
+      if (speech.state === 'loading') return 'Đang tạo giọng nói…';
+      if (speech.state === 'playing') return 'Dừng';
+    }
+    return speechUrls.current.has(turnId) ? 'Phát lại' : 'Phát';
+  }
+
+  async function startPlayback(turnId: string, url: string) {
+    const audio = player.current;
+    if (!audio) return;
+    audio.src = url;
+    try {
+      await audio.play();
+      setSpeech({ turnId, state: 'playing' });
+    } catch {
+      // Trình duyệt chặn phát (ví dụ chưa có thao tác người dùng): câu trả lời văn bản vẫn còn nguyên.
+      setSpeech(null);
+      setSpeechError({ turnId, message: 'Trình duyệt chặn phát âm thanh. Hãy bấm Phát để nghe.' });
+    }
+  }
+
+  async function playSpeech(turnId: string) {
+    setSpeechError(null);
+    if (speech?.turnId === turnId) {
+      if (speech.state === 'playing') { stopPlayer(); setSpeech(null); return; }
+      if (speech.state === 'loading') return;
+    } else {
+      stopPlayer();
+      setSpeech(null);
+    }
+    // Đã tải trong phiên này: phát lại ngay, không gọi máy chủ.
+    const cached = speechUrls.current.get(turnId);
+    if (cached) { await startPlayback(turnId, cached); return; }
+    if (!conversation) return;
+    const sessionId = conversation.id;
+    speechController.current?.abort();
+    const request = new AbortController();
+    speechController.current = request;
+    setSpeech({ turnId, state: 'loading' });
+    try {
+      const audio = await speakConversationTurn(sessionId, turnId, request.signal);
+      if (request.signal.aborted) return;
+      const url = URL.createObjectURL(audio);
+      speechUrls.current.set(turnId, url);
+      await startPlayback(turnId, url);
+    } catch (error) {
+      if (request.signal.aborted) return;
+      setSpeech(null);
+      const status = error instanceof ConversationRequestError ? error.status : 0;
+      const message = SPEECH_ERRORS[status] ?? 'Không tải được âm thanh. Câu trả lời văn bản vẫn có sẵn.';
+      setSpeechError({ turnId, message });
+    } finally {
+      if (speechController.current === request) speechController.current = null;
+    }
+  }
+
   const failed = conversation?.turns.find((turn) => turn.status === 'failed' || turn.status === 'transcribed');
   const textDisabled = busy || !!pending || !!failed || !!recording || audioBusy || !!pendingAudio;
   return (
@@ -252,7 +344,16 @@ export function ConversationPanel() {
         <ol className="conversation-turns" aria-label="Nội dung hội thoại">
           {conversation.turns.map((turn) => <li key={turn.turnId}>
             <p><strong>Bạn:</strong> {turn.input}</p>
-            {turn.status === 'replied' ? <p><strong>AI:</strong> {turn.answer}</p> : turn.status === 'unknown' ? <p>Chưa rõ kết quả lượt này; hãy gửi như tin nhắn mới.</p> : <>
+            {turn.status === 'replied' ? <>
+              <p><strong>AI:</strong> {turn.answer}</p>
+              <div className="speech-controls">
+                <button type="button" onClick={() => { void playSpeech(turn.turnId); }}
+                  disabled={speech?.turnId === turn.turnId && speech.state === 'loading'}>
+                  {speechLabel(turn.turnId)}
+                </button>
+                {speechError?.turnId === turn.turnId && <span role="alert">{speechError.message}</span>}
+              </div>
+            </> : turn.status === 'unknown' ? <p>Chưa rõ kết quả lượt này; hãy gửi như tin nhắn mới.</p> : <>
               <p>{turn.status === 'transcribed' ? 'Đã chép lời, chưa có câu trả lời.' : 'Lượt này chưa có câu trả lời.'}</p>
               <button type="button" disabled={busy || !!pending || audioBusy || !!recording} onClick={() => {
                 setPending({ turnId: turn.turnId, input: turn.input }); setInput(turn.input);
@@ -266,6 +367,11 @@ export function ConversationPanel() {
             disabled={textDisabled} onChange={(event) => setInput(event.target.value)} />
           <button type="submit" disabled={busy || audioBusy || !!recording || !!pendingAudio || !input.trim()}>{pending ? 'Thử lại cùng lượt' : 'Gửi tin nhắn'}</button>
         </form>
+        <audio ref={player} hidden onEnded={() => setSpeech(null)}
+          onError={() => {
+            if (speech) setSpeechError({ turnId: speech.turnId, message: 'Không phát được âm thanh. Câu trả lời văn bản vẫn có sẵn.' });
+            setSpeech(null);
+          }} />
       </>}
       {message && <p role="alert">{message}</p>}
     </section>

@@ -47,6 +47,9 @@ footer { padding-bottom: 1.5rem; color: #52635a; font-size: 0.75rem; }
 .voice-recorder [role="alert"] { flex-basis: 100%; color: #9b3528; }
 .conversation-turns { padding-left: 1.25rem; }
 .conversation-turns li { margin-bottom: 1rem; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.6; }
+.conversation-turns .speech-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.speech-controls button { margin-top: 0; }
+.speech-controls [role="alert"] { flex-basis: 100%; color: #9b3528; }
 
 @media (max-width: 480px) {
   .shell { width: calc(100% - 2rem); }

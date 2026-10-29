@@ -31,3 +31,19 @@ export async function sendConversationAudio(id: string, turnId: string, audio: B
   if (!response.ok) throw new ConversationRequestError(response.status);
   return turnSchema.parse(await response.json());
 }
+
+// Chỉ đọc câu trả lời đã lưu qua backend; trình duyệt không bao giờ gọi nhà cung cấp TTS.
+// Backend có thể tái sử dụng file âm thanh còn hạn nên gọi lại không tốn thêm hạn mức.
+export async function speakConversationTurn(id: string, turnId: string, signal: AbortSignal) {
+  const response = await fetch(`/api/conversations/${id}/turns/${turnId}/speech`, {
+    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+    // TTS tối đa 20 giây ở backend; chờ thêm để không bỏ ngang khi mạng chậm.
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+  });
+  if (!response.ok) throw new ConversationRequestError(response.status);
+  const audio = await response.blob();
+  if (audio.size === 0 || (audio.type !== '' && audio.type !== 'audio/wav')) throw new ConversationRequestError(502);
+  return audio;
+}

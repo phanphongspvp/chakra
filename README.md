@@ -173,6 +173,23 @@ Giới hạn mặc định: **5 MB**, tối đa **120 giây/lượt**, timeout *
 
 Chi tiết quyết định và giới hạn ở [ADR-006](docs/decisions/ADR-006-gemini-stt.md); hợp đồng API, chống trùng và kiểm chứng ở [hướng dẫn lượt ghi âm](docs/architecture/VOICE-TURNS.md). **Chưa kiểm chứng** gọi Gemini thật (chưa có khóa trong môi trường phát triển) và điện thoại thật qua HTTPS; cần quyền riêng trước khi thử âm thanh/dịch vụ thật.
 
+## Phát giọng nói cho câu trả lời (CHAKRA-18)
+
+Sau khi AI trả lời, mỗi câu trả lời có thêm nút **Phát**. Bấm **Phát** để nghe, **Dừng** để tạm dừng và **Phát lại** để nghe lại. Giao diện chỉ tạo giọng nói khi bạn bấm Phát (không tự phát), nên trình duyệt chặn tự phát không làm mất câu trả lời. Nếu máy chủ chưa tạo được âm thanh, câu trả lời văn bản vẫn hiển thị bình thường và bạn đọc được.
+
+Mặc định `TTS_PROVIDER=fake`: trả tệp WAV im lặng để thử luồng phát mà không cần khóa và không gọi dịch vụ có phí. Để thử Gemini, đặt trong `.env`:
+
+```env
+TTS_PROVIDER=gemini
+GEMINI_API_KEY=<khóa thật>
+# TTS_MODEL=gemini-2.5-flash-preview-tts
+# TTS_VOICE=Kore
+```
+
+Giới hạn mặc định: tối đa **400 ký tự** mỗi lần đọc, timeout **20 giây**, **40 lượt/người/ngày** và **200 lượt/ngày** toàn hệ thống (UTC), giữ file âm thanh đầu ra **24 giờ** rồi tự dọn. Backend không gọi lại STT/LLM và không tạo lượt mới khi tạo giọng nói; nếu kết quả lần trước chưa xác định thì không tự thử lại để tránh tính phí hai lần. Web không nhận khóa nhà cung cấp.
+
+Chi tiết quyết định ở [ADR-007](docs/decisions/ADR-007-gemini-tts.md); hợp đồng API, mã lỗi, trạng thái và cách dọn file ở [hướng dẫn phát giọng nói](docs/architecture/SPEECH.md). **Chưa kiểm chứng** Gemini TTS thật, chất lượng giọng đọc và điện thoại thật qua HTTPS.
+
 ## Triển khai lên VPS (CHAKRA-12)
 
 Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. Ảnh container do GitHub Actions build (`.github/workflows/publish-images.yml`, chạy khi gộp vào `main`) và đẩy lên GHCR với thẻ `sha-<7 ký tự commit>`; VPS chỉ `pull`, không build. Chi tiết lựa chọn ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu và khôi phục thuộc CHAKRA-13: **tới khi CHAKRA-13 xong, VPS chỉ dùng tài khoản/dữ liệu giả.**
@@ -255,7 +272,7 @@ pnpm check:agents
 
 ## Phạm vi và review
 
-PostgreSQL và lưu trữ người dùng tối thiểu đã được gộp qua CHAKRA-8. Đăng nhập riêng/phân quyền thuộc CHAKRA-10, chờ review. Ghi âm/STT (CHAKRA-17) đã triển khai trên máy, chờ review; phát âm thanh TTS, dữ liệu học tập, cài PWA và triển khai hệ thống thuộc các issue sau. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
+PostgreSQL và lưu trữ người dùng tối thiểu đã được gộp qua CHAKRA-8. Đăng nhập riêng/phân quyền thuộc CHAKRA-10, chờ review. Ghi âm/STT (CHAKRA-17) và phát giọng nói TTS (CHAKRA-18) đã triển khai trên máy, chờ review; dữ liệu học tập, cài PWA và triển khai hệ thống thuộc các issue sau. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
 
 Trước khi mở rộng nền tảng, đọc [thiết kế tổng thể đã duyệt](docs/product/PROJECT-BLUEPRINT.md), [kiến trúc](docs/architecture/ARCHITECTURE.md), [quy tắc cho agent](AGENTS.md), [issue hiện tại](docs/issues/M1-001.md) và [ADR nền tảng](docs/decisions/ADR-001-foundation.md). Xem [bằng chứng kiểm tra](docs/issues/M1-001-verification.md) để biết các kiểm tra đã thực hiện và giới hạn.
 

@@ -9,6 +9,9 @@ import { hasAudioSignature } from '../stt/audio.js';
 import { createStt, type Stt } from '../stt/stt.js';
 import { SttError, type AudioMimeType } from '../stt/provider.js';
 import { markSttUsage, reserveSttUsage, sttUsageStatus } from '../stt/usage.js';
+import { createTts, type Tts } from '../tts/tts.js';
+import { TtsError } from '../tts/provider.js';
+import { markTtsUsage, expireTtsUsage, reserveTtsUsage, ttsUsageRow } from '../tts/usage.js';
 
 export class ConversationError extends Error {
   constructor(public statusCode: number, message = 'Không thể xử lý buổi hội thoại.') { super(message); }
@@ -20,6 +23,16 @@ const toTurn = (row: TurnRow) => turnSchema.parse({ turnId: row.turn_id, input: 
 type Outcome = { status: 'replied'; answer: string; used: number } | { status: 'failed'; used: number } | { status: 'unknown' };
 
 class SttTimeout extends Error {}
+class TtsTimeout extends Error {}
+
+// Câu trả lời dài bất thường chỉ đọc phần đầu, cắt ở ranh giới từ để không tốn phí và không cắt giữa từ.
+export function speechText(answer: string, maxChars: number) {
+  const text = answer.trim();
+  if (text.length <= maxChars) return text;
+  const cut = text.slice(0, maxChars);
+  const boundary = cut.search(/\s+\S*$/);
+  return (boundary > 0 ? cut.slice(0, boundary) : cut).trim();
+}
 
 // Mỗi lượt gửi/ghi âm giữ một kết nối suốt lúc chờ khóa buổi và chờ nhà cung cấp. Pool chỉ có 5 kết nối nên giới hạn
 // số lượt này để luôn chừa kết nối cho đăng nhập/đọc; lượt vượt giới hạn chờ trong bộ nhớ, không giữ kết nối.
@@ -45,11 +58,21 @@ const upsertTurn = (client: PoolClient, sessionId: string, turn: { turnId: strin
      ON CONFLICT (session_id, turn_id) DO UPDATE SET status = EXCLUDED.status, answer = EXCLUDED.answer`,
     [sessionId, turn.turnId, turn.input, turn.status, turn.answer]);
 
-export function conversationService(database: Pool, log: FastifyBaseLogger, llm: Llm = createLlm({}), stt: Stt = createStt({})) {
+export function conversationService(database: Pool, log: FastifyBaseLogger, llm: Llm = createLlm({}), stt: Stt = createStt({}), tts: Tts = createTts({})) {
   const { provider, config } = llm;
   const allowedBytes = stt.config.maxBytes;
   let activeSends = 0;
   const waitingSends: (() => void)[] = [];
+
+  // Giữ kết nối chỉ trong giao dịch ngắn; lời gọi nhà cung cấp không giữ kết nối của pool.
+  async function withClient<T>(work: (client: PoolClient) => Promise<T>) {
+    const client = await database.connect();
+    try {
+      return await work(client);
+    } finally {
+      client.release();
+    }
+  }
 
   async function list(userId: string) {
     const result = await database.query<{ id: string; created_at: Date }>(
@@ -314,5 +337,127 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
     }
   }
 
-  return { list, create, read, send, transcribe };
+  // Gọi TTS ngoài giao dịch, không tự thử lại: lỗi không rõ kết quả → 'unknown' và không gọi lại cùng lượt.
+  async function callTts(text: string, signal?: AbortSignal) {
+    const controller = new AbortController();
+    const relay = () => controller.abort();
+    signal?.addEventListener('abort', relay, { once: true });
+    if (signal?.aborted) controller.abort();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const wav = await Promise.race([
+        tts.provider.synthesize(text, controller.signal),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => { controller.abort(); reject(new TtsTimeout()); }, tts.config.timeoutMs);
+        }),
+      ]);
+      // Chỉ nhận WAV hoàn chỉnh: adapter chịu trách nhiệm thêm header cho PCM thô.
+      if (wav.length === 0 || wav.subarray(0, 4).toString('latin1') !== 'RIFF') {
+        log.warn({ tts: { reason: 'invalid' } }, 'Nhà cung cấp giọng nói không trả âm thanh dùng được.');
+        return { status: 'failed' as const, httpStatus: undefined };
+      }
+      return { status: 'done' as const, wav };
+    } catch (error) {
+      if (error instanceof TtsError) {
+        log.warn({ tts: { reason: error.kind, status: error.status } }, 'Nhà cung cấp giọng nói không trả kết quả dùng được.');
+        return { status: 'failed' as const, httpStatus: error.status };
+      }
+      // Chỉ ghi loại lỗi, không ghi thông điệp: có thể chứa dữ liệu từ nhà cung cấp.
+      log.warn({ tts: { reason: controller.signal.aborted ? 'timeout' : 'error' } }, 'Không rõ nhà cung cấp giọng nói đã xử lý lượt chưa.');
+      return { status: 'unknown' as const };
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', relay);
+    }
+  }
+
+  async function markTts(sessionId: string, turnId: string, status: 'failed' | 'unknown') {
+    await withClient((client) => transact(client, async () => {
+      await markTtsUsage(client, sessionId, turnId, status);
+    })).catch(() => undefined);
+  }
+
+  // Tạo giọng nói cho câu trả lời đã lưu: không gọi lại STT/LLM, không tạo lượt mới.
+  async function speech(userId: string, sessionId: string, turnId: string, signal?: AbortSignal) {
+    const client = await database.connect();
+    let prepared: { fileName: string } | { text: string };
+    try {
+      prepared = await transact(client, async () => {
+        const turn = (await client.query<{ status: string; answer: string | null }>(
+          `SELECT t.status, t.answer FROM conversation_turns t JOIN conversations c ON c.id = t.session_id
+           WHERE t.session_id = $1 AND t.turn_id = $2 AND c.user_id = $3`, [sessionId, turnId, userId])).rows[0];
+        if (!turn) throw new ConversationError(404);
+        if (turn.status !== 'replied' || !turn.answer) throw new ConversationError(409, 'Lượt này chưa có câu trả lời để đọc.');
+        const usage = await ttsUsageRow(client, sessionId, turnId);
+        if (usage?.status === 'done' && usage.file_name && usage.expires_at && usage.expires_at.getTime() > Date.now()) {
+          return { fileName: usage.file_name };
+        }
+        if (usage?.status === 'reserved') throw new ConversationError(409, 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.');
+        // Kết quả trước đó chưa xác định: không gọi lại để tránh tính phí hai lần.
+        if (usage?.status === 'unknown') {
+          throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh cho lượt này chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');
+        }
+        // Trình duyệt đã đóng kết nối trước khi giữ chỗ: không phát sinh phí.
+        if (signal?.aborted) throw new ConversationError(503, 'Yêu cầu đã bị hủy. Hãy bấm Phát lại.');
+        const text = speechText(turn.answer, tts.config.maxChars);
+        const reserved = await reserveTtsUsage(client, { userId, sessionId, turnId }, text.length, tts.config);
+        if (!reserved) {
+          // Lượt khác vừa giữ chỗ trước (yêu cầu đồng thời) hoặc đã có kết quả: báo 409 thay vì hết hạn mức.
+          const current = await ttsUsageRow(client, sessionId, turnId);
+          if (current && current.status !== 'failed') {
+            throw new ConversationError(409, 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.');
+          }
+          throw new ConversationError(429, 'Đã hết hạn mức tạo giọng nói. Hãy đọc câu trả lời bằng văn bản và thử lại sau.');
+        }
+        return { text };
+      });
+    } finally {
+      client.release();
+    }
+
+    if ('fileName' in prepared) {
+      try {
+        return { wav: await tts.store.read(prepared.fileName), cached: true };
+      } catch {
+        // File đã bị dọn (ví dụ máy chủ khởi động lại): cho tạo lại khi người dùng bấm Phát lần nữa.
+        await withClient((client) => transact(client, async () => {
+          await expireTtsUsage(client, sessionId, turnId);
+        })).catch(() => undefined);
+        throw new ConversationError(410, 'Âm thanh đã được dọn. Hãy bấm Phát để tạo lại.');
+      }
+    }
+
+    const outcome = await callTts(prepared.text, signal);
+    if (outcome.status === 'unknown') {
+      await markTts(sessionId, turnId, 'unknown');
+      throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');
+    }
+    if (outcome.status === 'failed') {
+      await markTts(sessionId, turnId, 'failed');
+      // 429 của Gemini là giới hạn tần suất/hạn mức; câu trả lời văn bản vẫn dùng được.
+      if (outcome.httpStatus === 429) throw new ConversationError(429, 'Gemini đang giới hạn tần suất tạo giọng nói. Hãy đọc văn bản và thử lại sau.');
+      throw new ConversationError(502, 'Không tạo được giọng nói cho lượt này. Câu trả lời văn bản vẫn có sẵn.');
+    }
+
+    let fileName: string;
+    try {
+      fileName = await tts.store.write(outcome.wav);
+    } catch {
+      await markTts(sessionId, turnId, 'failed');
+      throw new ConversationError(503, 'Không lưu được âm thanh. Hãy bấm Phát lại.');
+    }
+    const expiresAt = new Date(Date.now() + tts.config.retentionHours * 60 * 60 * 1000);
+    try {
+      await withClient((client) => transact(client, async () => {
+        await markTtsUsage(client, sessionId, turnId, 'done', { fileName, expiresAt });
+      }));
+    } catch {
+      await tts.store.remove(fileName);
+      await markTts(sessionId, turnId, 'failed');
+      throw new ConversationError(503, 'Không lưu được âm thanh. Hãy bấm Phát lại.');
+    }
+    return { wav: outcome.wav, cached: false };
+  }
+
+  return { list, create, read, send, transcribe, speech };
 }
