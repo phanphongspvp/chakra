@@ -5,6 +5,10 @@ import { buildContext } from './context.js';
 import { createLlm, type Llm } from './llm.js';
 import { ProviderError } from './provider.js';
 import { reserveUsage, SESSION_LOCK } from './usage.js';
+import { hasAudioSignature } from '../stt/audio.js';
+import { createStt, type Stt } from '../stt/stt.js';
+import { SttError, type AudioMimeType } from '../stt/provider.js';
+import { markSttUsage, reserveSttUsage, sttUsageStatus } from '../stt/usage.js';
 
 export class ConversationError extends Error {
   constructor(public statusCode: number, message = 'Không thể xử lý buổi hội thoại.') { super(message); }
@@ -15,8 +19,10 @@ const toTurn = (row: TurnRow) => turnSchema.parse({ turnId: row.turn_id, input: 
 
 type Outcome = { status: 'replied'; answer: string; used: number } | { status: 'failed'; used: number } | { status: 'unknown' };
 
-// Mỗi lượt gửi giữ một kết nối suốt lúc chờ khóa buổi và chờ AI. Pool chỉ có 5 kết nối nên giới hạn số lượt này
-// để luôn chừa kết nối cho đăng nhập/đọc; lượt vượt giới hạn chờ trong bộ nhớ, không giữ kết nối.
+class SttTimeout extends Error {}
+
+// Mỗi lượt gửi/ghi âm giữ một kết nối suốt lúc chờ khóa buổi và chờ nhà cung cấp. Pool chỉ có 5 kết nối nên giới hạn
+// số lượt này để luôn chừa kết nối cho đăng nhập/đọc; lượt vượt giới hạn chờ trong bộ nhớ, không giữ kết nối.
 const MAX_ACTIVE_SENDS = 3;
 
 async function transact<T>(client: PoolClient, work: () => Promise<T>) {
@@ -39,8 +45,9 @@ const upsertTurn = (client: PoolClient, sessionId: string, turn: { turnId: strin
      ON CONFLICT (session_id, turn_id) DO UPDATE SET status = EXCLUDED.status, answer = EXCLUDED.answer`,
     [sessionId, turn.turnId, turn.input, turn.status, turn.answer]);
 
-export function conversationService(database: Pool, log: FastifyBaseLogger, llm: Llm = createLlm({})) {
+export function conversationService(database: Pool, log: FastifyBaseLogger, llm: Llm = createLlm({}), stt: Stt = createStt({})) {
   const { provider, config } = llm;
+  const allowedBytes = stt.config.maxBytes;
   let activeSends = 0;
   const waitingSends: (() => void)[] = [];
 
@@ -107,8 +114,9 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
         'SELECT turn_id, input, status, answer FROM conversation_turns WHERE session_id = $1 AND turn_id = $2',
         [sessionId, request.turnId])).rows[0];
       if (existing && existing.input !== request.input) throw new ConversationError(409);
-      // replied/unknown trả lại kết quả đã lưu; chỉ failed (đã biết là không có kết quả) mới được gọi lại.
-      if (existing && existing.status !== 'failed') return { turn: toTurn(existing) };
+      // replied/unknown trả lại kết quả đã lưu; failed (chắc chắn chưa có kết quả) và transcribed (đã chép lời,
+      // chưa gọi LLM xong) mới được gọi LLM lại.
+      if (existing && existing.status !== 'failed' && existing.status !== 'transcribed') return { turn: toTurn(existing) };
 
       // Có giữ chỗ chưa chốt mà chưa có kết quả: lần gọi trước bị ngắt giữa chừng (vd. tiến trình dừng).
       const open = await client.query('SELECT 1 FROM llm_usage WHERE session_id = $1 AND turn_id = $2 AND used_tokens IS NULL', [sessionId, request.turnId]);
@@ -141,16 +149,124 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
     return turn;
   }
 
-  async function send(userId: string, sessionId: string, request: SendTurn) {
+  // Chỉ ghi loại lỗi và mã HTTP; không ghi âm thanh, bản chép lời hay thông điệp của nhà cung cấp.
+  async function markStt(client: PoolClient, sessionId: string, turnId: string, status: 'failed' | 'unknown') {
+    await transact(client, async () => { await markSttUsage(client, sessionId, turnId, status); }).catch(() => undefined);
+  }
+
+  async function callStt(file: string, mimeType: AudioMimeType, signal?: AbortSignal) {
+    const controller = new AbortController();
+    const relay = () => controller.abort();
+    signal?.addEventListener('abort', relay, { once: true });
+    // Sự kiện abort đã qua trước khi đăng ký thì không tới relay; hủy ngay để không gửi âm thanh đi.
+    if (signal?.aborted) controller.abort();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        stt.provider.transcribe(file, mimeType, controller.signal),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => { controller.abort(); reject(new SttTimeout()); }, stt.config.timeoutMs);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', relay);
+    }
+  }
+
+  async function transcribeLocked(client: PoolClient, userId: string, sessionId: string, request: { turnId: string; audio: Buffer; mimeType: AudioMimeType }, signal?: AbortSignal) {
+    if (request.audio.length === 0) throw new ConversationError(400, 'Âm thanh rỗng. Hãy ghi âm lại.');
+    if (request.audio.length > allowedBytes) throw new ConversationError(413, 'Âm thanh quá lớn. Hãy ghi đoạn ngắn hơn.');
+    if (!hasAudioSignature(request.audio, request.mimeType)) throw new ConversationError(400, 'Tệp âm thanh không hợp lệ hoặc không khớp định dạng.');
+
+    const prepared: { turn: ReturnType<typeof toTurn> } | { reserved: true } = await transact(client, async () => {
+      const owned = await client.query('SELECT id FROM conversations WHERE id = $1 AND user_id = $2', [sessionId, userId]);
+      if (!owned.rowCount) throw new ConversationError(404);
+      const existing = (await client.query<TurnRow>(
+        'SELECT turn_id, input, status, answer FROM conversation_turns WHERE session_id = $1 AND turn_id = $2',
+        [sessionId, request.turnId])).rows[0];
+      if (existing) return { turn: toTurn(existing) };
+
+      // Lượt đã có giữ chỗ nghĩa là lần gọi trước đang chạy hoặc tiến trình đã dừng: không gọi STT lần hai.
+      const usage = await sttUsageStatus(client, sessionId, request.turnId);
+      if (usage && usage !== 'failed') throw new ConversationError(409, 'Lượt ghi âm này đã hoặc đang được xử lý. Hãy ghi một lượt mới.');
+      // Trình duyệt đã ngắt kết nối trong lúc chờ slot/khóa: không giữ chỗ, không gọi STT; gửi lại cùng lượt vẫn được.
+      if (signal?.aborted) throw new ConversationError(503, 'Yêu cầu đã bị hủy. Hãy gửi lại bản ghi.');
+      const reserved = await reserveSttUsage(client, { userId, sessionId, turnId: request.turnId }, request.audio.length, stt.config);
+      if (!reserved) throw new ConversationError(429, 'Đã hết hạn mức nhận dạng giọng nói. Hãy thử lại sau.');
+      return { reserved: true };
+    });
+    if ('turn' in prepared) {
+      // Đã chép lời nhưng chưa có câu trả lời (tiến trình dừng giữa chừng): chỉ gọi LLM, không gọi lại STT.
+      if (prepared.turn.status === 'transcribed') return sendLocked(client, userId, sessionId, { turnId: request.turnId, input: prepared.turn.input });
+      return prepared.turn;
+    }
+
+    let file: string;
+    try {
+      file = await stt.tempStore.write(request.audio);
+    } catch {
+      await markStt(client, sessionId, request.turnId, 'failed');
+      throw new ConversationError(503, 'Không thể xử lý âm thanh. Hãy thử lại.');
+    }
+
+    let transcript: string;
+    try {
+      transcript = (await callStt(file, request.mimeType, signal) ?? '').replaceAll('\u0000', '').trim();
+    } catch (error) {
+      const aborted = signal?.aborted ?? false;
+      if (error instanceof SttError) {
+        const status = error.kind === 'rejected' ? 'failed' : 'unknown';
+        log.warn({ stt: { reason: error.kind, status: error.status } }, 'Nhà cung cấp nhận dạng giọng nói không trả kết quả dùng được.');
+        await markStt(client, sessionId, request.turnId, status);
+        // 429 của Gemini là giới hạn tần suất/hạn mức, không phải âm thanh sai; cho thử lại sau và báo đúng loại.
+        if (status === 'failed' && error.status === 429) throw new ConversationError(429, 'Gemini đang giới hạn tần suất nhận dạng. Hãy chờ một phút rồi thử lại.');
+        if (status === 'failed') throw new ConversationError(422, 'Không nhận dạng được âm thanh. Hãy ghi âm lại.');
+        // Đã xử lý (có thể đã tính phí) nhưng không có lời nói: không gọi lại lượt này, báo người dùng ghi lại.
+        if (error.kind === 'empty') throw new ConversationError(422, 'Không nghe thấy lời nói. Hãy ghi âm lại.');
+        throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã xử lý âm thanh chưa. Hãy ghi một lượt mới.');
+      }
+      log.warn({ stt: { reason: error instanceof SttTimeout ? 'timeout' : aborted ? 'cancelled' : 'error' } }, 'Không rõ nhà cung cấp nhận dạng giọng nói đã xử lý chưa.');
+      await markStt(client, sessionId, request.turnId, 'unknown');
+      throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã xử lý âm thanh chưa. Hãy ghi một lượt mới.');
+    } finally {
+      await stt.tempStore.remove(file);
+    }
+
+    if (!transcript) {
+      log.warn({ stt: { reason: 'empty' } }, 'Bản chép lời rỗng.');
+      await markStt(client, sessionId, request.turnId, 'unknown');
+      throw new ConversationError(422, 'Không nghe thấy lời nói. Hãy ghi âm lại.');
+    }
+    // Model có thể trả câu giải thích thay vì bản chép lời; chỉ nhận nội dung nằm trong giới hạn của hợp đồng.
+    if (transcript.length > 2000) {
+      log.warn({ stt: { reason: 'invalid' } }, 'Bản chép lời không dùng được.');
+      await markStt(client, sessionId, request.turnId, 'unknown');
+      throw new ConversationError(502, 'Không nhận dạng được nội dung phù hợp. Hãy ghi một lượt mới.');
+    }
+
+    // Lưu bản chép lời ngay, trước khi gọi LLM: LLM lỗi hay tiến trình dừng vẫn không mất và không chạy lại STT.
+    await transact(client, async () => {
+      await upsertTurn(client, sessionId, { turnId: request.turnId, input: transcript, status: 'transcribed', answer: null });
+      await markSttUsage(client, sessionId, request.turnId, 'done');
+    });
+    return sendLocked(client, userId, sessionId, { turnId: request.turnId, input: transcript });
+  }
+
+  async function withSlot<T>(work: () => Promise<T>) {
     if (activeSends < MAX_ACTIVE_SENDS) activeSends++;
     else await new Promise<void>((resolve) => waitingSends.push(resolve));
     try {
-      return await sendWithConnection(userId, sessionId, request);
+      return await work();
     } finally {
       // Chuyển thẳng chỗ cho lượt đang chờ, nếu có.
       const next = waitingSends.shift();
       if (next) next(); else activeSends--;
     }
+  }
+
+  async function send(userId: string, sessionId: string, request: SendTurn) {
+    return withSlot(() => sendWithConnection(userId, sessionId, request));
   }
 
   async function sendWithConnection(userId: string, sessionId: string, request: SendTurn) {
@@ -174,5 +290,29 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, llm:
     }
   }
 
-  return { list, create, read, send };
+  async function transcribe(userId: string, sessionId: string, request: { turnId: string; audio: Buffer; mimeType: AudioMimeType }, signal?: AbortSignal) {
+    return withSlot(() => transcribeWithConnection(userId, sessionId, request, signal));
+  }
+
+  async function transcribeWithConnection(userId: string, sessionId: string, request: { turnId: string; audio: Buffer; mimeType: AudioMimeType }, signal?: AbortSignal) {
+    const client = await database.connect();
+    let broken = false;
+    try {
+      // Ghi âm chờ cả STT lẫn LLM trong cùng khóa buổi, nên thời gian chờ khóa dài hơn tổng hai timeout.
+      await client.query("SELECT set_config('lock_timeout', $1, false)", [`${stt.config.timeoutMs + config.timeoutMs + 10000}ms`]);
+      await client.query('SELECT pg_advisory_lock($1, hashtext($2))', [SESSION_LOCK, sessionId]);
+      return await transcribeLocked(client, userId, sessionId, request, signal);
+    } catch (error) {
+      if (error instanceof ConversationError) throw error;
+      throw new ConversationError(503);
+    } finally {
+      try {
+        await client.query('SELECT pg_advisory_unlock($1, hashtext($2))', [SESSION_LOCK, sessionId]);
+        await client.query('RESET lock_timeout');
+      } catch { broken = true; }
+      client.release(broken);
+    }
+  }
+
+  return { list, create, read, send, transcribe };
 }

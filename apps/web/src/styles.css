@@ -40,6 +40,11 @@ footer { padding-bottom: 1.5rem; color: #52635a; font-size: 0.75rem; }
 .conversation-card label { display: block; margin-top: 1rem; }
 .conversation-card textarea, .conversation-card select { width: 100%; min-height: 44px; padding: 0.7rem; border: 1px solid #c8d3c5; border-radius: 0.5rem; font: inherit; background: #fff; }
 .conversation-card textarea:focus-visible, .conversation-card select:focus-visible { outline: 3px solid #33734b; outline-offset: 2px; }
+.conversation-card .voice-recorder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 1.25rem 0 0.5rem; padding: 0.9rem; border: 1px dashed #c8d3c5; border-radius: 0.7rem; background: #f8faf6; }
+.voice-recorder button { margin-top: 0; }
+.voice-recorder p { margin: 0; line-height: 1.5; }
+.voice-recorder .recording-state { color: #9b3528; font-weight: 650; }
+.voice-recorder [role="alert"] { flex-basis: 100%; color: #9b3528; }
 .conversation-turns { padding-left: 1.25rem; }
 .conversation-turns li { margin-bottom: 1rem; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.6; }
 

@@ -19,3 +19,15 @@ export const listConversations = async (signal: AbortSignal) => conversationList
 export const createConversation = async (signal: AbortSignal) => conversationSummarySchema.parse(await request('', signal, {}));
 export const readConversation = async (id: string, signal: AbortSignal) => conversationSchema.parse(await request(`/${id}`, signal));
 export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => turnSchema.parse(await request(`/${id}/turns`, signal, body, 20000));
+
+// Chờ cả STT (tối đa 20 giây) và LLM (tối đa 15 giây) ở backend.
+export async function sendConversationAudio(id: string, turnId: string, audio: Blob, seconds: number, signal: AbortSignal) {
+  const response = await fetch(`/api/conversations/${id}/turns/${turnId}/audio`, {
+    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': audio.type || 'audio/webm', 'X-Audio-Seconds': String(seconds) },
+    body: audio,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(40000)]),
+  });
+  if (!response.ok) throw new ConversationRequestError(response.status);
+  return turnSchema.parse(await response.json());
+}

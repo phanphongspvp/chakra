@@ -57,6 +57,10 @@ Backend có lớp lưu trữ người dùng trong `apps/api/src/db/`, migration 
 
 Backend gọi LLM qua giao diện `ConversationProvider`; nhà cung cấp đầu tiên là Gemini 2.5 Flash-Lite ([ADR-005](../decisions/ADR-005-gemini-llm.md), đề xuất thay đổi so với blueprint 5.2, chờ review). Hạn mức được giữ chỗ và commit trước mỗi lần gọi; kết quả chưa xác định không bao giờ tự thử lại.
 
+## STT cho lượt ghi âm — CHAKRA-17
+
+Trình duyệt ghi âm bằng MediaRecorder và gửi file nhị phân kèm `(sessionId, turnId)` ổn định; backend kiểm tra MIME/chữ ký/dung lượng/thời lượng khai báo, giữ chỗ hạn mức trong `stt_usage`, gọi lớp `SttProvider` rồi lưu bản chép lời vào `conversation_turns` với trạng thái `transcribed` trước khi tiếp tục LLM. Chọn Gemini audio và các giới hạn ở [ADR-006](../decisions/ADR-006-gemini-stt.md); hợp đồng và chống trùng ở [VOICE-TURNS](VOICE-TURNS.md). Âm thanh chỉ ở file tạm, bị xóa sau xử lý và quét dọn định kỳ; không lưu lâu dài, không ghi vào log.
+
 ## Quy tắc phụ thuộc
 
 Đăng nhập riêng của CHAKRA-10 dùng tài khoản do CLI cấp, Argon2id và phiên PostgreSQL; [ADR-003](../decisions/ADR-003-private-login.md) mô tả lựa chọn đã thống nhất và chi tiết chờ review. Backend xác định người dùng từ cookie phiên; `/auth/me` chỉ đọc hồ sơ của người trong phiên. Các tài nguyên học tập sau phải giới hạn truy vấn theo chủ sở hữu đã xác thực.
@@ -96,4 +100,4 @@ Các trạng thái gợi ý, chưa phải schema cuối cùng: `received`, `tran
 
 ## Chi tiết chờ triển khai
 
-Phiên bản công cụ cụ thể; lưu trữ backend và phiên đăng nhập; định dạng âm thanh/giới hạn tải lên; mã mô hình STT/LLM/TTS; cấu trúc prompt (chỉ dẫn cho AI); giới hạn token và chi phí; nơi lưu/thời hạn giữ bản sao lưu; cơ chế service worker của PWA; công cụ giám sát; quy trình triển khai/quay lại bản cũ; thay đổi cấu trúc cơ sở dữ liệu.
+Phiên bản công cụ cụ thể; định dạng âm thanh/giới hạn tải lên và model STT đã có [ADR-006](../decisions/ADR-006-gemini-stt.md) (chờ review); mã mô hình LLM/TTS; cấu trúc prompt (chỉ dẫn cho AI); giới hạn token và chi phí; nơi lưu/thời hạn giữ bản sao lưu; cơ chế service worker của PWA; công cụ giám sát; quy trình triển khai/quay lại bản cũ; thay đổi cấu trúc cơ sở dữ liệu.
