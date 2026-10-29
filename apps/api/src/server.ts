@@ -3,6 +3,7 @@ import { openDatabase } from './db/database.js';
 import { authConfig } from './auth/config.js';
 import { createLlm } from './conversations/llm.js';
 import { createStt } from './stt/stt.js';
+import { createTts } from './tts/tts.js';
 
 let app: ReturnType<typeof buildApp> | undefined;
 
@@ -15,9 +16,14 @@ try {
   const config = authConfig();
   const llm = createLlm();
   const stt = createStt();
+  const tts = createTts();
   // Dọn file âm thanh còn sót sau sự cố tiến trình; sau đó quét định kỳ để không giữ file lâu trên đĩa.
   await stt.tempStore.sweep().catch((error: unknown) => { console.error('Không thể dọn file âm thanh tạm cũ.', error); });
-  setInterval(() => { void stt.tempStore.sweep().catch(() => undefined); }, 5 * 60 * 1000).unref();
+  await tts.store.sweep().catch((error: unknown) => { console.error('Không thể dọn file giọng nói quá hạn.', error); });
+  setInterval(() => {
+    void stt.tempStore.sweep().catch(() => undefined);
+    void tts.store.sweep().catch(() => undefined);
+  }, 5 * 60 * 1000).unref();
   const database = await openDatabase(process.env.DATABASE_URL, () => {
     app?.log.error('Kết nối PostgreSQL nhàn rỗi bị lỗi.');
   });
@@ -28,8 +34,10 @@ try {
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
       serializers: { req: (request) => ({ method: request.method }) },
     },
-  }, database, config, llm, stt);
+  }, database, config, { llm, stt, tts });
   app = server;
+  // Ghi rõ nhà cung cấp đang dùng (không phải bí mật) để biết `.env` đã được nạp sau khi khởi động lại.
+  server.log.info({ tts: { provider: tts.config.provider, model: tts.config.model, voice: tts.config.voice } }, 'Cấu hình TTS.');
   await server.listen({ port, host: process.env.API_HOST ?? '127.0.0.1' });
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {

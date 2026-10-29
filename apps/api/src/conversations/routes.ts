@@ -1,13 +1,13 @@
-import { audioMimeTypes, conversationIdSchema, createConversationSchema, sendTurnSchema, turnIdSchema } from '@companion/shared';
+import { audioMimeTypes, conversationIdSchema, createConversationSchema, emptyJsonBodySchema, sendTurnSchema, turnIdSchema } from '@companion/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import type { Llm } from './llm.js';
-import { conversationService } from './service.js';
+import { conversationService, type ConversationDeps } from './service.js';
 import { parseAudioMimeType } from '../stt/audio.js';
-import { createStt, type Stt } from '../stt/stt.js';
+import { createStt } from '../stt/stt.js';
 
-export function registerConversations(app: FastifyInstance, database: Pool, llm?: Llm, stt: Stt = createStt({})) {
-  const service = conversationService(database, app.log, llm, stt);
+export function registerConversations(app: FastifyInstance, database: Pool, deps: ConversationDeps = {}) {
+  const stt = deps.stt ?? createStt({});
+  const service = conversationService(database, app.log, { ...deps, stt });
   // Chỉ ba định dạng MediaRecorder của trình duyệt; body được đọc thành Buffer, giới hạn theo byte.
   for (const mimeType of audioMimeTypes) {
     app.addContentTypeParser(mimeType, { parseAs: 'buffer', bodyLimit: stt.config.maxBytes }, (_request, body, done) => done(null, body));
@@ -53,6 +53,32 @@ export function registerConversations(app: FastifyInstance, database: Pool, llm?
         return await service.transcribe(request.authenticatedSession!.user.id, sessionId.data, {
           turnId: turnId.data, audio: request.body, mimeType,
         }, controller.signal);
+      } finally {
+        request.raw.off('aborted', abort);
+        reply.raw.off('close', close);
+      }
+    });
+    app.post<{ Params: { sessionId: string; turnId: string } }>('/conversations/:sessionId/turns/:turnId/speech', { bodyLimit: 256 }, async (request, reply) => {
+      const sessionId = conversationIdSchema.safeParse(request.params.sessionId);
+      const turnId = turnIdSchema.safeParse(request.params.turnId);
+      // Body JSON rỗng giữ nguyên quy tắc kiểm tra Origin/Content-Type của hook xác thực.
+      if (!sessionId.success || !turnId.success || !emptyJsonBodySchema.safeParse(request.body).success) {
+        return reply.code(400).send({ message: 'Lượt cần đọc không hợp lệ.' });
+      }
+      // Trình duyệt đóng kết nối trước lúc giữ chỗ thì không giữ chỗ, không phát sinh phí. Lời gọi đã bắt đầu
+      // vẫn chạy tới hạn của nó để lưu âm thanh, thay vì bị ngắt và rơi vào trạng thái "chưa xác định".
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      const close = () => { if (!reply.raw.writableFinished) controller.abort(); };
+      request.raw.once('aborted', abort);
+      reply.raw.once('close', close);
+      try {
+        const speech = await service.speech(request.authenticatedSession!.user.id, sessionId.data, turnId.data, controller.signal);
+        return reply
+          .header('Content-Type', 'audio/wav')
+          .header('Content-Length', speech.wav.length)
+          .header('X-Speech-Cache', speech.cached ? 'hit' : 'miss')
+          .send(speech.wav);
       } finally {
         request.raw.off('aborted', abort);
         reply.raw.off('close', close);
