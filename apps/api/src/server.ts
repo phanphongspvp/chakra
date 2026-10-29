@@ -36,6 +36,8 @@ try {
     },
   }, database, config, llm, stt, tts);
   app = server;
+  // Ghi rõ nhà cung cấp đang dùng (không phải bí mật) để biết `.env` đã được nạp sau khi khởi động lại.
+  server.log.info({ tts: { provider: tts.config.provider, model: tts.config.model, voice: tts.config.voice } }, 'Cấu hình TTS.');
   await server.listen({ port, host: process.env.API_HOST ?? '127.0.0.1' });
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
