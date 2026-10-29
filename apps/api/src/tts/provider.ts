@@ -1,4 +1,4 @@
-import { silentWav } from './wav.js';
+import { toneWav } from './wav.js';
 
 // rejected: nhà cung cấp từ chối rõ ràng, chưa tạo âm thanh nên không phát sinh phí. invalid: đã xử lý nhưng
 // phản hồi không dùng được. Mọi lỗi khác (mạng, timeout, 5xx) là "chưa xác định" và không được tự thử lại.
@@ -12,9 +12,10 @@ export interface TtsProvider {
 }
 
 // Chỉ giả lập; không có SDK, khóa hoặc lời gọi mạng tới nhà cung cấp.
+// Trả tiếng bíp ngắn thay vì im lặng để người thử biết loa và luồng phát hoạt động.
 export const fakeTtsProvider: TtsProvider = {
   async synthesize(text, signal) {
     signal.throwIfAborted();
-    return silentWav(Math.min(0.5, Math.max(0.1, text.length / 400)));
+    return toneWav(Math.min(0.6, Math.max(0.2, text.length / 400)));
   },
 };

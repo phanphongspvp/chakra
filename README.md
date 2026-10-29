@@ -177,7 +177,7 @@ Chi tiết quyết định và giới hạn ở [ADR-006](docs/decisions/ADR-006
 
 Sau khi AI trả lời, mỗi câu trả lời có thêm nút **Phát**. Bấm **Phát** để nghe, **Dừng** để tạm dừng và **Phát lại** để nghe lại. Giao diện chỉ tạo giọng nói khi bạn bấm Phát (không tự phát), nên trình duyệt chặn tự phát không làm mất câu trả lời. Nếu máy chủ chưa tạo được âm thanh, câu trả lời văn bản vẫn hiển thị bình thường và bạn đọc được.
 
-Mặc định `TTS_PROVIDER=fake`: trả tệp WAV im lặng để thử luồng phát mà không cần khóa và không gọi dịch vụ có phí. Để thử Gemini, đặt trong `.env`:
+Mặc định `TTS_PROVIDER=fake`: trả một tiếng bíp ngắn (WAV) để kiểm tra loa và luồng phát mà không cần khóa và không gọi dịch vụ có phí. Bạn sẽ **không nghe câu trả lời bằng giọng nói** cho tới khi bật Gemini. Để thử Gemini, đặt trong `.env`:
 
 ```env
 TTS_PROVIDER=gemini

@@ -21,9 +21,23 @@ export function pcmToWav(pcm: Buffer, sampleRate = 24000, channels = 1, bitsPerS
   return Buffer.concat([header, pcm]);
 }
 
-// WAV im lặng hợp lệ dùng cho nhà cung cấp giả lập: kiểm thử luồng phát mà không cần âm thanh thật.
+// WAV im lặng hợp lệ dùng cho kiểm thử cần âm thanh nhưng không cần nghe.
 export function silentWav(seconds = 0.2, sampleRate = 24000) {
   return pcmToWav(Buffer.alloc(Math.round(seconds * sampleRate) * 2), sampleRate);
+}
+
+// WAV có tiếng bíp ngắn cho nhà cung cấp giả lập: người thử nghe được để biết loa và luồng phát hoạt động.
+export function toneWav(seconds = 0.4, sampleRate = 24000, frequency = 440) {
+  const samples = Math.round(seconds * sampleRate);
+  const pcm = Buffer.alloc(samples * 2);
+  const amplitude = Math.round(0.2 * 32767);
+  // Giảm dần ở hai đầu để không có tiếng "tách".
+  const fade = sampleRate * 0.02;
+  for (let index = 0; index < samples; index++) {
+    const edge = Math.min(1, index / fade, (samples - index) / fade);
+    pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * frequency * index) / sampleRate) * amplitude * edge), index * 2);
+  }
+  return pcmToWav(pcm, sampleRate);
 }
 
 // Đọc mẫu/bit từ MIME của Gemini, ví dụ "audio/L16;codec=pcm;rate=24000".

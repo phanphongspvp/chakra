@@ -53,6 +53,6 @@ Bảng chỉ lưu `user_id`, mã buổi/lượt, ngày, trạng thái, số ký 
 
 ## Kiểm chứng
 
-- Kiểm thử đơn vị: đóng gói WAV, đọc MIME/tần số mẫu, adapter Gemini với `fetch` giả, kho file (đường dẫn lạ, quét hạn), cắt văn bản.
+- Kiểm thử đơn vị: đóng gói WAV, tiếng bíp của bản giả lập, đọc MIME/tần số mẫu, adapter Gemini với `fetch` giả, kho file (đường dẫn lạ, quét hạn), cắt văn bản.
 - Kiểm thử tích hợp PostgreSQL: 3 lượt STT → LLM → TTS, phát lại dùng cache, chặn người lạ/chưa đăng nhập/sai `Origin`, lượt chưa có câu trả lời, từ chối/429/timeout, hạn mức, hết hạn và mất file, không gọi lại STT/LLM, log không lộ nội dung.
 - Chưa kiểm chứng: Gemini TTS thật, chất lượng giọng đọc, điện thoại thật qua HTTPS.

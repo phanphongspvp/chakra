@@ -10,7 +10,7 @@ Tài liệu Gemini (tham khảo trước phiên này) mô tả đầu ra TTS là
 
 ## Phương án
 
-- **Nhà cung cấp:** Gemini qua REST `generateContent`, gọi bằng `fetch` (không thêm SDK) trong `apps/api/src/tts/gemini-provider.ts`. Giao diện `TtsProvider` giữ nhà cung cấp tách biệt; `TTS_PROVIDER=fake` là mặc định và là thứ duy nhất CI/kiểm thử dùng.
+- **Nhà cung cấp:** Gemini qua REST `generateContent`, gọi bằng `fetch` (không thêm SDK) trong `apps/api/src/tts/gemini-provider.ts`. Giao diện `TtsProvider` giữ nhà cung cấp tách biệt; `TTS_PROVIDER=fake` là mặc định, trả một tiếng bíp ngắn để kiểm tra loa/luồng phát và là thứ duy nhất CI/kiểm thử dùng.
 - **Model/giọng:** `TTS_MODEL` mặc định `gemini-2.5-flash-preview-tts`, `TTS_VOICE` mặc định `Kore`; đổi bằng biến môi trường mà không sửa nghiệp vụ. Cả hai giá trị **chưa được kiểm chứng** với khóa thật.
 - **Khóa:** `GEMINI_API_KEY` chỉ ở backend, đi qua header `x-goog-api-key`; không nằm trong URL, log, thông báo lỗi hay gói web. API không khởi động nếu `TTS_PROVIDER=gemini` mà thiếu khóa.
 - **Chỉ dẫn:** đọc đúng văn bản đã lưu, không thêm/bớt nội dung. Không dùng TTS để sửa lỗi hay thêm lời khuyên.
@@ -57,6 +57,7 @@ Gói miễn phí hiện không quy đổi ra tiền; hệ thống chỉ đếm s
 
 ## Giới hạn đã biết và chưa kiểm chứng
 
+- Bản giả lập chỉ trả tiếng bíp: đủ để kiểm tra phát/dừng/phát lại và loa, nhưng không có lời nói. Muốn nghe giọng thật phải đặt `TTS_PROVIDER=gemini` cùng khóa.
 - **Chưa gọi Gemini TTS thật.** Model `gemini-2.5-flash-preview-tts`, giọng `Kore`, định dạng `audio/L16` và chất lượng giọng đọc cần một đợt kiểm tra riêng được người dùng cho phép.
 - **Chưa thử trên điện thoại thật qua HTTPS** (AC-01). Cần triển khai HTTPS hoặc đường hầm tạm và thiết bị thật; issue này không cho phép thao tác VPS.
 - **Chưa xác minh điều khoản dữ liệu gói miễn phí**; chỉ dùng nội dung luyện tập giả cho tới khi #13 và điều kiện dữ liệu được đáp ứng.
