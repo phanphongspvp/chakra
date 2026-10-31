@@ -5,22 +5,23 @@ import {
   speakConversationTurn,
 } from '../lib/conversations';
 import { MAX_AUDIO_SECONDS, RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from '../lib/audio-recorder';
-import { formatSessionDate } from '../lib/format';
 import { HistoryIcon, MicIcon, PlayIcon, RetryIcon, StopIcon, TrashIcon } from '../components/icons';
+import { useI18n } from '../i18n/useI18n';
+import type { TranslationKey } from '../i18n/dictionary';
 
-const RECORDING_MESSAGES: Record<RecordingErrorCode, string> = {
-  denied: 'Bạn đã từ chối quyền micro. Hãy cho phép micro trong cài đặt trình duyệt rồi thử lại.',
-  missing: 'Không tìm thấy micro trên thiết bị này.',
-  unsupported: 'Trình duyệt hoặc thiết bị này không hỗ trợ ghi âm.',
-  failed: 'Không bắt đầu được ghi âm. Hãy thử lại.',
+const RECORDING_MESSAGES: Record<RecordingErrorCode, TranslationKey> = {
+  denied: 'recordingError.denied',
+  missing: 'recordingError.missing',
+  unsupported: 'recordingError.unsupported',
+  failed: 'recordingError.failed',
 };
 
-const SPEECH_ERRORS: Record<number, string> = {
-  401: 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
-  409: 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.',
-  410: 'Âm thanh đã được dọn. Hãy bấm Phát để tạo lại.',
-  429: 'Đã hết hạn mức tạo giọng nói. Bạn vẫn đọc được câu trả lời bằng văn bản.',
-  502: 'Chưa tạo được giọng nói cho lượt này. Câu trả lời văn bản vẫn có sẵn.',
+const SPEECH_ERRORS: Record<number, TranslationKey> = {
+  401: 'speechError.unauthorized',
+  409: 'speechError.conflict',
+  410: 'speechError.gone',
+  429: 'speechError.quota',
+  502: 'speechError.provider',
 };
 
 type ConversationPanelProps = {
@@ -29,17 +30,18 @@ type ConversationPanelProps = {
 };
 
 export function ConversationPanel({ initialConversationId = null }: ConversationPanelProps) {
+  const { t, formatDate } = useI18n();
   const [sessions, setSessions] = useState<ConversationSummary[]>([]);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<SendTurn | null>(null);
   const [busy, setBusy] = useState(true);
-  const [message, setMessage] = useState('');
+  const [messageKey, setMessageKey] = useState<TranslationKey | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [audioBusy, setAudioBusy] = useState(false);
-  const [audioError, setAudioError] = useState('');
+  const [audioError, setAudioError] = useState<TranslationKey | null>(null);
   const [pendingAudio, setPendingAudio] = useState<{ turnId: string; blob: Blob; seconds: number } | null>(null);
   const controller = useRef<AbortController | null>(null);
   // Chỉ dùng ID mở từ Lịch sử cho lần tải đầu; các lần "Tải lại" sau đó mở buổi gần nhất.
@@ -49,7 +51,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
   const secondsRef = useRef(0);
   const inFlight = useRef(false);
   const [speech, setSpeech] = useState<{ turnId: string; state: 'loading' | 'playing' } | null>(null);
-  const [speechError, setSpeechError] = useState<{ turnId: string; message: string } | null>(null);
+  const [speechError, setSpeechError] = useState<{ turnId: string; key: TranslationKey } | null>(null);
   const speechUrls = useRef(new Map<string, string>());
   const speechController = useRef<AbortController | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
@@ -62,14 +64,14 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
     void listConversations(active.signal).then(async (items) => {
       const targetId = startupId.current ?? items[0]?.id;
       const latest = targetId ? await readConversation(targetId, active.signal) : null;
-      if (!active.signal.aborted) { setSessions(items); setConversation(latest); setMessage(''); }
+      if (!active.signal.aborted) { setSessions(items); setConversation(latest); setMessageKey(null); }
     }).catch((error: unknown) => {
       if (!active.signal.aborted) {
         if (error instanceof ConversationRequestError && error.status === 401) {
           setConversation(null); setSessions([]); setPending(null); setInput('');
-          setMessage('Phiên đã hết hạn. Vui lòng đăng nhập lại.');
+          setMessageKey('auth.sessionExpired');
         } else {
-          setMessage('Không tải được hội thoại. Hãy thử tải lại.');
+          setMessageKey('conversationError.loadFailed');
         }
       }
     }).finally(() => {
@@ -100,17 +102,17 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
     const signal = controller.current.signal;
     inFlight.current = true;
     setBusy(true);
-    setMessage('');
+    setMessageKey(null);
     try { await action(signal); }
     catch (error) {
       if (!signal.aborted) {
         if (error instanceof ConversationRequestError && error.status === 401) {
           setConversation(null); setSessions([]); setPending(null); setInput('');
-          setMessage('Phiên đã hết hạn. Vui lòng đăng nhập lại.');
+          setMessageKey('auth.sessionExpired');
         } else if (error instanceof ConversationRequestError && error.status === 429) {
-          setMessage('Đã hết hạn mức sử dụng AI. Hãy thử lại sau.');
+          setMessageKey('conversationError.quota');
         } else {
-          setMessage('Không thể xử lý. Hãy thử lại với cùng lượt hoặc tải lại hội thoại.');
+          setMessageKey('conversationError.generic');
         }
       }
     } finally {
@@ -133,16 +135,16 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
       else if (result.status === 'unknown') {
         // Không gửi lại cùng ID: có thể lần trước đã được xử lý và tính phí. Giữ nội dung để gửi như tin mới.
         setPending(null);
-        setMessage('Chưa rõ AI đã xử lý lượt này chưa. Để tránh tính phí hai lần, hãy gửi lại như một tin nhắn mới.');
+        setMessageKey('conversationError.unknown');
       }
-      else setMessage('AI chưa trả lời được. Bạn có thể thử lại cùng lượt.');
+      else setMessageKey('conversationError.noAnswer');
     });
   }
 
   async function beginRecording() {
     if (!conversation || recording || pendingAudio) return;
-    setAudioError('');
-    setMessage('');
+    setAudioError(null);
+    setMessageKey(null);
     try {
       const active = await startAudioRecording((value) => { secondsRef.current = value; setSeconds(value); });
       recordingRef.current = active;
@@ -156,10 +158,10 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
       }).catch((error: unknown) => {
         setRecording(null);
         setSeconds(0);
-        setAudioError(error instanceof RecordingError ? RECORDING_MESSAGES[error.code] : RECORDING_MESSAGES.failed);
+        setAudioError(error instanceof RecordingError ? RECORDING_MESSAGES[error.code] : 'recordingError.failed');
       });
     } catch (error) {
-      setAudioError(error instanceof RecordingError ? RECORDING_MESSAGES[error.code] : RECORDING_MESSAGES.failed);
+      setAudioError(error instanceof RecordingError ? RECORDING_MESSAGES[error.code] : 'recordingError.failed');
     }
   }
 
@@ -169,8 +171,8 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
     const upload = new AbortController();
     audioController.current = upload;
     setAudioBusy(true);
-    setAudioError('');
-    setMessage('');
+    setAudioError(null);
+    setMessageKey(null);
     try {
       const result = await sendConversationAudio(sessionId, turnId, blob, seconds, upload.signal);
       if (upload.signal.aborted) return;
@@ -181,44 +183,44 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
           : [...current.turns, result],
       } : current);
       setPendingAudio(null);
-      if (result.status === 'replied') setMessage('');
-      else if (result.status === 'unknown') setMessage('Chưa rõ AI đã xử lý lượt này chưa. Để tránh tính phí hai lần, hãy ghi một lượt mới.');
-      else if (result.status === 'transcribed') setMessage('Đã chép lời nhưng AI chưa trả lời. Hãy dùng nút thử lại bên dưới.');
-      else setMessage('AI chưa trả lời được. Bạn có thể dùng nút thử lại bên dưới.');
+      if (result.status === 'replied') setMessageKey(null);
+      else if (result.status === 'unknown') setMessageKey('conversationError.audioUnknown');
+      else if (result.status === 'transcribed') setMessageKey('conversationError.transcribed');
+      else setMessageKey('conversationError.audioNoAnswer');
     } catch (error) {
       if (upload.signal.aborted) return;
       if (error instanceof ConversationRequestError) {
         if (error.status === 401) {
           setConversation(null); setSessions([]); setPending(null); setInput(''); setPendingAudio(null);
-          setMessage('Phiên đã hết hạn. Vui lòng đăng nhập lại.');
+          setMessageKey('auth.sessionExpired');
         } else if (error.status === 413) {
-          setAudioError('Bản ghi quá lớn. Hãy ghi đoạn ngắn hơn.');
+          setAudioError('conversationError.audioTooLarge');
           setPendingAudio(null);
         } else if (error.status === 415 || error.status === 400) {
-          setAudioError('Bản ghi không hợp lệ hoặc sai định dạng. Hãy ghi lại.');
+          setAudioError('conversationError.audioInvalid');
           setPendingAudio(null);
         } else if (error.status === 422) {
-          setAudioError('Không nhận dạng được giọng nói. Hãy ghi lại rõ hơn.');
+          setAudioError('conversationError.audioNotRecognized');
           setPendingAudio(null);
         } else if (error.status === 409) {
-          setAudioError('Lượt ghi âm này đã được xử lý trước đó. Hãy tải lại hội thoại.');
+          setAudioError('conversationError.audioDuplicate');
           setPendingAudio(null);
         } else if (error.status === 429) {
-          setAudioError('Đã hết hạn mức nhận dạng giọng nói hoặc AI. Hãy thử lại sau.');
+          setAudioError('conversationError.audioQuota');
           setPendingAudio({ turnId, blob, seconds });
         } else if (error.status === 503) {
           // 503 xảy ra trước khi có bản chép lời (file tạm, cơ sở dữ liệu, hủy khi chờ); gửi lại cùng lượt không tính phí trùng.
-          setAudioError('Hệ thống đang bận. Hãy gửi lại bản ghi.');
+          setAudioError('conversationError.audioBusy');
           setPendingAudio({ turnId, blob, seconds });
         } else if (error.status === 502) {
-          setAudioError('Chưa rõ nhà cung cấp đã xử lý bản ghi chưa. Hãy ghi một lượt mới để tránh tính phí hai lần.');
+          setAudioError('conversationError.audioProviderUnknown');
           setPendingAudio(null);
         } else {
-          setAudioError('Không gửi được bản ghi. Hãy thử gửi lại.');
+          setAudioError('conversationError.audioFailed');
           setPendingAudio({ turnId, blob, seconds });
         }
       } else {
-        setAudioError('Không gửi được bản ghi. Hãy thử gửi lại.');
+        setAudioError('conversationError.audioFailed');
         setPendingAudio({ turnId, blob, seconds });
       }
     } finally {
@@ -244,10 +246,10 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
 
   function speechLabel(turnId: string) {
     if (speech?.turnId === turnId) {
-      if (speech.state === 'loading') return 'Đang tạo giọng nói…';
-      if (speech.state === 'playing') return 'Dừng';
+      if (speech.state === 'loading') return t('practice.speechLoading');
+      if (speech.state === 'playing') return t('practice.speechStop');
     }
-    return speechUrls.current.has(turnId) ? 'Phát lại' : 'Phát';
+    return speechUrls.current.has(turnId) ? t('practice.speechReplay') : t('practice.speechPlay');
   }
 
   async function startPlayback(turnId: string, url: string) {
@@ -260,7 +262,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
     } catch {
       // Trình duyệt chặn phát (ví dụ chưa có thao tác người dùng): câu trả lời văn bản vẫn còn nguyên.
       setSpeech(null);
-      setSpeechError({ turnId, message: 'Trình duyệt chặn phát âm thanh. Hãy bấm Phát để nghe.' });
+      setSpeechError({ turnId, key: 'speechError.playbackBlocked' });
     }
   }
 
@@ -292,17 +294,17 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
       if (request.signal.aborted) return;
       setSpeech(null);
       const status = error instanceof ConversationRequestError ? error.status : 0;
-      const message = SPEECH_ERRORS[status] ?? 'Không tải được âm thanh. Câu trả lời văn bản vẫn có sẵn.';
-      setSpeechError({ turnId, message });
+      const key = SPEECH_ERRORS[status] ?? 'speechError.generic';
+      setSpeechError({ turnId, key });
     } finally {
       if (speechController.current === request) speechController.current = null;
     }
   }
 
   function practiceStatus() {
-    if (busy) return 'Đang xử lý…';
-    if (audioBusy) return 'Đang chuyển giọng nói thành chữ…';
-    return conversation ? 'Sẵn sàng luyện tập.' : 'Chọn Buổi mới để bắt đầu.';
+    if (busy) return t('practice.statusBusy');
+    if (audioBusy) return t('practice.statusAudioBusy');
+    return conversation ? t('practice.statusReady') : t('practice.statusNoSession');
   }
 
   function renderTurnContent(turn: Turn) {
@@ -310,7 +312,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
       return (
         <div className="bubble bubble-ai">
           <p className="bubble-text">
-            <span className="bubble-label">AI:</span> <span lang="en">{turn.answer}</span>
+            <span className="bubble-label">{t('practice.ai')}</span> <span lang="en">{turn.answer}</span>
           </p>
           <div className="speech-controls">
             <button type="button" className="button button-ghost button-compact" onClick={() => { void playSpeech(turn.turnId); }}
@@ -318,24 +320,24 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
               {speech?.turnId === turn.turnId && speech.state === 'playing' ? <StopIcon /> : <PlayIcon />}
               {speechLabel(turn.turnId)}
             </button>
-            {speechError?.turnId === turn.turnId && <span className="form-alert" role="alert">{speechError.message}</span>}
+            {speechError?.turnId === turn.turnId && <span className="form-alert" role="alert">{t(speechError.key)}</span>}
           </div>
         </div>
       );
     }
 
     if (turn.status === 'unknown') {
-      return <p className="bubble bubble-ai bubble-muted">Chưa rõ kết quả lượt này; hãy gửi như tin nhắn mới.</p>;
+      return <p className="bubble bubble-ai bubble-muted">{t('practice.unknown')}</p>;
     }
 
     return (
       <div className="bubble bubble-ai bubble-muted">
-        <p>{turn.status === 'transcribed' ? 'Đã chép lời, chưa có câu trả lời.' : 'Lượt này chưa có câu trả lời.'}</p>
+        <p>{turn.status === 'transcribed' ? t('practice.transcribed') : t('practice.failed')}</p>
         <button type="button" className="button button-secondary button-compact" disabled={busy || !!pending || audioBusy || !!recording} onClick={() => {
           setPending({ turnId: turn.turnId, input: turn.input }); setInput(turn.input);
         }}>
           <RetryIcon />
-          Chuẩn bị thử lại
+          {t('practice.prepareRetry')}
         </button>
       </div>
     );
@@ -347,8 +349,8 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
     <section className="practice" aria-labelledby="conversation-title">
       <div className="practice-head">
         <div>
-          <p className="eyebrow">Luyện tập</p>
-          <h1 id="conversation-title">Luyện hội thoại</h1>
+          <p className="eyebrow">{t('practice.eyebrow')}</p>
+          <h1 id="conversation-title">{t('practice.title')}</h1>
         </div>
         <div className="practice-actions">
           <button type="button" className="button button-primary button-compact" disabled={busy || !!pending || !!recording || audioBusy} onClick={() => {
@@ -356,37 +358,37 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
               const created = await createConversation(signal);
               if (!signal.aborted) {
                 setSessions([created, ...sessions]); setConversation({ ...created, turns: [] }); setInput('');
-                setPendingAudio(null); setAudioError('');
+                setPendingAudio(null); setAudioError(null);
               }
             });
           }}>
             <MicIcon />
-            Buổi mới
+            {t('practice.new')}
           </button>
           <button type="button" className="button button-ghost button-compact" disabled={busy || !!recording || audioBusy} onClick={() => {
-            setPending(null); setInput(''); setPendingAudio(null); setAudioError(''); setAttempt((value) => value + 1);
+            setPending(null); setInput(''); setPendingAudio(null); setAudioError(null); setAttempt((value) => value + 1);
           }}>
-            Tải lại hội thoại
+            {t('practice.reload')}
           </button>
         </div>
       </div>
 
-      <p className="practice-note">Bản thử. Chỉ nhập nội dung luyện tập giả, không nhập thông tin cá nhân.</p>
+      <p className="practice-note">{t('practice.note')}</p>
 
       {sessions.length > 0 && (
         <label className="session-select">
-          <span>Buổi hội thoại</span>
+          <span>{t('practice.sessionLabel')}</span>
           <span className="select-wrap">
             <HistoryIcon className="select-icon" />
-            <select aria-label="Buổi hội thoại" value={conversation?.id ?? ''} disabled={busy || !!pending || !!recording || audioBusy} onChange={(event) => {
+            <select aria-label={t('practice.sessionLabel')} value={conversation?.id ?? ''} disabled={busy || !!pending || !!recording || audioBusy} onChange={(event) => {
               const id = event.target.value;
               void operate(async (signal) => {
                 const value = await readConversation(id, signal);
-                if (!signal.aborted) { setConversation(value); setInput(''); setPendingAudio(null); setAudioError(''); }
+                if (!signal.aborted) { setConversation(value); setInput(''); setPendingAudio(null); setAudioError(null); }
               });
             }}>
               {sessions.map((session, index) => <option key={session.id} value={session.id}>
-                Buổi {sessions.length - index} · {formatSessionDate(session.createdAt)}
+                {t('practice.sessionOption', { number: sessions.length - index, date: formatDate(session.createdAt) })}
               </option>)}
             </select>
           </span>
@@ -403,13 +405,13 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
             {conversation.turns.length === 0 ? (
               <div className="transcript-empty">
                 <MicIcon className="empty-icon" />
-                <p>Buổi luyện đã sẵn sàng. Hãy ghi âm hoặc nhập câu trả lời đầu tiên.</p>
+                <p>{t('practice.emptyTranscript')}</p>
               </div>
             ) : (
-              <ol className="conversation-turns" aria-label="Nội dung hội thoại">
+              <ol className="conversation-turns" aria-label={t('practice.transcriptLabel')}>
                 {conversation.turns.map((turn) => <li key={turn.turnId} className="turn">
                   <p className="bubble bubble-user">
-                    <span className="bubble-label">Bạn:</span> <span lang="en">{turn.input}</span>
+                    <span className="bubble-label">{t('practice.you')}</span> <span lang="en">{turn.input}</span>
                   </p>
                   {renderTurnContent(turn)}
                 </li>)}
@@ -417,67 +419,69 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
             )}
           </div>
 
-          <div className="voice-recorder" role="group" aria-label="Ghi âm câu trả lời">
+          <div className="voice-recorder" role="group" aria-label={t('practice.recorderLabel')}>
             {!recording && !pendingAudio && (
               <>
                 <button type="button" className="button button-primary record-button" disabled={busy || audioBusy || !!pending}
                   onClick={() => { void beginRecording(); }}>
                   <MicIcon />
-                  Ghi âm
+                  {t('practice.record')}
                 </button>
-                <span className="meta">Tối đa {MAX_AUDIO_SECONDS} giây mỗi lượt.</span>
+                <span className="meta">{t('practice.maxSeconds', { seconds: MAX_AUDIO_SECONDS })}</span>
               </>
             )}
             {recording && (
               <>
-                <p role="status" className="recording-state">Đang ghi âm… {seconds} giây / {MAX_AUDIO_SECONDS} giây</p>
+                <p role="status" className="recording-state">
+                  {t('practice.recordingProgress', { seconds, max: MAX_AUDIO_SECONDS })}
+                </p>
                 <button type="button" className="button button-primary button-compact" onClick={() => recording.stop()}>
                   <StopIcon />
-                  Dừng và gửi
+                  {t('practice.stopAndSend')}
                 </button>
                 <button type="button" className="button button-ghost button-compact" onClick={() => {
-                  recording.cancel(); setRecording(null); setSeconds(0); setAudioError('Đã hủy bản ghi.');
+                  recording.cancel(); setRecording(null); setSeconds(0); setAudioError('practice.recordingCanceled');
                 }}>
                   <TrashIcon />
-                  Hủy bản ghi
+                  {t('practice.cancelRecording')}
                 </button>
               </>
             )}
-            {audioBusy && <p role="status" className="recording-state">Đang gửi bản ghi…</p>}
+            {audioBusy && <p role="status" className="recording-state">{t('practice.uploading')}</p>}
             {pendingAudio && !audioBusy && (
               <>
-                <p>Bản ghi chưa được xác nhận.</p>
+                <p>{t('practice.pendingAudio')}</p>
                 <button type="button" className="button button-primary button-compact" onClick={() => { void uploadAudio(pendingAudio.blob, pendingAudio.turnId, pendingAudio.seconds); }}>
                   <RetryIcon />
-                  Gửi lại bản ghi
+                  {t('practice.resendAudio')}
                 </button>
-                <button type="button" className="button button-ghost button-compact" onClick={() => { setPendingAudio(null); setAudioError('Đã bỏ bản ghi chưa gửi.'); }}>
-                  Bỏ bản ghi
+                <button type="button" className="button button-ghost button-compact" onClick={() => { setPendingAudio(null); setAudioError('practice.audioDiscarded'); }}>
+                  {t('practice.discardAudio')}
                 </button>
               </>
             )}
-            {audioError && <p className="form-alert" role="alert">{audioError}</p>}
+            {audioError && <p className="form-alert" role="alert">{t(audioError)}</p>}
           </div>
 
           <form className="composer" onSubmit={send}>
-            <label htmlFor="conversation-input">Tin nhắn tiếng Anh</label>
-            <textarea id="conversation-input" required maxLength={2000} rows={2} value={input}
-              placeholder="Nhập câu trả lời bằng tiếng Anh…"
+            <label htmlFor="conversation-input">{t('practice.messageLabel')}</label>
+            <textarea id="conversation-input" required maxLength={2000} rows={2} value={input} lang="en"
+              placeholder={t('practice.messagePlaceholder')}
               disabled={textDisabled} onChange={(event) => setInput(event.target.value)} />
             <button className="button button-primary button-wide" type="submit" disabled={busy || audioBusy || !!recording || !!pendingAudio || !input.trim()}>
-              {pending ? 'Thử lại cùng lượt' : 'Gửi tin nhắn'}
+              {pending ? t('practice.retryTurn') : t('practice.send')}
             </button>
           </form>
 
           <audio ref={player} hidden onEnded={() => setSpeech(null)}
             onError={() => {
-              if (speech) setSpeechError({ turnId: speech.turnId, message: 'Không phát được âm thanh. Câu trả lời văn bản vẫn có sẵn.' });
+              if (speech) setSpeechError({ turnId: speech.turnId, key: 'speechError.playFailed' });
               setSpeech(null);
             }} />
         </>
       )}
 
-      {message && <p className="form-alert" role="alert">{message}</p>}
+      {messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>}
     </section>
   );
 }

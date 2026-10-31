@@ -1,6 +1,6 @@
 import { ArrowRightIcon, HistoryIcon, MicIcon } from '../components/icons';
-import { formatSessionDate } from '../lib/format';
 import { useConversationList } from '../hooks/useConversationList';
+import { useI18n } from '../i18n/useI18n';
 
 type HistoryScreenProps = {
   onOpenSession: (id: string) => void;
@@ -8,52 +8,55 @@ type HistoryScreenProps = {
 };
 
 export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenProps) {
+  const { t, formatDate } = useI18n();
   const { items, state, reload } = useConversationList();
 
   return (
     <div className="screen">
       <section className="screen-heading">
-        <p className="eyebrow">Lịch sử</p>
-        <h1>Buổi luyện đã qua</h1>
-        <p className="lede">Mở lại buổi cũ để đọc hội thoại và nghe câu trả lời.</p>
+        <p className="eyebrow">{t('history.eyebrow')}</p>
+        <h1>{t('history.title')}</h1>
+        <p className="lede">{t('history.lede')}</p>
       </section>
 
-      {state === 'loading' && <p className="muted" role="status">Đang tải lịch sử…</p>}
+      {state === 'loading' && <p className="muted" role="status">{t('history.loading')}</p>}
 
       {state === 'error' && (
         <div className="empty-state">
-          <p>Không tải được lịch sử luyện tập.</p>
-          <button type="button" className="button button-secondary" onClick={reload}>Thử lại</button>
+          <p>{t('history.loadError')}</p>
+          <button type="button" className="button button-secondary" onClick={reload}>{t('common.retry')}</button>
         </div>
       )}
 
       {state === 'ready' && items.length === 0 && (
         <div className="empty-state empty-state-large">
           <span className="empty-icon-wrap" aria-hidden="true"><HistoryIcon /></span>
-          <h2>Chưa có buổi luyện nào</h2>
-          <p>Bắt đầu buổi đầu tiên để lịch sử của bạn có nội dung.</p>
+          <h2>{t('history.emptyTitle')}</h2>
+          <p>{t('history.emptyBody')}</p>
           <button type="button" className="button button-primary" onClick={onStartPractice}>
             <MicIcon />
-            Bắt đầu luyện nói
+            {t('history.start')}
           </button>
         </div>
       )}
 
       {state === 'ready' && items.length > 0 && (
         <>
-          <p className="meta" role="status">{items.length} buổi luyện</p>
-          <ol className="history-list" aria-label="Các buổi luyện đã qua">
+          <p className="meta" role="status">
+            {t(items.length === 1 ? 'history.countOne' : 'history.countMany', { count: items.length })}
+          </p>
+          <ol className="history-list" aria-label={t('history.listLabel')}>
             {items.map((item, index) => (
               <li key={item.id} className="history-card">
                 <div className="history-card-head">
                   <span className="session-icon" aria-hidden="true"><HistoryIcon /></span>
                   <span className="session-copy">
-                    <span className="session-title">Buổi {items.length - index}</span>
-                    <span className="meta">{formatSessionDate(item.createdAt)}</span>
+                    <span className="session-title">{t('session.number', { number: items.length - index })}</span>
+                    <span className="meta">{formatDate(item.createdAt)}</span>
                   </span>
                 </div>
                 <button type="button" className="button button-secondary button-wide" onClick={() => onOpenSession(item.id)}>
-                  Mở buổi luyện
+                  {t('history.open')}
                   <ArrowRightIcon />
                 </button>
               </li>

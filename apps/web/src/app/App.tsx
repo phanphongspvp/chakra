@@ -7,9 +7,20 @@ import { LoginScreen } from '../screens/LoginScreen';
 import { PracticeScreen } from '../screens/PracticeScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { useSession } from '../hooks/useSession';
+import { I18nProvider } from '../i18n/I18nProvider';
+import { useI18n } from '../i18n/useI18n';
 import type { Screen } from './navigation';
 
 export function App() {
+  return (
+    <I18nProvider>
+      <AppContent />
+    </I18nProvider>
+  );
+}
+
+function AppContent() {
+  const { t } = useI18n();
   const session = useSession();
   const [screen, setScreen] = useState<Screen>('home');
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -26,7 +37,7 @@ export function App() {
   if (session.checking) {
     return (
       <div className="app-loading" role="status">
-        Đang kiểm tra phiên…
+        {t('app.checkingSession')}
       </div>
     );
   }
@@ -50,7 +61,7 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main-content">Bỏ qua tới nội dung</a>
+      <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <AppHeader current={screen} username={session.session.user.username} />
       <main id="main-content" className="app-main" tabIndex={-1}>
         {screen === 'home' && (

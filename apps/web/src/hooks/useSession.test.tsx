@@ -1,4 +1,5 @@
 import { act, fireEvent, renderHook, waitFor } from '@testing-library/react';
+import { StrictMode, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { useSession } from './useSession';
 
@@ -9,6 +10,15 @@ const profile = () => ({
 const response = (value = profile()) => new Response(JSON.stringify(value));
 
 describe('phiên đăng nhập', () => {
+  it('không kẹt trạng thái kiểm tra phiên trong StrictMode', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })));
+    const wrapper = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
+    const { result } = renderHook(() => useSession(), { wrapper });
+
+    await waitFor(() => expect(result.current.checking).toBe(false));
+    expect(result.current.session).toBeNull();
+  });
+
   it('kiểm tra phiên lúc tải và giữ hồ sơ khi tải lại', async () => {
     const fetchMock = vi.fn().mockResolvedValue(response());
     vi.stubGlobal('fetch', fetchMock);

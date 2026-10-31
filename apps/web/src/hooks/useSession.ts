@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { sessionResponseSchema, type SessionResponse } from '@companion/shared';
 import { AuthError, authRequest, currentSession } from '../lib/auth';
+import { useI18n } from '../i18n/useI18n';
+import type { TranslationKey } from '../i18n/dictionary';
 
 export type SessionController = {
   session: SessionResponse | null;
@@ -24,8 +26,9 @@ export function useSession(): SessionController {
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [messageKey, setMessageKey] = useState<TranslationKey | null>(null);
   const [logoutFailed, setLogoutFailed] = useState(false);
+  const { t } = useI18n();
   const generation = useRef(0);
   const authPending = useRef(false);
   const refreshPending = useRef(false);
@@ -41,12 +44,12 @@ export function useSession(): SessionController {
       void currentSession(controller.signal).then((value) => {
         if (!controller.signal.aborted && generation.current === current) {
           setSession(value);
-          setMessage('');
+          setMessageKey(null);
         }
       }).catch((error: unknown) => {
         if (!controller.signal.aborted && generation.current === current) {
           setSession(null);
-          setMessage(error instanceof AuthError && error.status === 401 ? '' : 'Không thể kết nối. Vui lòng thử lại.');
+          setMessageKey(error instanceof AuthError && error.status === 401 ? null : 'auth.connectError');
         }
       }).finally(() => {
         refreshPending.current = false;
@@ -60,6 +63,9 @@ export function useSession(): SessionController {
     return () => {
       controller.abort();
       generation.current++;
+      // StrictMode chạy cleanup rồi gắn lại effect: phải nhả cờ để lần kiểm tra
+      // thứ hai không bị bỏ qua và màn hình không kẹt ở trạng thái đang kiểm tra.
+      refreshPending.current = false;
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', onVisible);
     };
@@ -70,7 +76,7 @@ export function useSession(): SessionController {
     const timer = window.setTimeout(() => {
       generation.current++;
       setSession(null);
-      setMessage('Phiên đã hết hạn. Vui lòng đăng nhập lại.');
+      setMessageKey('auth.sessionExpired');
     }, Math.max(0, Date.parse(session.expiresAt) - Date.now()));
     return () => window.clearTimeout(timer);
   }, [session]);
@@ -80,16 +86,16 @@ export function useSession(): SessionController {
     const current = ++generation.current;
     setBusy(true);
     setLogoutFailed(false);
-    setMessage('');
+    setMessageKey(null);
     const body = JSON.stringify({ username, password });
     try {
       const response = await authRequest('login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       const value = sessionResponseSchema.parse(await response.json());
       if (generation.current === current) setSession(value);
     } catch (error) {
-      if (generation.current === current) setMessage(error instanceof AuthError && error.status === 429
-        ? 'Bạn đã thử quá nhiều lần. Vui lòng chờ một phút.'
-        : 'Không thể đăng nhập. Kiểm tra tài khoản và mật khẩu, rồi thử lại.');
+      if (generation.current === current) setMessageKey(error instanceof AuthError && error.status === 429
+        ? 'auth.tooManyAttempts'
+        : 'auth.loginFailed');
     } finally {
       authPending.current = false;
       setBusy(false);
@@ -101,14 +107,14 @@ export function useSession(): SessionController {
     generation.current++;
     setSession(null);
     setBusy(true);
-    setMessage('');
+    setMessageKey(null);
     try {
       await authRequest('logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       setLogoutFailed(false);
     } catch (error) {
       if (!(error instanceof AuthError && error.status === 401)) {
         setLogoutFailed(true);
-        setMessage('Chưa xác nhận đăng xuất trên máy chủ. Vui lòng kết nối lại và thử đăng xuất lần nữa.');
+        setMessageKey('auth.logoutUnconfirmed');
       }
     } finally {
       authPending.current = false;
@@ -116,5 +122,13 @@ export function useSession(): SessionController {
     }
   }
 
-  return { session, checking, busy, message, logoutFailed, login, logout };
+  return {
+    session,
+    checking,
+    busy,
+    message: messageKey ? t(messageKey) : '',
+    logoutFailed,
+    login,
+    logout,
+  };
 }

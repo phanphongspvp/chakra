@@ -197,9 +197,9 @@ Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm d
 
 Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
 
-Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi), `lib/` (gọi API, ghi âm), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
+Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
 
-**Ngôn ngữ UI:** phần điều hướng, nhãn, hướng dẫn và thông báo dùng tiếng Việt; nội dung luyện tập/hội thoại tiếng Anh giữ nguyên theo thiết kế bài học.
+**Ngôn ngữ UI:** mặc định tiếng Việt và có thể chuyển sang tiếng Anh cho toàn bộ nhãn, hướng dẫn và thông báo; nội dung luyện tập/hội thoại tiếng Anh giữ nguyên theo thiết kế bài học.
 
 **Điều hướng:** app shell có header, vùng nội dung và bottom navigation bốn mục **Trang chủ / Luyện tập / Lịch sử / Hồ sơ**. Điều hướng bằng state React (`Screen` trong `apps/web/src/app/navigation.ts`), không thêm thư viện router. Tải lại trang quay về Trang chủ và không làm vỡ giao diện; link trực tiếp tới từng màn hình chưa được hỗ trợ. Phiên đăng nhập do `useSession` giữ và dùng chung giữa các màn hình. Trạng thái kết nối API nằm trong **Hồ sơ** để không chiếm màn hình học.
 
@@ -215,6 +215,17 @@ Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `sc
 Trang chủ và Lịch sử chỉ hiển thị buổi luyện thật từ API; khi chưa có dữ liệu thì dùng trạng thái rỗng. Không hiển thị streak, mục tiêu 15 phút, điểm phát âm, CEFR, B1 target hay thống kê tuần khi chưa có dữ liệu/chức năng.
 
 Giao diện co giãn từ 320px tới desktop, giữ vùng chạm tối thiểu 44px, focus bàn phím rõ và tôn trọng `prefers-reduced-motion`. Ảnh kiểm tra giao diện được lưu trong phiên làm việc, không commit dữ liệu người dùng.
+
+## Song ngữ Anh–Việt (CHAKRA-43)
+
+Giao diện web hỗ trợ **tiếng Việt** và **tiếng Anh**; mặc định là tiếng Việt. Nút chuyển ngôn ngữ nằm ở header app shell và màn hình đăng nhập. Lựa chọn được lưu trong `localStorage` với khóa `chakra.language`; khi chưa có hoặc giá trị không hợp lệ, ứng dụng dùng `vi`.
+
+- Từ điển nằm ở `apps/web/src/i18n/dictionary.ts`. Mỗi khóa phải có đủ bản `vi` và `en`; TypeScript báo lỗi nếu thiếu bản tiếng Anh.
+- Dùng `const { t, formatDate } = useI18n()` trong component. `t('key', { name: 'An' })` thay tham số dạng `{name}`; `formatDate(value)` định dạng ngày giờ theo `vi-VN` hoặc `en-US`.
+- Không đưa nội dung hội thoại/bài luyện tiếng Anh vào từ điển; các câu đó giữ nguyên và được đánh dấu `lang="en"` để trình đọc màn hình phát âm đúng.
+- Thêm chuỗi mới: bổ sung khóa vào cả `vi` và `en`, sau đó dùng `t()` thay vì viết chuỗi trực tiếp trong JSX. Thông báo lỗi cũng dùng khóa để đổi ngôn ngữ ngay mà không cần tải lại.
+
+Kiểm thử i18n nằm ở `apps/web/src/i18n/i18n.test.tsx`, gồm mặc định tiếng Việt, chuyển ngôn ngữ, ghi nhớ lựa chọn, định dạng ngày và thông báo lỗi tiếng Anh.
 
 ## Triển khai lên VPS (CHAKRA-12, CHAKRA-25)
 
