@@ -4,6 +4,9 @@ on:
   pull_request:
     branches: [main, release-prd]
     types: [opened, reopened, synchronize, ready_for_review]
+  # Reused by the production deploy workflow so the exact commit is tested
+  # even when branch protection is unavailable.
+  workflow_call:
 
 permissions:
   contents: read
@@ -11,7 +14,7 @@ permissions:
 jobs:
   quality:
     name: Quality checks
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:

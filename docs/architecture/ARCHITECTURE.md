@@ -66,9 +66,9 @@ Giao diện hiện câu trả lời văn bản ngay và chỉ tạo giọng nói
 
 ## Triển khai production — CHAKRA-25
 
-`main` là nhánh phát triển: PR vào `main` chạy kiểm tra nhưng không build/deploy production. `release-prd` là nhánh production và chỉ nhận gộp từ `main`. Khi gộp vào `release-prd`, workflow `Deploy production` xác minh commit đến từ PR đã gộp rồi SSH vào VPS chạy `infra/scripts/deploy.sh`. VPS tự fetch `origin/release-prd`, build hai ảnh Docker tại chỗ với thẻ `sha-<12 ký tự>`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không build/push/pull ảnh production qua GHCR. Chi tiết ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS giữ theo [ADR-004](../decisions/ADR-004-vps-deployment.md).
+`main` là nhánh phát triển: PR vào `main` chạy kiểm tra nhưng không build/deploy production. `release-prd` là nhánh production và chỉ nhận gộp từ `main`. Khi gộp vào `release-prd`, workflow `Deploy production` xác minh commit đến từ PR đã gộp, chạy lại `Quality checks` trên đúng commit, rồi SSH vào VPS chạy `infra/scripts/deploy.sh` tại `DEPLOY_PATH` (mặc định `/opt/chakra`). VPS tự fetch `origin/release-prd`, build hai ảnh Docker tại chỗ với thẻ `sha-<12 ký tự>`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không build/push/pull ảnh production qua GHCR. Chi tiết ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS giữ theo [ADR-004](../decisions/ADR-004-vps-deployment.md).
 
-Repo private trên GitHub Free không bật được branch protection, nên job `Verify release source` là lớp chặn deploy từ push trực tiếp và từ `workflow_dispatch` sai nhánh/sai commit; nó chỉ chấp nhận commit của PR đã gộp từ `main` vào `release-prd`. Guard không chặn việc ghi lên nhánh. Nếu nâng GitHub Pro, bật thêm bảo vệ nhánh với required check `Quality checks`.
+Repo private trên GitHub Free không bật được branch protection, nên job `Verify release source` là lớp chặn deploy từ push trực tiếp và từ `workflow_dispatch` sai nhánh/sai commit; nó chỉ chấp nhận commit của PR đã gộp từ `main` vào `release-prd`. Workflow deploy còn chạy lại `Quality checks` trên đúng commit trước khi SSH. Guard không chặn việc ghi lên nhánh. Nếu nâng GitHub Pro, bật thêm bảo vệ nhánh với required check `Quality checks`.
 
 ## Quy tắc phụ thuộc
 

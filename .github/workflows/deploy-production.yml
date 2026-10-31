@@ -41,10 +41,17 @@ jobs:
           fi
           echo "Commit ${COMMIT_SHA} comes from a merged pull request from main into release-prd."
 
-  deploy:
-    name: Build and deploy on the VPS
+  quality:
+    name: Quality checks
     needs: [verify]
     if: ${{ needs.verify.result == 'success' }}
+    # Run the reusable quality workflow on the exact commit being deployed.
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Build and deploy on the VPS
+    needs: [verify, quality]
+    if: ${{ needs.verify.result == 'success' && needs.quality.result == 'success' }}
     runs-on: ubuntu-24.04
     # Image builds run on the VPS and can take a long time on a small machine.
     timeout-minutes: 45
@@ -90,8 +97,13 @@ jobs:
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/chakra' }}
         run: |
           set -euo pipefail
+          if [[ ! "$DEPLOY_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+            echo "::error::DEPLOY_PATH must be an absolute path without spaces." >&2
+            exit 1
+          fi
           ssh_opts=(
             -i "$HOME/.ssh/chakra_deploy"
             -o IdentitiesOnly=yes
@@ -99,10 +111,10 @@ jobs:
             -o ConnectTimeout=15
             -o ServerAliveInterval=20
           )
-          # GITHUB_SHA is a 40-character hex commit id.
+          # GITHUB_SHA is a 40-character hex commit id; DEPLOY_PATH is validated above.
           # shellcheck disable=SC2029
           ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "cd /opt/chakra && ./infra/scripts/deploy.sh --expect '${GITHUB_SHA}'"
+            "cd '${DEPLOY_PATH}' && ./infra/scripts/deploy.sh --expect '${GITHUB_SHA}'"
 
       - name: Remove deploy key
         if: ${{ always() }}

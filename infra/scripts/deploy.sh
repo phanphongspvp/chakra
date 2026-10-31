@@ -15,6 +15,24 @@ for cmd in docker git curl flock; do
   }
 done
 
+compose_version="$(docker compose version --short 2>/dev/null || true)"
+if [ -z "$compose_version" ]; then
+  compose_version="$(docker compose version 2>/dev/null \
+    | sed -n 's/.*version v\?\([0-9][0-9.]*\).*/\1/p' | head -n 1)"
+fi
+compose_version="${compose_version#v}"
+compose_major="${compose_version%%.*}"
+compose_rest="${compose_version#*.}"
+compose_minor="${compose_rest%%.*}"
+if [[ ! "$compose_major" =~ ^[0-9]+$ ]] || [[ ! "$compose_minor" =~ ^[0-9]+$ ]]; then
+  echo "cannot determine Docker Compose version; 2.20 or newer is required" >&2
+  exit 2
+fi
+if [ "$compose_major" -lt 2 ] || { [ "$compose_major" -eq 2 ] && [ "$compose_minor" -lt 20 ]; }; then
+  echo "Docker Compose 2.20 or newer is required (found: $compose_version)" >&2
+  exit 2
+fi
+
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(git -C "$script_dir" rev-parse --show-toplevel 2>/dev/null)" || {
   echo "deploy.sh must run from a git checkout of the repository" >&2

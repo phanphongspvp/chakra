@@ -37,6 +37,10 @@ if [ "$1" = "image" ] && [ "$2" = "inspect" ]; then
   [ "${FAKE_IMAGES_MISSING:-0}" = "1" ] && exit 1
   exit 0
 fi
+if [ "$1" = "compose" ] && [ "$2" = "version" ]; then
+  printf '%s\n' "${FAKE_COMPOSE_VERSION:-2.20.0}"
+  exit 0
+fi
 if [ "$1" = "inspect" ]; then
   id="${!#}"
   case "$id" in
@@ -77,7 +81,12 @@ cat > "$bin/curl" <<'FAKE'
 printf 'curl %s\n' "$*" >> "${CMD_LOG:?}"
 url="${!#}"
 if [[ "$url" == */api/auth/me ]]; then
-  printf '%s' "${FAKE_ME_CODE:-401}"
+  up="$(cat "$UP_COUNT_FILE" 2>/dev/null || printf '0')"
+  if [ "$up" -ge 2 ]; then
+    printf '%s' "${FAKE_ME_CODE_ROLLBACK:-${FAKE_ME_CODE:-401}}"
+  else
+    printf '%s' "${FAKE_ME_CODE:-401}"
+  fi
   exit 0
 fi
 n="$(cat "$HEALTH_COUNT_FILE" 2>/dev/null || printf '0')"
@@ -222,6 +231,13 @@ else
   fail "success-first did not save .deployed-compose.yaml"
 fi
 
+# 1b. Docker Compose older than 2.20 is refused before changing anything.
+repo="$(setup_repo compose-old)"
+dir="$(run_case compose-old "$repo" FAKE_COMPOSE_VERSION=2.19.0 --)"
+expect_exit "compose-old" "$dir" 2
+expect_out "compose-old" "$dir" "Docker Compose 2.20 or newer is required"
+expect_log_absent "compose-old" "$dir" "build api caddy"
+
 # 2. Successful deployment with a previous working tag.
 repo="$(setup_repo success-previous sha-111111111111)"
 dir="$(run_case success-previous "$repo" --)"
@@ -266,6 +282,14 @@ expect_log "health-rollback" "$dir" "tag=sha-abcdef123456"
 expect_log "health-rollback" "$dir" "tag=sha-111111111111"
 expect_log "health-rollback" "$dir" ".deployed-compose.yaml"
 expect_tag "health-rollback" "$repo" "sha-111111111111"
+
+# 4b. /api/auth/me returning 200 is a health failure and rolls back.
+repo="$(setup_repo auth-me-200 sha-111111111111)"
+dir="$(run_case auth-me-200 "$repo" FAKE_ME_CODE=200 FAKE_ME_CODE_ROLLBACK=401 --)"
+expect_exit "auth-me-200" "$dir" 1
+expect_out "auth-me-200" "$dir" "Rolling back to sha-111111111111"
+expect_out "auth-me-200" "$dir" "Rollback to sha-111111111111 succeeded"
+expect_tag "auth-me-200" "$repo" "sha-111111111111"
 
 # 5. Rollback failure requires manual intervention and never reports success.
 repo="$(setup_repo rollback-failure sha-111111111111)"
