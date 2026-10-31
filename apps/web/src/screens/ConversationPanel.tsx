@@ -465,7 +465,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
 
           <form className="composer" onSubmit={send}>
             <label htmlFor="conversation-input">{t('practice.messageLabel')}</label>
-            <textarea id="conversation-input" required maxLength={2000} rows={2} value={input}
+            <textarea id="conversation-input" required maxLength={2000} rows={2} value={input} lang="en"
               placeholder={t('practice.messagePlaceholder')}
               disabled={textDisabled} onChange={(event) => setInput(event.target.value)} />
             <button className="button button-primary button-wide" type="submit" disabled={busy || audioBusy || !!recording || !!pendingAudio || !input.trim()}>

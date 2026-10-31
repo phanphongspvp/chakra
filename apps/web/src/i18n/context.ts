@@ -13,10 +13,12 @@ export type I18nValue = {
 };
 
 // Dùng khi component được render ngoài provider (ví dụ kiểm thử riêng lẻ):
-// vẫn giữ mặc định tiếng Việt thay vì làm vỡ giao diện.
+// vẫn giữ ngôn ngữ mặc định thay vì làm vỡ giao diện. Luôn đọc từ
+// `defaultLanguage` để chuỗi, ngày và trường `language` không lệch nhau khi
+// đổi mặc định.
 export const I18nContext = createContext<I18nValue>({
   language: defaultLanguage,
   setLanguage: () => {},
-  t: (key, params) => interpolate(dictionaries.vi[key], params),
-  formatDate: (value) => formatSessionDate(value, 'vi'),
+  t: (key, params) => interpolate(dictionaries[defaultLanguage][key], params),
+  formatDate: (value) => formatSessionDate(value, defaultLanguage),
 });

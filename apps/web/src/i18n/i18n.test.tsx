@@ -45,6 +45,34 @@ describe('i18n song ngữ', () => {
     first.unmount();
     renderLogin();
     expect(await screen.findByText('Welcome back.')).toBeTruthy();
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('vẫn dùng tiếng Việt khi trình duyệt chặn đọc localStorage', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      renderLogin();
+      expect(screen.getByText('Chào mừng trở lại.')).toBeTruthy();
+      expect(document.documentElement.lang).toBe('vi');
+    } finally {
+      getItem.mockRestore();
+    }
+  });
+
+  it('vẫn chuyển ngôn ngữ trong phiên khi không lưu được lựa chọn', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      renderLogin();
+      fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh' }));
+      expect(await screen.findByText('Welcome back.')).toBeTruthy();
+      expect(document.documentElement.lang).toBe('en');
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   it('bỏ qua giá trị ngôn ngữ không hợp lệ và quay về tiếng Việt', () => {
