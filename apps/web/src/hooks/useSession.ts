@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { sessionResponseSchema, type SessionResponse } from '@companion/shared';
-import { AuthError, authRequest, currentSession } from './auth';
+import { AuthError, authRequest, currentSession } from '../lib/auth';
 
 export type SessionController = {
   session: SessionResponse | null;

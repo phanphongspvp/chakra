@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ConversationSummary } from '@companion/shared';
-import { listConversations } from './conversations';
+import { listConversations } from '../lib/conversations';
 
 export type ConversationListController = {
   items: ConversationSummary[];

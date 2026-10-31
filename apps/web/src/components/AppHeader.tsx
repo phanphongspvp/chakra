@@ -1,4 +1,4 @@
-import { screenLabels, type Screen } from './navigation';
+import { screenLabels, type Screen } from '../app/navigation';
 
 type AppHeaderProps = {
   current: Screen;

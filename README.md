@@ -195,11 +195,13 @@ Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm d
 
 ## Giao diện và design token (CHAKRA-41)
 
-Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
+Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
+
+Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi), `lib/` (gọi API, ghi âm), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
 
 **Ngôn ngữ UI:** phần điều hướng, nhãn, hướng dẫn và thông báo dùng tiếng Việt; nội dung luyện tập/hội thoại tiếng Anh giữ nguyên theo thiết kế bài học.
 
-**Điều hướng:** app shell có header, vùng nội dung và bottom navigation bốn mục **Trang chủ / Luyện tập / Lịch sử / Hồ sơ**. Điều hướng bằng state React (`Screen` trong `apps/web/src/navigation.ts`), không thêm thư viện router. Tải lại trang quay về Trang chủ và không làm vỡ giao diện; link trực tiếp tới từng màn hình chưa được hỗ trợ. Phiên đăng nhập do `useSession` giữ và dùng chung giữa các màn hình. Trạng thái kết nối API nằm trong **Hồ sơ** để không chiếm màn hình học.
+**Điều hướng:** app shell có header, vùng nội dung và bottom navigation bốn mục **Trang chủ / Luyện tập / Lịch sử / Hồ sơ**. Điều hướng bằng state React (`Screen` trong `apps/web/src/app/navigation.ts`), không thêm thư viện router. Tải lại trang quay về Trang chủ và không làm vỡ giao diện; link trực tiếp tới từng màn hình chưa được hỗ trợ. Phiên đăng nhập do `useSession` giữ và dùng chung giữa các màn hình. Trạng thái kết nối API nằm trong **Hồ sơ** để không chiếm màn hình học.
 
 | Hiện tại (trước #41) | Mockup Quiet Fluency | Việc đã làm trong #41 | Tính năng thuộc issue khác |
 | --- | --- | --- | --- |

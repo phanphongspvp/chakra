@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { MicIcon } from './icons';
+import { MicIcon } from '../components/icons';
 
 type LoginScreenProps = {
   busy: boolean;

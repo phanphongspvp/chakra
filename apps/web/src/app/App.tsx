@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AppHeader } from './AppHeader';
-import { BottomNav } from './BottomNav';
-import { HomeScreen } from './HomeScreen';
-import { HistoryScreen } from './HistoryScreen';
-import { LoginScreen } from './LoginScreen';
-import { PracticeScreen } from './PracticeScreen';
-import { ProfileScreen } from './ProfileScreen';
+import { AppHeader } from '../components/AppHeader';
+import { BottomNav } from '../components/BottomNav';
+import { HomeScreen } from '../screens/HomeScreen';
+import { HistoryScreen } from '../screens/HistoryScreen';
+import { LoginScreen } from '../screens/LoginScreen';
+import { PracticeScreen } from '../screens/PracticeScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
+import { useSession } from '../hooks/useSession';
 import type { Screen } from './navigation';
-import { useSession } from './useSession';
 
 export function App() {
   const session = useSession();

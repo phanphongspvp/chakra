@@ -1,5 +1,5 @@
 import { HistoryIcon, HomeIcon, MicIcon, UserIcon } from './icons';
-import type { Screen } from './navigation';
+import type { Screen } from '../app/navigation';
 
 const items = [
   { id: 'home', label: 'Trang chủ', Icon: HomeIcon },

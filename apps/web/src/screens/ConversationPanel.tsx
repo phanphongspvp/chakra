@@ -3,9 +3,9 @@ import type { Conversation, ConversationSummary, SendTurn, Turn } from '@compani
 import {
   ConversationRequestError, createConversation, listConversations, readConversation, sendConversationAudio, sendConversationTurn,
   speakConversationTurn,
-} from './conversations';
-import { MAX_AUDIO_SECONDS, RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from './audio-recorder';
-import { HistoryIcon, MicIcon, PlayIcon, RetryIcon, StopIcon, TrashIcon } from './icons';
+} from '../lib/conversations';
+import { MAX_AUDIO_SECONDS, RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from '../lib/audio-recorder';
+import { HistoryIcon, MicIcon, PlayIcon, RetryIcon, StopIcon, TrashIcon } from '../components/icons';
 
 const RECORDING_MESSAGES: Record<RecordingErrorCode, string> = {
   denied: 'Bạn đã từ chối quyền micro. Hãy cho phép micro trong cài đặt trình duyệt rồi thử lại.',

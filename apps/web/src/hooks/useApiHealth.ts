@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchHealth } from './health';
+import { fetchHealth } from '../lib/health';
 
 export type ApiState = 'loading' | 'ready' | 'unavailable';
 

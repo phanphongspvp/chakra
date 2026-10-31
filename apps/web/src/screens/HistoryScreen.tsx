@@ -1,6 +1,6 @@
-import { ArrowRightIcon, HistoryIcon, MicIcon } from './icons';
-import { formatSessionDate } from './navigation';
-import { useConversationList } from './useConversationList';
+import { ArrowRightIcon, HistoryIcon, MicIcon } from '../components/icons';
+import { formatSessionDate } from '../app/navigation';
+import { useConversationList } from '../hooks/useConversationList';
 
 type HistoryScreenProps = {
   onOpenSession: (id: string) => void;

@@ -1,5 +1,5 @@
-import type { SessionController } from './useSession';
-import { useApiHealth, type ApiState } from './useApiHealth';
+import type { SessionController } from '../hooks/useSession';
+import { useApiHealth, type ApiState } from '../hooks/useApiHealth';
 
 const statusLabels: Record<ApiState, string> = {
   loading: 'Đang kiểm tra API…',
