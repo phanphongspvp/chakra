@@ -298,6 +298,27 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
 
 9. Bảo vệ nguồn phát hành: repo hiện là private trên GitHub Free nên không bật được branch protection/ruleset. Workflow chỉ deploy commit đến từ PR đã gộp từ `main` vào `release-prd` và chặn `workflow_dispatch` sai nhánh/sai commit; push trực tiếp vẫn ghi được lên nhánh nhưng không deploy. Workflow deploy còn chạy lại `Quality checks` trên đúng commit trước khi SSH, nên merge một PR lỗi CI vẫn không thể deploy. Nếu nâng GitHub Pro, bật thêm bảo vệ nhánh với required check `Quality checks`.
 
+**Quyết định đã chấp nhận cho MVP (31/10/2026):**
+
+- Dùng **guard + quality** thay branch protection vì GitHub Free không hỗ trợ; push trực tiếp vào `release-prd` vẫn có thể ghi lên nhánh nhưng không được deploy.
+- Dùng user **`phongpv`** (có `sudo`, thuộc nhóm `docker`) thay user `deploy` riêng. Đây là đánh đổi có chủ ý cho MVP; tạo user riêng là cải tiến sau.
+- Chưa giới hạn `from=` theo dải IP GitHub Actions trong `authorized_keys`.
+
+**Luân chuyển và thu hồi khóa CI:**
+
+1. Tạo khóa mới trên máy tin cậy:
+
+   ```bash
+   ssh-keygen -t ed25519 -f chakra-deploy-new -C chakra-deploy-new -N ''
+   ```
+
+2. Cài public key mới cho user deploy trên VPS (thêm vào `authorized_keys`).
+3. Cập nhật `DEPLOY_SSH_KEY` trên GitHub bằng private key mới.
+4. Chạy thử workflow hoặc SSH bằng khóa mới trước khi gỡ khóa cũ.
+5. Gỡ public key cũ khỏi `authorized_keys`, xóa private key cũ ở mọi nơi, rồi kiểm tra log workflow không lộ khóa.
+
+Khi nghi ngờ lộ khóa: gỡ public key khỏi `authorized_keys` ngay, cập nhật secret mới, kiểm tra log/phiên SSH bất thường. Không commit private key hoặc đưa vào chat.
+
 **Phát hành:** mở PR từ `main` sang `release-prd`, chờ `Quality checks` đạt rồi gộp. Workflow `Deploy production` xác minh nguồn, chạy lại `Quality checks` trên đúng commit, SSH vào VPS và chạy `infra/scripts/deploy.sh --expect <commit>`; VPS fetch, kiểm tra đúng commit, build, cập nhật container và tự rollback nếu lỗi. Workflow chỉ xanh khi health check trên VPS đạt. Theo dõi bằng `gh run list --repo phanphongspvp/chakra --workflow deploy-production.yml` và xem log của job.
 
 **Kiểm tra và quay lại thủ công trên VPS** (đăng nhập bằng user đã cấu hình, ví dụ `deploy`):

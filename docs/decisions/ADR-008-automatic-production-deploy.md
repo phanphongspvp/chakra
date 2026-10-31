@@ -1,6 +1,6 @@
 # ADR-008 — Build và triển khai production ngay trên VPS từ nhánh `release-prd`
 
-**Trạng thái:** Đề xuất cho CHAKRA-25, chờ review. Thay thế phần dùng GHCR, phần build ảnh trên GitHub Actions và phần triển khai thủ công trong [ADR-004](ADR-004-vps-deployment.md).
+**Trạng thái:** Đề xuất cho CHAKRA-25. Ngày 31/10/2026 người dùng chấp nhận **guard + quality** thay branch protection và dùng user `phongpv`; đã deploy thật và diễn tập rollback. Chờ review cuối để đóng issue. Thay thế phần dùng GHCR, phần build ảnh trên GitHub Actions và phần triển khai thủ công trong [ADR-004](ADR-004-vps-deployment.md).
 
 ## Bối cảnh
 
@@ -109,15 +109,26 @@ GitHub Actions cần các secret, chỉ truyền vào bước dùng chúng:
 | Secret | Nội dung |
 | --- | --- |
 | `DEPLOY_HOST` | Tên miền hoặc IP VPS |
-| `DEPLOY_USER` | User deploy riêng, không phải `root` |
+| `DEPLOY_USER` | User chạy deploy; hiện dùng `phongpv` (có `sudo`, thuộc nhóm `docker`), không phải `root` |
 | `DEPLOY_SSH_KEY` | Khóa riêng SSH chỉ dùng cho CI |
 | `DEPLOY_KNOWN_HOSTS` | Host key VPS đã xác minh fingerprint |
 
 - Không dùng `StrictHostKeyChecking=no`; host key được ghim.
 - Từ chối `DEPLOY_USER=root` và kiểm tra tên user hợp lệ.
 - Khóa CI được ghi vào file quyền 600 và xóa ở bước cuối.
-- VPS cần quyền **đọc** repo để `git fetch`: dùng deploy key chỉ đọc gắn với user `deploy`, hoặc PAT chỉ đọc. Khóa này nằm trên VPS, không nằm trong GitHub Secrets của workflow deploy.
-- User `deploy` thuộc nhóm `docker`, tương đương quyền root trên máy; đây là đánh đổi đã biết của mô hình một VPS.
+- VPS cần quyền **đọc** repo để `git fetch`: dùng deploy key chỉ đọc gắn với user `phongpv`, hoặc PAT chỉ đọc. Khóa này nằm trên VPS, không nằm trong GitHub Secrets của workflow deploy.
+- User `phongpv` thuộc nhóm `docker` và có `sudo`, tương đương quyền root trên máy; đây là đánh đổi đã được người dùng chấp nhận cho MVP. Tạo user `deploy` riêng là cải tiến sau.
+- Chưa giới hạn `from=` theo dải IP GitHub Actions trong `authorized_keys`; ghi nhận là giới hạn bảo mật còn lại.
+
+### Luân chuyển và thu hồi khóa CI
+
+1. Tạo khóa mới trên máy tin cậy.
+2. Thêm public key mới vào `authorized_keys` của user deploy.
+3. Cập nhật `DEPLOY_SSH_KEY` bằng private key mới.
+4. Chạy thử workflow hoặc SSH bằng khóa mới.
+5. Gỡ public key cũ khỏi `authorized_keys`, xóa private key cũ, kiểm tra log workflow không lộ khóa.
+
+Khi nghi ngờ lộ khóa: gỡ public key khỏi `authorized_keys` ngay, cập nhật secret mới, kiểm tra phiên SSH/log bất thường. Không commit private key hoặc gửi qua chat.
 
 ### Điều chỉnh so với blueprint
 
@@ -138,7 +149,8 @@ Blueprint mục 6.2 mô tả GitHub Actions build và GHCR. Yêu cầu CHAKRA-25
 - Migration chỉ đi tiến; rollback ảnh không hoàn tác migration, nên migration mới phải tương thích ngược một lần phát hành.
 - Lần deploy đầu tiên chưa có ảnh local cũ để rollback; các lần sau dùng `.image-tag` và `.deployed-compose.yaml` để quay lại.
 - Nếu SSH rớt giữa lúc build, workflow báo lỗi dù VPS có thể vẫn đang chạy script; cần kiểm tra `.image-tag` và container trước khi chạy lại.
-- Guard không thay thế branch protection: người có quyền ghi vẫn sửa được workflow; branch protection chỉ nên bật thêm nếu nâng GitHub Pro.
+- Guard không thay thế branch protection: người có quyền ghi vẫn sửa được workflow; người dùng đã chấp nhận guard + quality thay branch protection cho MVP.
+- Dùng user `phongpv` (có `sudo`) thay user deploy riêng; chấp nhận cho MVP, cần tạo user riêng nếu siết bảo mật.
 - Docker Compose phải từ 2.20 trở lên; script từ chối phiên bản cũ trước khi build.
 - Script đang chạy là bản từ checkout **trước** khi fetch; thay đổi `deploy.sh` chỉ có hiệu lực từ lần deploy sau. Vì vậy lần đầu phải clone `release-prd` sau khi PR của CHAKRA-25 đã được gộp, để VPS có script hỗ trợ `--expect`.
 
@@ -149,4 +161,6 @@ Blueprint mục 6.2 mô tả GitHub Actions build và GHCR. Yêu cầu CHAKRA-25
 - Shellcheck cho `deploy.sh`.
 - Kiểm thử script deploy bằng harness giả lập: deploy thành công, build lỗi, health lỗi, `auth/me` trả 200, rollback thành công, rollback lỗi, thiếu ảnh cũ, Compose cũ, cây bẩn, sai nhánh, khóa đồng thời, rollback thủ công.
 - Kiểm tra guard với commit thật và JSON mô phỏng cho merge commit/squash merge; workflow deploy tái sử dụng `ci.yml` để chạy `Quality checks` trên đúng commit.
-- Chưa có deploy thật trên VPS trong đợt này; không ghi nhận đã kiểm chứng VPS.
+- Deploy tự động thật: run `41190261812` thành công; ảnh `sha-3b9118b10112`; health 200 và `/api/auth/me` 401.
+- Diễn tập rollback thủ công về `sha-f79239ad4f3b`: health đạt, `.image-tag` đổi đúng, deploy lại bản mới đạt; PostgreSQL không bị tạo lại.
+- Nhánh tự động rollback khi health lỗi mới chỉ được kiểm bằng harness, chưa kích hoạt trên production.
