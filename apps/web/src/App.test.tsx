@@ -1,68 +1,131 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
-vi.mock('./AccountPanel', () => ({ AccountPanel: () => null }));
+const conversationId = '00000000-0000-4000-8000-000000000015';
+const profile = {
+  user: { id: '00000000-0000-4000-8000-000000000010', username: 'learner_a', createdAt: '2026-10-19T00:00:00.000Z' },
+  expiresAt: new Date(Date.now() + 3600000).toISOString(),
+};
+const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 
-describe('API connectivity status', () => {
-  it('shows loading, then confirms a schema-valid response through the API proxy path', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'ok' })));
-    vi.stubGlobal('fetch', fetchMock);
+function stubApi(options: {
+  me?: boolean;
+  conversations?: { id: string; createdAt: string }[];
+  detail?: unknown;
+} = {}) {
+  const conversations = options.conversations ?? [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === '/api/auth/me') return options.me === false ? new Response(null, { status: 401 }) : json(profile);
+    if (url === '/api/auth/login') return json(profile);
+    if (url === '/api/auth/logout') return new Response(null, { status: 204 });
+    if (url === '/api/conversations') return json(conversations);
+    if (url.startsWith('/api/conversations/')) return json(options.detail ?? { ...conversations[0], turns: [] });
+    if (url === '/api/health') return json({ status: 'ok' });
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
 
+describe('khung ứng dụng', () => {
+  it('kiểm tra phiên rồi mở Trang chủ với điều hướng bốn mục', async () => {
+    stubApi();
     render(<App />);
 
-    expect(screen.getByRole('status').textContent).toBe('Checking API…');
-    expect(await screen.findByText('API connected')).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith('/api/health', { signal: expect.any(AbortSignal) });
+    expect(screen.getByRole('status').textContent).toBe('Đang kiểm tra phiên…');
+    expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
+
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+    for (const name of ['Trang chủ', 'Luyện tập', 'Lịch sử', 'Hồ sơ']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(nav.contains(screen.getByRole('button', { name: 'Trang chủ' }))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Trang chủ' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it.each([
-    ['a network error', () => Promise.reject(new TypeError('Failed to fetch'))],
-    ['an HTTP error', () => Promise.resolve(new Response('{}', { status: 503 }))],
-    ['an invalid contract', () => Promise.resolve(new Response('{"status":"down"}'))],
-    ['malformed JSON', () => Promise.resolve(new Response('not JSON'))],
-  ])('shows an unavailable state for %s', async (_label, response) => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(response));
+  it('chuyển giữa Lịch sử, Luyện tập và Hồ sơ mà không mất phiên', async () => {
+    stubApi();
     render(<App />);
+    await screen.findByText('Chào, learner_a.');
 
-    expect(await screen.findByText('API unavailable')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
+    expect(await screen.findByText('Buổi luyện đã qua')).toBeTruthy();
+    expect(await screen.findByText('Chưa có buổi luyện nào')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Luyện tập' }));
+    expect(await screen.findByText('Luyện hội thoại')).toBeTruthy();
+    expect(await screen.findByText('Chọn Buổi mới để bắt đầu.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
+    expect(await screen.findByText('Tài khoản của bạn')).toBeTruthy();
+    expect(screen.getByText('learner_a')).toBeTruthy();
+    expect(await screen.findByText('API đã kết nối')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Kiểm tra lại' })).toBeTruthy();
   });
 
-  it('recovers when the learner manually checks again', async () => {
-    const fetchMock = vi.fn()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(new Response('{"status":"ok"}'));
-    vi.stubGlobal('fetch', fetchMock);
+  it('giữ nguyên màn hình đang mở khi kiểm tra lại phiên', async () => {
+    const fetchMock = stubApi();
     render(<App />);
+    await screen.findByText('Chào, learner_a.');
+    fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
+    await screen.findByText('Tài khoản của bạn');
 
-    await screen.findByText('API unavailable');
-    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    fireEvent.focus(window);
 
-    expect(await screen.findByText('API connected')).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('Tài khoản của bạn')).toBeTruthy();
+    await waitFor(() => expect(
+      fetchMock.mock.calls.filter(([url]) => url === '/api/auth/me').length,
+    ).toBe(2));
   });
 
-  it('stops waiting after five seconds when the API never responds', async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal('fetch', vi.fn((_url: string, { signal }: RequestInit) => new Promise((_resolve, reject) => {
-      signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
-    })));
+  it('đăng xuất trở về màn hình đăng nhập và xóa điều hướng', async () => {
+    const fetchMock = stubApi();
     render(<App />);
+    await screen.findByText('Chào, learner_a.');
 
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
 
-    expect(screen.getByRole('status').textContent).toBe('API unavailable');
+    expect(await screen.findByText('Chào mừng trở lại.')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Điều hướng chính' })).toBeNull();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === '/api/auth/logout')).toBe(true));
   });
 
-  it('aborts the in-flight request on unmount', async () => {
-    const fetchMock = vi.fn().mockImplementation(() => new Promise(() => {}));
-    vi.stubGlobal('fetch', fetchMock);
-    const { unmount } = render(<App />);
-    const signal = fetchMock.mock.calls[0]?.[1].signal as AbortSignal;
+  it('đăng nhập thành công từ màn hình đăng nhập', async () => {
+    stubApi({ me: false });
+    render(<App />);
+    expect(await screen.findByText('Chào mừng trở lại.')).toBeTruthy();
 
-    unmount();
+    fireEvent.change(screen.getByLabelText('Tên tài khoản'), { target: { value: 'learner_a' } });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'fake-testing-password-only-123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    await waitFor(() => expect(signal.aborted).toBe(true));
+    expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
+  });
+
+  it('mở đúng buổi cũ từ Lịch sử sang màn hình Luyện tập', async () => {
+    stubApi({
+      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z' }],
+      detail: {
+        id: conversationId,
+        createdAt: '2026-10-21T00:00:00.000Z',
+        turns: [{
+          turnId: '00000000-0000-4000-8000-000000000016',
+          input: 'Hello!',
+          status: 'replied',
+          answer: 'Hello! What do you like?',
+        }],
+      },
+    });
+    render(<App />);
+    await screen.findByText('Chào, learner_a.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mở buổi luyện' }));
+
+    expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Luyện tập' }).getAttribute('aria-current')).toBe('page');
   });
 });

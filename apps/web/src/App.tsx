@@ -1,84 +1,82 @@
 import { useEffect, useState } from 'react';
-import { fetchHealth } from './health';
-import { AccountPanel } from './AccountPanel';
-
-type ApiState = 'loading' | 'ready' | 'unavailable';
-
-const statusLabels: Record<ApiState, string> = {
-  loading: 'Checking API…',
-  ready: 'API connected',
-  unavailable: 'API unavailable',
-};
+import { AppHeader } from './AppHeader';
+import { BottomNav } from './BottomNav';
+import { HomeScreen } from './HomeScreen';
+import { HistoryScreen } from './HistoryScreen';
+import { LoginScreen } from './LoginScreen';
+import { PracticeScreen } from './PracticeScreen';
+import { ProfileScreen } from './ProfileScreen';
+import type { Screen } from './navigation';
+import { useSession } from './useSession';
 
 export function App() {
-  const [apiState, setApiState] = useState<ApiState>('loading');
-  const [attempt, setAttempt] = useState(0);
+  const session = useSession();
+  const [screen, setScreen] = useState<Screen>('home');
+  const [conversationId, setConversationId] = useState<string | null>(null);
 
+  // Đăng xuất hoặc phiên hết hạn: lần đăng nhập sau bắt đầu từ Trang chủ.
+  // Bỏ qua lúc đang kiểm tra lại phiên để không đổi màn hình khi quay lại tab.
   useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-    const timeout = window.setTimeout(() => controller.abort(), 5_000);
+    if (!session.checking && !session.session) {
+      setScreen('home');
+      setConversationId(null);
+    }
+  }, [session.checking, session.session]);
 
-    void fetchHealth(controller.signal)
-      .then(() => {
-        if (active) setApiState('ready');
-      })
-      .catch(() => {
-        if (active) setApiState('unavailable');
-      })
-      .finally(() => window.clearTimeout(timeout));
+  if (session.checking) {
+    return (
+      <div className="app-loading" role="status">
+        Đang kiểm tra phiên…
+      </div>
+    );
+  }
 
-    return () => {
-      active = false;
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [attempt]);
+  if (!session.session) {
+    return (
+      <LoginScreen
+        busy={session.busy}
+        message={session.message}
+        logoutFailed={session.logoutFailed}
+        onLogin={session.login}
+        onRetryLogout={session.logout}
+      />
+    );
+  }
+
+  const openPractice = (id: string | null) => {
+    setConversationId(id);
+    setScreen('practice');
+  };
 
   return (
-    <main className="shell">
-      <header className="brand">
-        <span className="brand-mark" aria-hidden="true">a</span>
-        <span>Speaking companion</span>
-      </header>
-
-      <section className="intro" aria-labelledby="page-title">
-        <p className="eyebrow">A little practice. A little more confidence.</p>
-        <h1 id="page-title">AI Speaking Companion</h1>
-        <p className="description">
-          A space to practice English, one conversation at a time.
-          We’re building the foundation for your speaking companion.
-        </p>
-
-        <AccountPanel />
-
-        <section className="status-card" aria-labelledby="status-title">
-          <div className="status-heading">
-            <span className={`status-dot ${apiState}`} aria-hidden="true" />
-            <h2 id="status-title">Local development</h2>
-          </div>
-          <p className="status-message" role="status" aria-live="polite">{statusLabels[apiState]}</p>
-          <p className="status-detail">
-            {apiState === 'ready'
-              ? 'The web app and API are communicating successfully.'
-              : apiState === 'unavailable'
-                ? 'We couldn’t reach a healthy API. Check that the API is running, then try again.'
-                : 'Connecting to the local health endpoint.'}
-          </p>
-          <button
-            type="button"
-            disabled={apiState === 'loading'}
-            onClick={() => {
-              setApiState('loading');
-              setAttempt((value) => value + 1);
-            }}
-          >
-            {apiState === 'loading' ? 'Checking…' : 'Check again'}
-          </button>
-        </section>
-      </section>
-
-      <footer>Foundation preview · M1-001</footer>
-    </main>
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">Bỏ qua tới nội dung</a>
+      <AppHeader current={screen} username={session.session.user.username} />
+      <main id="main-content" className="app-main" tabIndex={-1}>
+        {screen === 'home' && (
+          <HomeScreen
+            username={session.session.user.username}
+            onStartPractice={() => openPractice(null)}
+            onOpenSession={openPractice}
+          />
+        )}
+        {screen === 'practice' && <PracticeScreen initialConversationId={conversationId} />}
+        {screen === 'history' && (
+          <HistoryScreen
+            onOpenSession={openPractice}
+            onStartPractice={() => openPractice(null)}
+          />
+        )}
+        {screen === 'profile' && <ProfileScreen session={session} />}
+      </main>
+      <BottomNav
+        current={screen}
+        onNavigate={(next) => {
+          // Mục Luyện tập luôn mở buổi gần nhất; Lịch sử mới mở buổi cụ thể.
+          if (next === 'practice') setConversationId(null);
+          setScreen(next);
+        }}
+      />
+    </div>
   );
 }
