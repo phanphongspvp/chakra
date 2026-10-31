@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
@@ -75,6 +75,37 @@ describe('khung ứng dụng', () => {
     fireEvent.focus(window);
 
     expect(await screen.findByText('Tài khoản của bạn')).toBeTruthy();
+    await waitFor(() => expect(
+      fetchMock.mock.calls.filter(([url]) => url === '/api/auth/me').length,
+    ).toBe(2));
+  });
+
+  it('không chớp màn hình tải và không unmount màn hình khi kiểm tra lại phiên', async () => {
+    let resolveRefresh!: (value: Response) => void;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/auth/me') {
+        const meCalls = fetchMock.mock.calls.filter(([item]) => String(item) === '/api/auth/me').length;
+        return meCalls === 1
+          ? Promise.resolve(json(profile))
+          : new Promise<Response>((resolve) => { resolveRefresh = resolve; });
+      }
+      if (url === '/api/health') return Promise.resolve(json({ status: 'ok' }));
+      return Promise.resolve(json([]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+    await screen.findByText('Chào, learner_a.');
+    fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
+    await screen.findByText('Tài khoản của bạn');
+
+    fireEvent.focus(window);
+
+    // Trong lúc máy chủ chưa trả lời, app shell phải còn nguyên thay vì bị thay bằng màn hình tải.
+    expect(screen.getByText('Tài khoản của bạn')).toBeTruthy();
+    expect(screen.queryByText('Đang kiểm tra phiên…')).toBeNull();
+
+    await act(async () => { resolveRefresh(json(profile)); });
     await waitFor(() => expect(
       fetchMock.mock.calls.filter(([url]) => url === '/api/auth/me').length,
     ).toBe(2));

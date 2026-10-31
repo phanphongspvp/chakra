@@ -5,6 +5,7 @@ import {
   speakConversationTurn,
 } from '../lib/conversations';
 import { MAX_AUDIO_SECONDS, RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from '../lib/audio-recorder';
+import { formatSessionDate } from '../lib/format';
 import { HistoryIcon, MicIcon, PlayIcon, RetryIcon, StopIcon, TrashIcon } from '../components/icons';
 
 const RECORDING_MESSAGES: Record<RecordingErrorCode, string> = {
@@ -309,7 +310,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
       return (
         <div className="bubble bubble-ai">
           <p className="bubble-text">
-            <span className="bubble-label">AI:</span> {turn.answer}
+            <span className="bubble-label">AI:</span> <span lang="en">{turn.answer}</span>
           </p>
           <div className="speech-controls">
             <button type="button" className="button button-ghost button-compact" onClick={() => { void playSpeech(turn.turnId); }}
@@ -385,7 +386,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
               });
             }}>
               {sessions.map((session, index) => <option key={session.id} value={session.id}>
-                Buổi {sessions.length - index} · {new Date(session.createdAt).toLocaleString('vi-VN')}
+                Buổi {sessions.length - index} · {formatSessionDate(session.createdAt)}
               </option>)}
             </select>
           </span>
@@ -408,7 +409,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
               <ol className="conversation-turns" aria-label="Nội dung hội thoại">
                 {conversation.turns.map((turn) => <li key={turn.turnId} className="turn">
                   <p className="bubble bubble-user">
-                    <span className="bubble-label">Bạn:</span> {turn.input}
+                    <span className="bubble-label">Bạn:</span> <span lang="en">{turn.input}</span>
                   </p>
                   {renderTurnContent(turn)}
                 </li>)}
@@ -416,7 +417,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
             )}
           </div>
 
-          <div className="voice-recorder" aria-label="Ghi âm câu trả lời">
+          <div className="voice-recorder" role="group" aria-label="Ghi âm câu trả lời">
             {!recording && !pendingAudio && (
               <>
                 <button type="button" className="button button-primary record-button" disabled={busy || audioBusy || !!pending}

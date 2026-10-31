@@ -20,6 +20,7 @@
   --color-secondary-fixed: #d2e6ea;
   --color-on-secondary-fixed: #0c1e22;
   --color-tertiary: #8c6a54;
+  --color-success: #1f6f4a;
   --color-error: #ba1a1a;
   --color-error-container: #ffdad6;
   --color-on-error-container: #93000a;
@@ -273,7 +274,8 @@ a {
 }
 
 .app-main:focus-visible {
-  outline: none;
+  outline: 2.5px solid var(--color-primary);
+  outline-offset: -2.5px;
 }
 
 .screen {
@@ -459,7 +461,7 @@ a {
 }
 
 .button-compact {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.4rem var(--space-3);
   font-size: 0.8125rem;
 }
@@ -832,7 +834,7 @@ select:disabled {
 }
 
 .status-dot.ready {
-  background: #1f6f4a;
+  background: var(--color-success);
 }
 
 .status-dot.unavailable {

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Brand } from '../components/Brand';
 import { MicIcon } from '../components/icons';
 
 type LoginScreenProps = {
@@ -23,13 +24,7 @@ export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogou
   return (
     <div className="auth-shell">
       <header className="auth-header">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">a</span>
-          <span className="brand-copy">
-            <span className="brand-kicker">Speaking Companion</span>
-            <span className="brand-title">Luyện nói tiếng Anh</span>
-          </span>
-        </div>
+        <Brand title="Luyện nói tiếng Anh" />
       </header>
 
       <main className="auth-main">

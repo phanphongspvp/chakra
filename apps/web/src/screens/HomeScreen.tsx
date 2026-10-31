@@ -1,5 +1,5 @@
 import { ArrowRightIcon, HistoryIcon, MicIcon } from '../components/icons';
-import { formatSessionDate } from '../app/navigation';
+import { formatSessionDate } from '../lib/format';
 import { useConversationList } from '../hooks/useConversationList';
 
 type HomeScreenProps = {

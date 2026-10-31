@@ -15,6 +15,10 @@ export type SessionController = {
 /**
  * Giữ toàn bộ trạng thái đăng nhập ở một chỗ để app shell dùng chung giữa
  * các màn hình. Hành vi giữ nguyên lớp xác thực hiện có (CHAKRA-10).
+ *
+ * `checking` chỉ dùng cho lần kiểm tra đầu tiên. Các lần kiểm tra lại khi
+ * quay lại tab (`focus`/`visibilitychange`) giữ nguyên phiên và màn hình
+ * đang mở, tránh unmount màn hình và mất nội dung người học đang nhập/ghi âm.
  */
 export function useSession(): SessionController {
   const [session, setSession] = useState<SessionResponse | null>(null);
@@ -24,14 +28,16 @@ export function useSession(): SessionController {
   const [logoutFailed, setLogoutFailed] = useState(false);
   const generation = useRef(0);
   const authPending = useRef(false);
+  const refreshPending = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
+    // Bỏ qua nếu đang có thao tác đăng nhập/đăng xuất hoặc một lần kiểm tra
+    // khác đang chờ: `focus` và `visibilitychange` thường bắn cùng lúc.
     const refresh = () => {
-      if (authPending.current) return;
+      if (authPending.current || refreshPending.current) return;
+      refreshPending.current = true;
       const current = ++generation.current;
-      setSession(null);
-      setChecking(true);
       void currentSession(controller.signal).then((value) => {
         if (!controller.signal.aborted && generation.current === current) {
           setSession(value);
@@ -43,6 +49,7 @@ export function useSession(): SessionController {
           setMessage(error instanceof AuthError && error.status === 401 ? '' : 'Không thể kết nối. Vui lòng thử lại.');
         }
       }).finally(() => {
+        refreshPending.current = false;
         if (!controller.signal.aborted && generation.current === current) setChecking(false);
       });
     };
