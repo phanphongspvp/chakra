@@ -31,11 +31,11 @@ pnpm dev
 
 | Thành phần | Địa chỉ trên máy | Kết quả mong đợi |
 | --- | --- | --- |
-| Web | http://localhost:5173 | Trang AI Speaking Companion; “API connected” nghĩa là đã kết nối API |
+| Web | http://localhost:5173 | Trang AI Speaking Companion; đăng nhập rồi mở **Hồ sơ** để xem “API đã kết nối” |
 | API | http://localhost:3000/health | HTTP 200, `{"status":"ok"}` |
 | Kết nối qua Vite | http://localhost:5173/api/health | Cùng phản hồi kiểm tra hoạt động của API |
 
-Trình duyệt gọi `/api/health`. Vite bỏ phần `/api`, rồi chuyển yêu cầu tới `127.0.0.1:3000`. Cơ chế chuyển tiếp này được gọi là **proxy**. Chạy trên máy cá nhân không cần thêm thư viện CORS hay tên miền dùng thật. Trang web dùng schema Zod chung để kiểm tra cấu trúc phản hồi. Khi lỗi mạng, lỗi HTTP, dữ liệu sai hoặc chờ quá năm giây, trang hiển thị “API unavailable” (API không khả dụng). Nút “Check again” cho phép kiểm tra lại thủ công.
+Trình duyệt gọi `/api/health`. Vite bỏ phần `/api`, rồi chuyển yêu cầu tới `127.0.0.1:3000`. Cơ chế chuyển tiếp này được gọi là **proxy**. Chạy trên máy cá nhân không cần thêm thư viện CORS hay tên miền dùng thật. Trang web dùng schema Zod chung để kiểm tra cấu trúc phản hồi. Khi lỗi mạng, lỗi HTTP, dữ liệu sai hoặc chờ quá năm giây, mục **Kết nối API** trong **Hồ sơ** hiển thị “API không khả dụng”. Nút “Kiểm tra lại” cho phép kiểm tra lại thủ công.
 
 API cần `DATABASE_URL` ở môi trường hoặc `.env` gốc. Sao chép `.env.example` chỉ khi chưa có `.env`; nếu đã có, thêm các biến cần thiết, không ghi đè cấu hình riêng. Cổng API/web có giá trị mặc định và có thể đổi trong `.env`; biến môi trường đã đặt trong cửa sổ dòng lệnh được ưu tiên. `API_HOST` mặc định chỉ cho phép truy cập nội bộ máy; cần giữ API truy cập được qua `127.0.0.1` để proxy hoạt động. Không đặt bí mật vào biến bắt đầu bằng `VITE_`, vì trình duyệt có thể đọc các biến này. Git bỏ qua file `.env` thật.
 
@@ -132,7 +132,7 @@ curl -i http://localhost:3000/health
 curl -i http://localhost:5173/api/health
 ```
 
-Kiểm tra trang ở chiều rộng máy tính và điện thoại. Để kiểm tra lỗi/phục hồi: dừng `pnpm dev`, chỉ chạy `pnpm --filter @companion/web dev`, tải lại trang và xác nhận “API unavailable”. Ở cửa sổ dòng lệnh khác, chạy `pnpm --filter @companion/api dev`, bấm “Check again” và xác nhận “API connected”. Gói chung phải được biên dịch từ lần chạy lệnh gốc trước đó.
+Kiểm tra trang ở chiều rộng máy tính và điện thoại. Để kiểm tra lỗi/phục hồi: dừng `pnpm dev`, chỉ chạy `pnpm --filter @companion/web dev`, tải lại trang, đăng nhập và mở **Hồ sơ** để xác nhận “API không khả dụng”. Ở cửa sổ dòng lệnh khác, chạy `pnpm --filter @companion/api dev`, bấm “Kiểm tra lại” và xác nhận “API đã kết nối”. Gói chung phải được biên dịch từ lần chạy lệnh gốc trước đó.
 
 ## Kiểm tra PR bằng GitHub Actions
 
@@ -192,6 +192,40 @@ Model mặc định `gemini-3.8-flash-lite-tts` gọi qua Interactions API; đ�
 Chi tiết quyết định ở [ADR-007](docs/decisions/ADR-007-gemini-tts.md); hợp đồng API, mã lỗi, trạng thái và cách dọn file ở [hướng dẫn phát giọng nói](docs/architecture/SPEECH.md). Đã kiểm chứng Gemini TTS thật trên máy (WAV 24 kHz dài 9,04 giây cho một câu trả lời 96 ký tự, trình duyệt phát được). **Chưa kiểm chứng** trên điện thoại thật qua HTTPS, nhiều giọng khác nhau và độ trễ.
 
 Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm dev`**: `.env` chỉ được nạp lúc tiến trình API khởi động, `tsx watch` không theo dõi file này. Dòng log `Cấu hình TTS.` khi khởi động cho biết provider/model/voice đang dùng. Âm thanh đã tạo được giữ 24 giờ, nên các lượt đã nghe trước khi đổi provider vẫn phát lại bản cũ; hãy gửi một lượt mới để thử giọng mới.
+
+## Giao diện và design token (CHAKRA-41)
+
+Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
+
+Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
+
+**Ngôn ngữ UI:** mặc định tiếng Việt và có thể chuyển sang tiếng Anh cho toàn bộ nhãn, hướng dẫn và thông báo; nội dung luyện tập/hội thoại tiếng Anh giữ nguyên theo thiết kế bài học.
+
+**Điều hướng:** app shell có header, vùng nội dung và bottom navigation bốn mục **Trang chủ / Luyện tập / Lịch sử / Hồ sơ**. Điều hướng bằng state React (`Screen` trong `apps/web/src/app/navigation.ts`), không thêm thư viện router. Tải lại trang quay về Trang chủ và không làm vỡ giao diện; link trực tiếp tới từng màn hình chưa được hỗ trợ. Phiên đăng nhập do `useSession` giữ và dùng chung giữa các màn hình. Trạng thái kết nối API nằm trong **Hồ sơ** để không chiếm màn hình học.
+
+| Hiện tại (trước #41) | Mockup Quiet Fluency | Việc đã làm trong #41 | Tính năng thuộc issue khác |
+| --- | --- | --- | --- |
+| Đăng nhập trong `AccountPanel` | `mockup/login_ai_speaking_companion` | Màn hình đăng nhập riêng, token, lỗi/đang xử lý | Không thêm chức năng mới |
+| Trang chủ gồm intro, health, hội thoại | `mockup/home_dashboard_ai_speaking_companion` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Chủ đề/goal/streak: #35 |
+| `ConversationPanel` một thẻ lớn | `mockup/conversation_practice_ai_speaking_companion` | Bubble người học/AI, ghi âm, phát TTS, lỗi và thử lại | Gợi ý #36; kết thúc/góp ý #37 |
+| Chọn buổi bằng `<select>` | `mockup/conversation_history_ai_speaking_companion` | Màn hình Lịch sử dạng thẻ, trạng thái rỗng thật | Bộ lọc/ghi chú/tiến bộ #38 |
+| Không có điều hướng | Bottom nav bốn mục | State điều hướng, trạng thái active, giữ phiên | PWA #39 |
+| Thẻ trạng thái API trên trang | Không có trong mockup | Chuyển vào Hồ sơ | Không |
+
+Trang chủ và Lịch sử chỉ hiển thị buổi luyện thật từ API; khi chưa có dữ liệu thì dùng trạng thái rỗng. Không hiển thị streak, mục tiêu 15 phút, điểm phát âm, CEFR, B1 target hay thống kê tuần khi chưa có dữ liệu/chức năng.
+
+Giao diện co giãn từ 320px tới desktop, giữ vùng chạm tối thiểu 44px, focus bàn phím rõ và tôn trọng `prefers-reduced-motion`. Ảnh kiểm tra giao diện được lưu trong phiên làm việc, không commit dữ liệu người dùng.
+
+## Song ngữ Anh–Việt (CHAKRA-43)
+
+Giao diện web hỗ trợ **tiếng Việt** và **tiếng Anh**; mặc định là tiếng Việt. Nút chuyển ngôn ngữ nằm ở header app shell và màn hình đăng nhập. Lựa chọn được lưu trong `localStorage` với khóa `chakra.language`; khi chưa có hoặc giá trị không hợp lệ, ứng dụng dùng `vi`.
+
+- Từ điển nằm ở `apps/web/src/i18n/dictionary.ts`. Mỗi khóa phải có đủ bản `vi` và `en`; TypeScript báo lỗi nếu thiếu bản tiếng Anh.
+- Dùng `const { t, formatDate } = useI18n()` trong component. `t('key', { name: 'An' })` thay tham số dạng `{name}`; `formatDate(value)` định dạng ngày giờ theo `vi-VN` hoặc `en-US`.
+- Không đưa nội dung hội thoại/bài luyện tiếng Anh vào từ điển; các câu đó giữ nguyên và được đánh dấu `lang="en"` để trình đọc màn hình phát âm đúng.
+- Thêm chuỗi mới: bổ sung khóa vào cả `vi` và `en`, sau đó dùng `t()` thay vì viết chuỗi trực tiếp trong JSX. Thông báo lỗi cũng dùng khóa để đổi ngôn ngữ ngay mà không cần tải lại.
+
+Kiểm thử i18n nằm ở `apps/web/src/i18n/i18n.test.tsx`, gồm mặc định tiếng Việt, chuyển ngôn ngữ, ghi nhớ lựa chọn, định dạng ngày và thông báo lỗi tiếng Anh.
 
 ## Triển khai lên VPS (CHAKRA-12, CHAKRA-25)
 

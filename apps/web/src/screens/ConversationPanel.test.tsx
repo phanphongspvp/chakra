@@ -43,6 +43,23 @@ describe('hội thoại với AI', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
+  it('mở đúng buổi được chọn từ Lịch sử thay vì buổi gần nhất', async () => {
+    const older = { id: '00000000-0000-4000-8000-000000000014', createdAt: '2026-10-20T00:00:00.000Z' };
+    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary, older]))
+      .mockResolvedValueOnce(response({ ...older, turns: [{ ...turn, input: 'Old message' }] }))
+      .mockResolvedValueOnce(response([summary, older]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [{ ...turn, input: 'Latest message' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel initialConversationId={older.id} />);
+
+    expect(await screen.findByText('Old message')).toBeTruthy();
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(`/api/conversations/${older.id}`);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại hội thoại' }));
+    expect(await screen.findByText('Latest message')).toBeTruthy();
+    expect(fetchMock.mock.calls[3]?.[0]).toBe(`/api/conversations/${summary.id}`);
+  });
+
   it('lỗi mạng giữ cùng turnId và nội dung khi thử lại, không gửi kép', async () => {
     let finish!: (value: Response) => void;
     const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))

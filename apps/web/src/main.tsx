@@ -1,7 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import './styles.css';
+import { App } from './app/App';
+import './styles/fonts.css';
+import './styles/styles.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing application root.');
