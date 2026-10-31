@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { geminiAllowsTemperature, geminiThinkingConfig } from '../gemini-config.js';
 import { SttError, type AudioMimeType, type SttProvider } from './provider.js';
 
 const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -34,8 +35,12 @@ export function geminiSttProvider(config: { apiKey: string; model: string; maxOu
               { inlineData: { mimeType, data: audio.toString('base64') } },
             ],
           }],
-          // Tắt thinking: với dòng 2.5, token suy nghĩ tính vào maxOutputTokens và có thể làm cụt bản chép lời.
-          generationConfig: { maxOutputTokens: config.maxOutputTokens ?? 1000, temperature: 0, thinkingConfig: { thinkingBudget: 0 } },
+          // 2.5 tắt thinking để không làm cụt bản chép lời; dòng 3.x dùng thinkingLevel.
+          generationConfig: {
+            maxOutputTokens: config.maxOutputTokens ?? 1000,
+            ...(geminiAllowsTemperature(config.model) ? { temperature: 0 } : {}),
+            thinkingConfig: geminiThinkingConfig(config.model),
+          },
         }),
       });
       // 4xx: bị từ chối trước khi xử lý. 5xx/khác: không biết đã xử lý hay chưa → để lỗi thường (chưa xác định).

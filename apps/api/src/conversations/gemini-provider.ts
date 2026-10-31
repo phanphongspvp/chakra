@@ -1,3 +1,4 @@
+import { geminiAllowsTemperature, geminiThinkingConfig } from '../gemini-config.js';
 import { SYSTEM_PROMPT } from './context.js';
 import { ProviderError, type ConversationProvider } from './provider.js';
 
@@ -19,7 +20,13 @@ export function geminiProvider(config: { apiKey: string; model: string; maxOutpu
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
           contents: messages.map((message) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }] })),
-          generationConfig: { maxOutputTokens: config.maxOutputTokens, temperature: 0.7 },
+          // 2.5 dùng temperature; dòng 3.x đã bỏ tham số này và dùng thinkingLevel.
+          generationConfig: {
+            maxOutputTokens: config.maxOutputTokens,
+            ...(geminiAllowsTemperature(config.model)
+              ? { temperature: 0.7 }
+              : { thinkingConfig: geminiThinkingConfig(config.model) }),
+          },
         }),
       });
       // 4xx: bị từ chối trước khi xử lý. 5xx/khác: không biết đã xử lý hay chưa → để lỗi thường (chưa xác định).
