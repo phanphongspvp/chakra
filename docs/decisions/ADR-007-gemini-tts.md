@@ -65,4 +65,4 @@ Gói miễn phí hiện không quy đổi ra tiền; hệ thống chỉ đếm s
 - **Chưa thử trên điện thoại thật qua HTTPS** (AC-01). Cần triển khai HTTPS hoặc đường hầm tạm và thiết bị thật; issue này không cho phép thao tác VPS.
 - **Chưa xác minh điều khoản dữ liệu gói miễn phí**; chỉ dùng nội dung luyện tập giả cho tới khi #13 và điều kiện dữ liệu được đáp ứng.
 - Trình duyệt tự phát có thể bị chặn; sản phẩm dùng thao tác phát chủ động thay vì tự phát.
-- Không truyền `GEMINI_API_KEY`/`TTS_*` vào container sản xuất; thay đổi `compose.prod.yaml` và triển khai thuộc quyết định riêng.
+- Từ CHAKRA-29 (31/10/2026), `compose.prod.yaml` truyền `TTS_PROVIDER=gemini` và `GEMINI_API_KEY` (đọc từ `.env` trên VPS) vào container API; thiếu khóa thì Compose dừng trước khi thay container. Khóa vẫn không nằm trong repo, ảnh Docker hay gói web.

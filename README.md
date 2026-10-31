@@ -269,9 +269,18 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
    ```env
    DOMAIN=app.example.com
    POSTGRES_PASSWORD=<chuỗi ngẫu nhiên dài, tạo bằng openssl rand -hex 24>
+   GEMINI_API_KEY=<khóa Gemini thật, không commit và không gửi qua chat>
    ```
 
    `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Không cần `GHCR_OWNER`.
+
+   `compose.prod.yaml` tự đặt `LLM_PROVIDER`, `STT_PROVIDER`, `TTS_PROVIDER` = `gemini` và truyền `GEMINI_API_KEY` vào container `api`. Thiếu khóa thì Compose dừng trước khi thay container, thay vì âm thầm dùng provider giả. Model mặc định là `gemini-2.5-flash-lite` cho LLM/STT, `gemini-3.8-flash-lite-tts` và giọng `Kore` cho TTS; có thể đổi bằng `LLM_MODEL`, `STT_MODEL`, `TTS_MODEL`, `TTS_VOICE` trong `.env`. Nếu khóa mới bị Google trả 404 với `gemini-2.5-flash-lite`, thêm vào `.env`:
+
+   ```env
+   LLM_MODEL=gemini-2.5-flash
+   STT_MODEL=gemini-2.5-flash
+   LLM_MAX_OUTPUT_TOKENS=1000
+   ```
 
 7. Tạo khóa SSH riêng cho GitHub Actions trên máy tin cậy, không dùng khóa cá nhân:
 
@@ -333,7 +342,13 @@ IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yam
 cat .image-tag
 curl -fsS https://<DOMAIN>/api/health
 curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/auth/me   # phải là 401
+# Kiểm tra provider thật mà không in khóa:
+IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml exec -T api sh -c \
+  'echo "LLM=$LLM_PROVIDER STT=$STT_PROVIDER TTS=$TTS_PROVIDER"; [ -n "$GEMINI_API_KEY" ] && echo "GEMINI_API_KEY=set"'
+IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml logs api | grep 'Cấu hình TTS'
 ```
+
+Kết quả mong đợi: ba provider là `gemini`, `GEMINI_API_KEY=set`, và log TTS có `"provider":"gemini"`. Sau đó gửi một lượt mới: bản chép lời phải khớp nội dung đã nói và bấm **Phát** phải nghe câu trả lời bằng giọng nói. Nếu log vẫn là `"provider":"fake"`, container chưa được tạo lại hoặc `.env` thiếu khóa; chạy `docker compose --env-file .env -f compose.prod.yaml up -d --wait` rồi kiểm tra lại.
 
 Script từ chối chạy khi đang không ở nhánh `release-prd`, khi có thay đổi tracked chưa commit, hoặc khi một lần deploy khác đang giữ khóa. Workflow truyền `--expect <sha>` để script chỉ deploy đúng commit đã xác minh; nếu `release-prd` đã di chuyển, script dừng trước khi build. Script không tự `reset`, `clean`, không chạy `docker compose down -v` và không xóa volume PostgreSQL/Caddy. Migration chỉ đi tiến; quay lại ảnh cũ không hoàn tác migration, nên migration mới phải tương thích ngược với bản trước một lần phát hành.
 

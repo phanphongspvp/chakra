@@ -216,6 +216,26 @@ expect_tag() {
   fi
 }
 
+# 0. Production compose must pass the real AI providers and key to the API.
+#    Without these, the API silently falls back to fake STT/LLM/TTS on the VPS.
+compose_file="$repo_source/compose.prod.yaml"
+expect_compose_value() {
+  local name="$1" value="$2"
+  if grep -Eq "^[[:space:]]+$name:[[:space:]]*$value[[:space:]]*$" "$compose_file"; then
+    pass "compose.prod.yaml sets $name=$value"
+  else
+    fail "compose.prod.yaml must set $name=$value"
+  fi
+}
+expect_compose_value LLM_PROVIDER gemini
+expect_compose_value STT_PROVIDER gemini
+expect_compose_value TTS_PROVIDER gemini
+if grep -Fq 'GEMINI_API_KEY: ${GEMINI_API_KEY:?set in .env}' "$compose_file"; then
+  pass "compose.prod.yaml requires GEMINI_API_KEY from .env"
+else
+  fail "compose.prod.yaml must require GEMINI_API_KEY from .env"
+fi
+
 # 1. Successful first deployment without a previous tag.
 repo="$(setup_repo success-first)"
 dir="$(run_case success-first "$repo" --)"
