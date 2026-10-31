@@ -70,6 +70,12 @@ Giao diện hiện câu trả lời văn bản ngay và chỉ tạo giọng nói
 
 Repo private trên GitHub Free không bật được branch protection, nên job `Verify release source` là lớp chặn deploy từ push trực tiếp và từ `workflow_dispatch` sai nhánh/sai commit; nó chỉ chấp nhận commit của PR đã gộp từ `main` vào `release-prd`. Workflow deploy còn chạy lại `Quality checks` trên đúng commit trước khi SSH. Guard không chặn việc ghi lên nhánh. Nếu nâng GitHub Pro, bật thêm bảo vệ nhánh với required check `Quality checks`.
 
+## Giao diện dùng chung — CHAKRA-41
+
+`apps/web` dùng một **app shell** (header, vùng nội dung, bottom navigation Trang chủ/Luyện tập/Lịch sử/Hồ sơ) và điều hướng bằng state React, không thêm thư viện router. Phiên đăng nhập nằm trong `useSession` ở cấp app để mọi màn hình dùng chung; tải lại trang quay về Trang chủ, deep link từng màn hình chưa được hỗ trợ.
+
+Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mockup/quiet_fluency/DESIGN.md`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Các tính năng chủ đề, gợi ý, góp ý, chi tiết lịch sử và PWA vẫn thuộc issue riêng.
+
 ## Quy tắc phụ thuộc
 
 Đăng nhập riêng của CHAKRA-10 dùng tài khoản do CLI cấp, Argon2id và phiên PostgreSQL; [ADR-003](../decisions/ADR-003-private-login.md) mô tả lựa chọn đã thống nhất và chi tiết chờ review. Backend xác định người dùng từ cookie phiên; `/auth/me` chỉ đọc hồ sơ của người trong phiên. Các tài nguyên học tập sau phải giới hạn truy vấn theo chủ sở hữu đã xác thực.

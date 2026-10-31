@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConversationPanel } from './ConversationPanel';
-import { RecordingError, startAudioRecording } from './audio-recorder';
+import { RecordingError, startAudioRecording } from '../lib/audio-recorder';
 
-vi.mock('./audio-recorder', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./audio-recorder')>();
+vi.mock('../lib/audio-recorder', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/audio-recorder')>();
   return { ...actual, startAudioRecording: vi.fn() };
 });
 
