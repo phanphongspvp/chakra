@@ -57,10 +57,10 @@ services:
       STT_PROVIDER: gemini
       TTS_PROVIDER: gemini
       GEMINI_API_KEY: ${GEMINI_API_KEY:?set in .env}
-      # Flash-Lite is unavailable to new Gemini keys, so production defaults to
-      # the verified Flash model and a token budget that covers its reasoning.
-      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
-      STT_MODEL: ${STT_MODEL:-gemini-2.5-flash}
+      # Gemini 2.5 is limited to projects that already used it; new keys must
+      # use a current model. 3.5 Flash-Lite supports audio input and low cost.
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
+      STT_MODEL: ${STT_MODEL:-gemini-3.5-flash-lite}
       TTS_MODEL: ${TTS_MODEL:-gemini-3.8-flash-lite-tts}
       TTS_VOICE: ${TTS_VOICE:-Kore}
       LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-1000}

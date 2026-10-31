@@ -11,7 +11,7 @@ Muốn thử Gemini thật, thêm vào `.env` (không commit) rồi khởi độ
 ```env
 STT_PROVIDER=gemini
 GEMINI_API_KEY=<khóa thật>
-# STT_MODEL=gemini-2.5-flash-lite
+# STT_MODEL=gemini-3.5-flash-lite
 ```
 
 Chỉ nhập nội dung luyện tập giả cho tới khi điều khoản dữ liệu của gói miễn phí và điều kiện sao lưu (#13) được xác minh.

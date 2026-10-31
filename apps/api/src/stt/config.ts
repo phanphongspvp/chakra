@@ -8,8 +8,8 @@ function integer(env: NodeJS.ProcessEnv, name: string, fallback: number, min: nu
 export function sttConfig(env: NodeJS.ProcessEnv = process.env) {
   const provider = env.STT_PROVIDER || 'fake';
   if (provider !== 'fake' && provider !== 'gemini') throw new Error('STT_PROVIDER phải là fake hoặc gemini.');
-  // Giữ cùng họ model với LLM để dùng chung một khóa; chất lượng chép lời cần kiểm tra riêng.
-  const model = env.STT_MODEL || 'gemini-2.5-flash-lite';
+  // Giữ cùng họ model với LLM để dùng chung một khóa; dòng 2.5 chỉ mở cho project đã dùng trước đó.
+  const model = env.STT_MODEL || 'gemini-3.5-flash-lite';
   if (!/^[a-z0-9][a-z0-9.-]{0,63}$/.test(model)) throw new Error('STT_MODEL không hợp lệ.');
   const apiKey = env.GEMINI_API_KEY ?? '';
   if (provider === 'gemini' && !apiKey) throw new Error('Thiếu GEMINI_API_KEY khi STT_PROVIDER=gemini.');

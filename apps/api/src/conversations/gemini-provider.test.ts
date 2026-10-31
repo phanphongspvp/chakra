@@ -27,6 +27,16 @@ describe('adapter Gemini (fetch giả, không gọi mạng)', () => {
     expect(init.body).not.toContain(secret);
   });
 
+  it('bỏ temperature và dùng thinkingLevel cho model 3.5', async () => {
+    const config35 = { apiKey: secret, model: 'gemini-3.5-flash-lite', maxOutputTokens: 150 };
+    const fetchImpl = vi.fn(async () => ok({ candidates: [{ content: { parts: [{ text: 'Hi' }] } }] }));
+    const adapter = geminiProvider(config35, fetchImpl as unknown as typeof fetch);
+    await expect(adapter.reply(messages, signal())).resolves.toEqual({ text: 'Hi' });
+    const body = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(body.generationConfig).toEqual({ maxOutputTokens: 150, thinkingConfig: { thinkingLevel: 'minimal' } });
+    expect(body.generationConfig.temperature).toBeUndefined();
+  });
+
   it('bỏ phần "thought" và thiếu usage thì không có tokens', async () => {
     const { adapter } = provider(() => ok({ candidates: [{ content: { parts: [{ text: 'hidden', thought: true }, { text: 'Visible' }] } }] }));
     await expect(adapter.reply(messages, signal())).resolves.toEqual({ text: 'Visible' });

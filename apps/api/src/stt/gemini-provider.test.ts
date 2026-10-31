@@ -33,6 +33,14 @@ describe('nhà cung cấp STT Gemini', () => {
     expect(body.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
     expect(JSON.stringify(body)).not.toContain('fake-gemini-secret');
   });
+  it('dùng thinkingLevel cho model 3.5 và bỏ temperature đã ngừng dùng', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ candidates: [{ content: { parts: [{ text: 'Hello.' }] } }] }));
+    const provider = geminiSttProvider({ apiKey: 'fake-gemini-secret', model: 'gemini-3.5-flash-lite' }, fetchMock);
+    await expect(provider.transcribe(audio, 'audio/webm', signal)).resolves.toBe('Hello.');
+    const body = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);
+    expect(body.generationConfig).toEqual({ maxOutputTokens: 1000, thinkingConfig: { thinkingLevel: 'minimal' } });
+    expect(body.generationConfig.temperature).toBeUndefined();
+  });
   it('4xx là bị từ chối rõ ràng, 5xx là chưa xác định', async () => {
     const rejected = geminiSttProvider(config, vi.fn().mockResolvedValue(json({ error: 'secret-provider-body' }, 400)));
     await expect(rejected.transcribe(audio, 'audio/webm', signal)).rejects.toMatchObject({ kind: 'rejected', status: 400 });

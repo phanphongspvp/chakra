@@ -6,7 +6,7 @@ describe('cấu hình LLM', () => {
   it('mặc định dùng nhà cung cấp giả lập và các giới hạn đã thống nhất', () => {
     const config = llmConfig({});
     expect(config).toMatchObject({
-      provider: 'fake', model: 'gemini-2.5-flash-lite', timeoutMs: 15000, maxInputTokens: 1500, maxOutputTokens: 150,
+      provider: 'fake', model: 'gemini-3.5-flash-lite', timeoutMs: 15000, maxInputTokens: 1500, maxOutputTokens: 150,
       contextTurns: 6, userDailyRequests: 40, globalDailyRequests: 200, userDailyTokens: 66000, globalDailyTokens: 330000,
     });
     expect(createLlm({}).provider).toBe(fakeConversationProvider);
