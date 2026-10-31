@@ -216,6 +216,31 @@ expect_tag() {
   fi
 }
 
+# 0. Production compose must pass the real AI providers and key to the API.
+#    Without these, the API silently falls back to fake STT/LLM/TTS on the VPS.
+#    Check only the api service so moving a variable elsewhere cannot pass.
+compose_file="$repo_source/compose.prod.yaml"
+api_compose="$(awk '
+  /^  api:/ { in_api = 1 }
+  in_api && /^  [A-Za-z0-9_-]+:/ && !/^  api:/ { exit }
+  in_api { print }
+' "$compose_file")"
+expect_compose_line() {
+  local label="$1" line="$2"
+  if [[ "$api_compose" == *"$line"* ]]; then
+    pass "compose.prod.yaml api: $label"
+  else
+    fail "compose.prod.yaml api must set $label"
+  fi
+}
+expect_compose_line "LLM_PROVIDER=gemini" "LLM_PROVIDER: gemini"
+expect_compose_line "STT_PROVIDER=gemini" "STT_PROVIDER: gemini"
+expect_compose_line "TTS_PROVIDER=gemini" "TTS_PROVIDER: gemini"
+expect_compose_line "GEMINI_API_KEY required" "GEMINI_API_KEY: \${GEMINI_API_KEY:?set in .env}"
+expect_compose_line "LLM_MODEL defaults to Flash" "LLM_MODEL: \${LLM_MODEL:-gemini-2.5-flash}"
+expect_compose_line "STT_MODEL defaults to Flash" "STT_MODEL: \${STT_MODEL:-gemini-2.5-flash}"
+expect_compose_line "LLM token budget covers Flash reasoning" "LLM_MAX_OUTPUT_TOKENS: \${LLM_MAX_OUTPUT_TOKENS:-1000}"
+
 # 1. Successful first deployment without a previous tag.
 repo="$(setup_repo success-first)"
 dir="$(run_case success-first "$repo" --)"

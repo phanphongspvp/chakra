@@ -269,9 +269,14 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
    ```env
    DOMAIN=app.example.com
    POSTGRES_PASSWORD=<chuỗi ngẫu nhiên dài, tạo bằng openssl rand -hex 24>
+   GEMINI_API_KEY=<khóa Gemini thật, không commit và không gửi qua chat>
    ```
 
    `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Không cần `GHCR_OWNER`.
+
+   `compose.prod.yaml` tự đặt `LLM_PROVIDER`, `STT_PROVIDER`, `TTS_PROVIDER` = `gemini` và truyền `GEMINI_API_KEY` vào container `api`. Thiếu khóa thì Compose dừng trước khi thay container, thay vì âm thầm dùng provider giả. Model mặc định production là `gemini-2.5-flash` cho LLM/STT (đã kiểm chứng; `gemini-2.5-flash-lite` bị 404 với khóa mới), `gemini-3.8-flash-lite-tts` và giọng `Kore` cho TTS; `LLM_MAX_OUTPUT_TOKENS` mặc định 1000. Có thể đổi bằng `LLM_MODEL`, `STT_MODEL`, `TTS_MODEL`, `TTS_VOICE` trong `.env`.
+
+   Trước khi deploy, xác nhận điều khoản dữ liệu của Google cho gói đang dùng. Bật Gemini trên PRD sẽ gửi âm thanh/văn bản thật tới Google; nếu chưa xác minh, chỉ dùng tài khoản/dữ liệu giả.
 
 7. Tạo khóa SSH riêng cho GitHub Actions trên máy tin cậy, không dùng khóa cá nhân:
 
@@ -298,6 +303,27 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
 
 9. Bảo vệ nguồn phát hành: repo hiện là private trên GitHub Free nên không bật được branch protection/ruleset. Workflow chỉ deploy commit đến từ PR đã gộp từ `main` vào `release-prd` và chặn `workflow_dispatch` sai nhánh/sai commit; push trực tiếp vẫn ghi được lên nhánh nhưng không deploy. Workflow deploy còn chạy lại `Quality checks` trên đúng commit trước khi SSH, nên merge một PR lỗi CI vẫn không thể deploy. Nếu nâng GitHub Pro, bật thêm bảo vệ nhánh với required check `Quality checks`.
 
+**Quyết định đã chấp nhận cho MVP (31/10/2026):**
+
+- Dùng **guard + quality** thay branch protection vì GitHub Free không hỗ trợ; push trực tiếp vào `release-prd` vẫn có thể ghi lên nhánh nhưng không được deploy.
+- Dùng user **`phongpv`** (có `sudo`, thuộc nhóm `docker`) thay user `deploy` riêng. Đây là đánh đổi có chủ ý cho MVP; tạo user riêng là cải tiến sau.
+- Chưa giới hạn `from=` theo dải IP GitHub Actions trong `authorized_keys`.
+
+**Luân chuyển và thu hồi khóa CI:**
+
+1. Tạo khóa mới trên máy tin cậy:
+
+   ```bash
+   ssh-keygen -t ed25519 -f chakra-deploy-new -C chakra-deploy-new -N ''
+   ```
+
+2. Cài public key mới cho user deploy trên VPS (thêm vào `authorized_keys`).
+3. Cập nhật `DEPLOY_SSH_KEY` trên GitHub bằng private key mới.
+4. Chạy thử workflow hoặc SSH bằng khóa mới trước khi gỡ khóa cũ.
+5. Gỡ public key cũ khỏi `authorized_keys`, xóa private key cũ ở mọi nơi, rồi kiểm tra log workflow không lộ khóa.
+
+Khi nghi ngờ lộ khóa: gỡ public key khỏi `authorized_keys` ngay, cập nhật secret mới, kiểm tra log/phiên SSH bất thường. Không commit private key hoặc đưa vào chat.
+
 **Phát hành:** mở PR từ `main` sang `release-prd`, chờ `Quality checks` đạt rồi gộp. Workflow `Deploy production` xác minh nguồn, chạy lại `Quality checks` trên đúng commit, SSH vào VPS và chạy `infra/scripts/deploy.sh --expect <commit>`; VPS fetch, kiểm tra đúng commit, build, cập nhật container và tự rollback nếu lỗi. Workflow chỉ xanh khi health check trên VPS đạt. Theo dõi bằng `gh run list --repo phanphongspvp/chakra --workflow deploy-production.yml` và xem log của job.
 
 **Kiểm tra và quay lại thủ công trên VPS** (đăng nhập bằng user đã cấu hình, ví dụ `deploy`):
@@ -312,7 +338,13 @@ IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yam
 cat .image-tag
 curl -fsS https://<DOMAIN>/api/health
 curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/auth/me   # phải là 401
+# Kiểm tra provider thật mà không in khóa:
+IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml exec -T api sh -c \
+  'echo "LLM=$LLM_PROVIDER STT=$STT_PROVIDER TTS=$TTS_PROVIDER"; [ -n "$GEMINI_API_KEY" ] && echo "GEMINI_API_KEY=set"'
+IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml logs api | grep 'Cấu hình TTS'
 ```
+
+Kết quả mong đợi: ba provider là `gemini`, `GEMINI_API_KEY=set`, và log TTS có `"provider":"gemini"`. Sau đó gửi một lượt mới: bản chép lời phải khớp nội dung đã nói và bấm **Phát** phải nghe câu trả lời bằng giọng nói. Nếu log vẫn là `"provider":"fake"`, container chưa được tạo lại hoặc `.env` thiếu khóa; chạy `IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml up -d --wait` rồi kiểm tra lại.
 
 Script từ chối chạy khi đang không ở nhánh `release-prd`, khi có thay đổi tracked chưa commit, hoặc khi một lần deploy khác đang giữ khóa. Workflow truyền `--expect <sha>` để script chỉ deploy đúng commit đã xác minh; nếu `release-prd` đã di chuyển, script dừng trước khi build. Script không tự `reset`, `clean`, không chạy `docker compose down -v` và không xóa volume PostgreSQL/Caddy. Migration chỉ đi tiến; quay lại ảnh cũ không hoàn tác migration, nên migration mới phải tương thích ngược với bản trước một lần phát hành.
 

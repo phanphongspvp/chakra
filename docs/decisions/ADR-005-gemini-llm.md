@@ -52,4 +52,4 @@ Mỗi lần nhà cung cấp không trả kết quả dùng được, backend ghi
 - **Quyền riêng tư gói miễn phí chưa được xác minh.** Cần đọc điều khoản dữ liệu của Google cho gói miễn phí (dữ liệu đầu vào có thể được dùng để cải thiện sản phẩm) trước khi dùng dữ liệu thật. Cho đến khi #13 và điều kiện này được đáp ứng, chỉ nhập nội dung luyện tập giả.
 - Gói miễn phí có thể thay đổi giới hạn hoặc điều khoản; adapter được giữ nhỏ để thay thế.
 - Ước lượng token là xấp xỉ; mức dùng thực tế có thể khác.
-- Hạ tầng sản xuất chưa truyền `GEMINI_API_KEY`/`LLM_*` vào container API (`compose.prod.yaml` chưa đổi); thay đổi này và việc triển khai thuộc quyết định riêng.
+- Từ CHAKRA-29 (31/10/2026), `compose.prod.yaml` truyền `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` (đọc từ `.env` trên VPS) vào container API; thiếu khóa thì Compose dừng trước khi thay container. Production mặc định `LLM_MODEL=gemini-2.5-flash` và `LLM_MAX_OUTPUT_TOKENS=1000` vì `gemini-2.5-flash-lite` bị 404 với khóa mới. Khóa vẫn không nằm trong repo, ảnh Docker hay gói web.
