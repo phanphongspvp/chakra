@@ -51,6 +51,19 @@ services:
       APP_ORIGIN: https://${DOMAIN:?set in .env}
       # Only Caddy (same Docker network) can reach the API, so trust its X-Forwarded-For.
       TRUST_PROXY: 172.29.0.0/24
+      # Production uses the real AI providers. A missing key aborts Compose
+      # instead of silently falling back to fake STT/LLM/TTS.
+      LLM_PROVIDER: gemini
+      STT_PROVIDER: gemini
+      TTS_PROVIDER: gemini
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?set in .env}
+      # Flash-Lite is unavailable to new Gemini keys, so production defaults to
+      # the verified Flash model and a token budget that covers its reasoning.
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      STT_MODEL: ${STT_MODEL:-gemini-2.5-flash}
+      TTS_MODEL: ${TTS_MODEL:-gemini-3.8-flash-lite-tts}
+      TTS_VOICE: ${TTS_VOICE:-Kore}
+      LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-1000}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

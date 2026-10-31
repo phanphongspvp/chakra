@@ -113,6 +113,7 @@ GitHub Actions cần các secret, chỉ truyền vào bước dùng chúng:
 | `DEPLOY_SSH_KEY` | Khóa riêng SSH chỉ dùng cho CI |
 | `DEPLOY_KNOWN_HOSTS` | Host key VPS đã xác minh fingerprint |
 
+- `GEMINI_API_KEY` không phải GitHub Secret của workflow deploy: container API nhận khóa từ `.env` trên VPS qua `compose.prod.yaml`. Khóa không nằm trong repo, ảnh Docker hay log.
 - Không dùng `StrictHostKeyChecking=no`; host key được ghim.
 - Từ chối `DEPLOY_USER=root` và kiểm tra tên user hợp lệ.
 - Khóa CI được ghi vào file quyền 600 và xóa ở bước cuối.
@@ -152,6 +153,7 @@ Blueprint mục 6.2 mô tả GitHub Actions build và GHCR. Yêu cầu CHAKRA-25
 - Guard không thay thế branch protection: người có quyền ghi vẫn sửa được workflow; người dùng đã chấp nhận guard + quality thay branch protection cho MVP.
 - Dùng user `phongpv` (có `sudo`) thay user deploy riêng; chấp nhận cho MVP, cần tạo user riêng nếu siết bảo mật.
 - Docker Compose phải từ 2.20 trở lên; script từ chối phiên bản cũ trước khi build.
+- Production bắt buộc `GEMINI_API_KEY` trong `.env`; thiếu khóa thì bước `docker compose up` dừng và script coi là deploy lỗi (có rollback nếu còn ảnh cũ). Đây là chủ ý để không âm thầm quay về provider giả.
 - Script đang chạy là bản từ checkout **trước** khi fetch; thay đổi `deploy.sh` chỉ có hiệu lực từ lần deploy sau. Vì vậy lần đầu phải clone `release-prd` sau khi PR của CHAKRA-25 đã được gộp, để VPS có script hỗ trợ `--expect`.
 
 ## Kiểm chứng

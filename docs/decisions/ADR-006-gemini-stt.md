@@ -49,7 +49,7 @@ Tài liệu Gemini (tham khảo ngày 26/10/2026) liệt kê `audio/webm`, `audi
 - Khi API khởi động và định kỳ mỗi 5 phút, file cũ hơn 5 phút bị quét xóa để xử lý file sót sau sự cố tiến trình.
 - Không lưu âm thanh lâu dài; chỉ bản chép lời được lưu trong PostgreSQL.
 - Log chỉ ghi loại lỗi STT (`rejected`, `invalid`, `timeout`, `cancelled`, `error`) và mã HTTP; không ghi âm thanh, bản chép lời, cookie, khóa hay thông điệp nhà cung cấp.
-- Nội dung học tập chỉ là dữ liệu giả cho tới khi điều kiện sao lưu (#13) và điều khoản dữ liệu của gói miễn phí được xác minh.
+- Nội dung học tập chỉ là dữ liệu giả cho tới khi điều kiện sao lưu (#13) và điều khoản dữ liệu của gói miễn phí được xác minh. Từ CHAKRA-29, production có thể bật Gemini; người vận hành phải xác nhận điều khoản dữ liệu trước khi dùng dữ liệu thật (xem README mục triển khai).
 
 ## Giới hạn đã biết và chưa kiểm chứng
 
@@ -61,4 +61,4 @@ Tài liệu Gemini (tham khảo ngày 26/10/2026) liệt kê `audio/webm`, `audi
 - **Model 2.5 có thể bị giới hạn theo tài khoản** (tài liệu Google ghi ưu tiên người đã dùng trước); nếu khóa không truy cập được, đổi `STT_MODEL` và cần kiểm tra lại.
 - **Safari/`audio/mp4`** chưa được kiểm chứng thực tế; nếu Gemini từ chối MIME này, cần chuyển đổi định dạng ở backend hoặc trình duyệt.
 - `packages/shared` không biết cấu hình STT; web đang cố định 120 giây. Nếu đổi `STT_MAX_SECONDS`, phải đổi cả `MAX_AUDIO_SECONDS` trong web và kiểm tra lại.
-- Chưa truyền `GEMINI_API_KEY`/`STT_*` vào container sản xuất; thay đổi `compose.prod.yaml` và triển khai thuộc quyết định riêng.
+- Từ CHAKRA-29 (31/10/2026), `compose.prod.yaml` truyền `STT_PROVIDER=gemini` và `GEMINI_API_KEY` (đọc từ `.env` trên VPS) vào container API; thiếu khóa thì Compose dừng trước khi thay container. Production mặc định `STT_MODEL=gemini-2.5-flash` vì `gemini-2.5-flash-lite` bị 404 với khóa mới. Khóa vẫn không nằm trong repo, ảnh Docker hay gói web.
