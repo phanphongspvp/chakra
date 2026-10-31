@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+          "on-tertiary-container": "#bb957c",
+          "inverse-surface": "#2c3133",
+          "surface-dim": "#d6dbdd",
+          "tertiary-fixed": "#ffdcc6",
+          "background": "#f6fafc",
+          "on-secondary-fixed-variant": "#384a4e",
+          "on-primary-fixed-variant": "#314b4f",
+          "on-secondary-fixed": "#0c1e22",
+          "surface-bright": "#f6fafc",
+          "on-primary-fixed": "#031f23",
+          "on-tertiary-fixed-variant": "#5d402d",
+          "on-error": "#ffffff",
+          "on-secondary-container": "#55676b",
+          "on-tertiary": "#ffffff",
+          "surface-tint": "#496367",
+          "inverse-on-surface": "#edf1f3",
+          "error-container": "#ffdad6",
+          "on-surface-variant": "#414849",
+          "primary-fixed": "#cbe8ec",
+          "on-primary-container": "#86a1a6",
+          "tertiary": "#301909",
+          "primary-container": "#1e383c",
+          "on-secondary": "#ffffff",
+          "surface": "#f6fafc",
+          "tertiary-container": "#482e1c",
+          "on-error-container": "#93000a",
+          "outline": "#727879",
+          "outline-variant": "#c1c8c9",
+          "tertiary-fixed-dim": "#e8bea4",
+          "on-surface": "#171c1e",
+          "primary-fixed-dim": "#b0cbd0",
+          "inverse-primary": "#b0cbd0",
+          "surface-variant": "#dfe3e5",
+          "surface-container-low": "#f0f4f6",
+          "secondary-fixed": "#d2e6ea",
+          "secondary": "#4f6165",
+          "on-primary": "#ffffff",
+          "on-background": "#171c1e",
+          "primary": "#062326",
+          "surface-container-lowest": "#ffffff",
+          "secondary-container": "#d2e6ea",
+          "secondary-fixed-dim": "#b7cace",
+          "surface-container-highest": "#dfe3e5",
+          "surface-container": "#eaeef1",
+          "error": "#ba1a1a",
+          "on-tertiary-fixed": "#2c1606",
+          "surface-container-high": "#e4e9eb"
+        },
+        "borderRadius": {
+          "DEFAULT": "0.25rem",
+          "lg": "0.5rem",
+          "xl": "0.75rem",
+          "full": "9999px"
+        },
+        "spacing": {
+          "margin": "1.25rem",
+          "space-sm": "0.5rem",
+          "space-xs": "0.25rem",
+          "space-xl": "2.5rem",
+          "gutter": "1rem",
+          "space-lg": "1.5rem",
+          "gutter-mobile": "1rem",
+          "space-md": "1rem",
+          "margin-mobile": "1.25rem"
+        },
+        "fontFamily": {
+          "body-lg": ["Manrope", "sans-serif"],
+          "headline-lg": ["Newsreader", "serif"],
+          "display-mobile": ["Newsreader", "serif"],
+          "label-md": ["Manrope", "sans-serif"],
+          "body-md": ["Manrope", "sans-serif"],
+          "body-sm": ["Manrope", "sans-serif"],
+          "headline-sm": ["Newsreader", "serif"],
+          "transcript": ["Newsreader", "serif"],
+          "headline-md": ["Newsreader", "serif"],
+          "label-lg": ["Manrope", "sans-serif"],
+          "label-sm": ["Manrope", "sans-serif"],
+          "headline-lg-mobile": ["Newsreader", "serif"],
+          "display": ["Newsreader", "serif"]
+        },
+        "fontSize": {
+          "body-lg": ["1.125rem", { "lineHeight": "1.75rem", "fontWeight": "400" }],
+          "headline-lg": ["2.25rem", { "lineHeight": "2.75rem", "letterSpacing": "-0.015em", "fontWeight": "400" }],
+          "display-mobile": ["2.25rem", { "lineHeight": "2.75rem", "letterSpacing": "-0.015em", "fontWeight": "400" }],
+          "label-md": ["0.75rem", { "lineHeight": "1rem", "letterSpacing": "0.04em", "fontWeight": "600" }],
+          "body-md": ["1rem", { "lineHeight": "1.6rem", "fontWeight": "400" }],
+          "body-sm": ["0.875rem", { "lineHeight": "1.35rem", "fontWeight": "400" }],
+          "headline-sm": ["1.375rem", { "lineHeight": "1.875rem", "fontWeight": "500" }],
+          "transcript": ["1.25rem", { "lineHeight": "2rem", "letterSpacing": "0em", "fontWeight": "400" }],
+          "headline-md": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.01em", "fontWeight": "500" }],
+          "label-lg": ["0.875rem", { "lineHeight": "1.25rem", "letterSpacing": "0.02em", "fontWeight": "600" }],
+          "label-sm": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.05em", "fontWeight": "600" }],
+          "headline-lg-mobile": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+          "display": ["3.25rem", { "lineHeight": "3.75rem", "letterSpacing": "-0.02em", "fontWeight": "400" }]
+        }
+      }
+    }
+  };
+</script><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#f6fafc;}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style></head><body class="bg-background font-body-md text-body-md text-on-surface pt-safe pb-safe min-h-screen flex flex-col"><main class="flex-1 flex flex-col relative w-full bg-surface"><div class="flex flex-col w-full">
+<div class="w-full max-w-[480px] mx-auto px-margin pb-space-xl flex flex-col">
+<div class="pt-space-md pb-space-sm flex items-center justify-between"><div class="inline-flex items-center gap-1.5 bg-surface-container-lowest border border-outline-variant/60 px-3 py-1.5 rounded-full shadow-xs">
+<span class="material-symbols-outlined text-primary-container text-[18px]" style="font-variation-settings: 'FILL' 1;">record_voice_over</span>
+<span class="font-label-sm text-label-sm text-primary-container uppercase tracking-wider font-semibold">AI Voice Companion</span>
+</div>
+<div class="inline-flex items-center gap-2 bg-surface-container-lowest border border-outline-variant/60 px-3 py-1.5 rounded-full shadow-xs">
+<span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">CEFR A1 – B1 Level</span>
+</div></div>
+<div class="mt-space-md bg-surface-container-lowest rounded-lg p-space-lg shadow-sm border border-outline-variant/50 relative overflow-hidden"><div class="absolute -right-10 -bottom-10 w-36 h-36 bg-secondary-container/30 rounded-full pointer-events-none"></div>
+<div class="absolute -left-6 -top-6 w-24 h-24 bg-surface-container rounded-full opacity-40 pointer-events-none"></div>
+<div class="relative z-10">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-secondary-container border border-outline-variant/40 font-label-sm text-label-sm mb-space-sm">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+<span class="font-semibold tracking-wide">Adaptive Speaking Curriculum</span>
+</div>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface font-normal leading-tight">
+    Welcome back.<br/>
+<span class="text-primary-container italic font-headline-sm text-headline-sm font-medium mt-1 inline-block">Sign in to your learning account</span>
+</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-2 leading-relaxed">
+    Continue your daily spoken fluency practice with personalized feedback tailored to your individual pace.
+  </p>
+<div class="mt-space-md p-3.5 rounded bg-surface-container-low border border-outline-variant/50 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-primary-container text-[20px] mt-0.5 shrink-0" style="font-variation-settings: 'FILL' 1;">psychology</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+      Targeted pronunciation scoring and real-time response drills designed to cultivate steady, confident fluency.
+    </p>
+</div>
+</div></div>
+<div class="mt-space-md bg-surface-container-low border border-outline-variant/50 rounded p-3.5 flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center shrink-0 text-on-secondary-fixed-variant">
+<span class="material-symbols-outlined text-[18px]">school</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-label-md text-label-md text-on-surface font-semibold">
+      Institutional Classroom Access
+    </p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+      Use your assigned institution or corporate cohort credentials
+    </p>
+</div>
+</div>
+<div class="hidden mt-3 p-3.5 rounded bg-error-container/70 border border-error/30 text-on-error-container items-start gap-2.5" id="loginAlertBanner">
+<span class="material-symbols-outlined text-error text-[20px] shrink-0 mt-0.5">error</span>
+<div class="flex-1 min-w-0 text-body-sm text-body-sm">
+<p class="font-semibold text-on-error-container" id="alertTitle">Incorrect Credentials</p>
+<p class="text-on-error-container/90 mt-0.5" id="alertDesc">Please check your Learner ID and password, or reach out to your course administrator.</p>
+</div>
+<button class="text-on-error-container/70 hover:text-on-error-container p-1 shrink-0 rounded-full" onclick="document.getElementById('loginAlertBanner').classList.add('hidden')" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+<form class="mt-space-md flex flex-col gap-space-md" id="loginForm" onsubmit="event.preventDefault(); handleLoginSubmit();"><div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface flex items-center justify-between" for="identifier">
+<span class="font-semibold">Learner ID or Email</span>
+<span class="font-body-sm text-body-sm text-outline">Classroom / Corporate ID</span>
+</label>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3.5 text-outline text-[20px] pointer-events-none transition-colors" id="emailIcon">alternate_email</span>
+<input autocomplete="username" class="w-full h-[50px] bg-surface-container-lowest text-on-surface font-body-md text-body-md border border-outline-variant/70 rounded pl-11 pr-11 shadow-xs outline-none transition-all placeholder:text-outline/70 focus:border-primary-container focus:ring-1 focus:ring-primary-container" id="identifier" onblur="highlightInput('emailIcon', false)" onfocus="highlightInput('emailIcon', true)" placeholder="e.g. learner.smith@academy.org" required="" type="email"/>
+<button aria-label="Clear email input" class="hidden absolute right-3 w-7 h-7 rounded-full bg-surface-container text-on-surface-variant items-center justify-center transition-opacity active:opacity-80" id="clearIdentifierBtn" onclick="clearIdentifier()" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<label class="font-label-md text-label-md text-on-surface flex items-center gap-1" for="password">
+<span class="font-semibold">Password</span>
+<span class="text-outline font-body-sm text-body-sm">• Required</span>
+</label>
+<a class="font-label-sm text-label-sm text-secondary font-semibold hover:text-primary-container hover:underline active:opacity-75 transition-colors" href="#forgot">Forgot password?</a>
+</div>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3.5 text-outline text-[20px] pointer-events-none transition-colors" id="pwdIcon">lock</span>
+<input autocomplete="current-password" class="w-full h-[50px] bg-surface-container-lowest text-on-surface font-body-md text-body-md border border-outline-variant/70 rounded pl-11 pr-12 shadow-xs outline-none transition-all placeholder:text-outline/70 focus:border-primary-container focus:ring-1 focus:ring-primary-container" id="password" onblur="highlightInput('pwdIcon', false)" onfocus="highlightInput('pwdIcon', true)" placeholder="Enter your password" required="" type="password"/>
+<button aria-label="Toggle password visibility" class="absolute right-3 text-outline hover:text-on-surface p-1.5 rounded active:bg-surface-container flex items-center justify-center transition-colors" id="eyeToggleBtn" onclick="togglePasswordVisibility()" type="button">
+<span class="material-symbols-outlined text-[20px]" id="eyeIcon">visibility</span>
+</button>
+</div>
+<div class="flex items-center gap-1.5 px-1 pt-0.5">
+<span class="material-symbols-outlined text-outline text-[14px]">shield</span>
+<span class="font-label-sm text-label-sm text-outline">Minimum 8 characters issued by your program instructor</span>
+</div>
+</div>
+<div class="bg-surface-container-low/90 border border-outline-variant/50 p-3 rounded flex items-center gap-3">
+<div class="w-7 h-7 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container shrink-0">
+<span class="material-symbols-outlined text-[17px]" style="font-variation-settings: 'FILL' 1;">domain_verification</span>
+</div>
+<div class="min-w-0 flex-1">
+<p class="font-label-sm text-label-sm text-on-surface font-semibold">Private Institutional Access</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Secured session environment with protected practice logs.</p>
+</div>
+</div>
+<button class="w-full h-[50px] bg-primary-container text-on-primary font-label-lg text-label-lg font-semibold rounded hover:bg-primary flex items-center justify-center gap-2.5 transition-all active:translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-primary-container/40" id="submitBtn" type="submit">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">mic</span>
+<span id="btnText">Sign In to Practice</span>
+</button></form>
+<div class="mt-space-lg bg-surface-container-lowest border border-outline-variant/50 rounded p-space-md shadow-xs flex items-center gap-3.5 hover:border-outline-variant transition-colors">
+<div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-secondary shrink-0 border border-outline-variant/50">
+<span class="material-symbols-outlined text-[20px]">support_agent</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-label-md text-label-md text-on-surface font-semibold">Need help signing in?</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Assistance with student credentials or password reset</p>
+</div>
+<a class="font-label-md text-label-md text-primary-container font-semibold shrink-0 hover:underline active:opacity-75 transition-opacity px-2 py-1" href="#support">
+    Contact support
+  </a>
+</div>
+<div class="mt-space-md text-center"><div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low/70 border border-outline-variant/30 text-outline">
+<span class="material-symbols-outlined text-[14px]">lock</span>
+<span class="font-label-sm text-label-sm tracking-wider uppercase font-medium">
+    Designed for Calm Fluency &amp; Guided Practice
+  </span>
+</div></div>
+</div>
+</div>
+<script>
+  function togglePasswordVisibility() {
+    const pwdInput = document.getElementById('password');
+    const eyeIcon = document.getElementById('eyeIcon');
+    if (!pwdInput || !eyeIcon) return;
+    if (pwdInput.type === 'password') {
+      pwdInput.type = 'text';
+      eyeIcon.textContent = 'visibility_off';
+    } else {
+      pwdInput.type = 'password';
+      eyeIcon.textContent = 'visibility';
+    }
+  }
+
+  function highlightInput(iconId, isFocused) {
+    const icon = document.getElementById(iconId);
+    if (!icon) return;
+    if (isFocused) {
+      icon.classList.remove('text-outline');
+      icon.classList.add('text-primary-container');
+    } else {
+      icon.classList.remove('text-primary-container');
+      icon.classList.add('text-outline');
+    }
+  }
+
+  const idInput = document.getElementById('identifier');
+  const clearBtn = document.getElementById('clearIdentifierBtn');
+
+  if (idInput && clearBtn) {
+    idInput.addEventListener('input', function() {
+      if (this.value.length > 0) {
+        clearBtn.classList.remove('hidden');
+        clearBtn.classList.add('flex');
+      } else {
+        clearBtn.classList.add('hidden');
+        clearBtn.classList.remove('flex');
+      }
+    });
+  }
+
+  function clearIdentifier() {
+    if (!idInput) return;
+    idInput.value = '';
+    idInput.focus();
+    if (clearBtn) {
+      clearBtn.classList.add('hidden');
+      clearBtn.classList.remove('flex');
+    }
+  }
+
+  function handleLoginSubmit() {
+    const btn = document.getElementById('submitBtn');
+    const btnText = document.getElementById('btnText');
+    if (!btn || !btnText) return;
+    btn.disabled = true;
+    btnText.textContent = 'Connecting to Voice Room...';
+    setTimeout(() => {
+      btnText.textContent = 'Ready! Launching session...';
+      setTimeout(() => {
+        btn.disabled = false;
+        btnText.textContent = 'Sign In to Practice';
+      }, 1200);
+    }, 900);
+  }
+</script></main></body></html>

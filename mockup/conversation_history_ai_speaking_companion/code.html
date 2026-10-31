@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+          "on-tertiary-container": "#bb957c",
+          "inverse-surface": "#2c3133",
+          "surface-dim": "#d6dbdd",
+          "tertiary-fixed": "#ffdcc6",
+          "background": "#f6fafc",
+          "on-secondary-fixed-variant": "#384a4e",
+          "on-primary-fixed-variant": "#314b4f",
+          "on-secondary-fixed": "#0c1e22",
+          "surface-bright": "#f6fafc",
+          "on-primary-fixed": "#031f23",
+          "on-tertiary-fixed-variant": "#5d402d",
+          "on-error": "#ffffff",
+          "on-secondary-container": "#55676b",
+          "on-tertiary": "#ffffff",
+          "surface-tint": "#496367",
+          "inverse-on-surface": "#edf1f3",
+          "error-container": "#ffdad6",
+          "on-surface-variant": "#414849",
+          "primary-fixed": "#cbe8ec",
+          "on-primary-container": "#86a1a6",
+          "tertiary": "#301909",
+          "primary-container": "#1e383c",
+          "on-secondary": "#ffffff",
+          "surface": "#f6fafc",
+          "tertiary-container": "#482e1c",
+          "on-error-container": "#93000a",
+          "outline": "#727879",
+          "outline-variant": "#c1c8c9",
+          "tertiary-fixed-dim": "#e8bea4",
+          "on-surface": "#171c1e",
+          "primary-fixed-dim": "#b0cbd0",
+          "inverse-primary": "#b0cbd0",
+          "surface-variant": "#dfe3e5",
+          "surface-container-low": "#f0f4f6",
+          "secondary-fixed": "#d2e6ea",
+          "secondary": "#4f6165",
+          "on-primary": "#ffffff",
+          "on-background": "#171c1e",
+          "primary": "#062326",
+          "surface-container-lowest": "#ffffff",
+          "secondary-container": "#d2e6ea",
+          "secondary-fixed-dim": "#b7cace",
+          "surface-container-highest": "#dfe3e5",
+          "surface-container": "#eaeef1",
+          "error": "#ba1a1a",
+          "on-tertiary-fixed": "#2c1606",
+          "surface-container-high": "#e4e9eb"
+        },
+        "borderRadius": {
+          "DEFAULT": "0.25rem",
+          "lg": "0.5rem",
+          "xl": "0.75rem",
+          "full": "9999px"
+        },
+        "spacing": {
+          "margin": "1.25rem",
+          "space-sm": "0.5rem",
+          "space-xs": "0.25rem",
+          "space-xl": "2.5rem",
+          "gutter": "1rem",
+          "space-lg": "1.5rem",
+          "gutter-mobile": "1rem",
+          "space-md": "1rem",
+          "margin-mobile": "1.25rem"
+        },
+        "fontFamily": {
+          "body-lg": ["Manrope"],
+          "headline-lg": ["Newsreader", "serif"],
+          "display-mobile": ["Newsreader", "serif"],
+          "label-md": ["Manrope"],
+          "body-md": ["Manrope"],
+          "body-sm": ["Manrope"],
+          "headline-sm": ["Newsreader", "serif"],
+          "transcript": ["Newsreader", "serif"],
+          "headline-md": ["Newsreader", "serif"],
+          "label-lg": ["Manrope"],
+          "label-sm": ["Manrope"],
+          "headline-lg-mobile": ["Newsreader", "serif"],
+          "display": ["Newsreader", "serif"]
+        },
+        "fontSize": {
+          "body-lg": ["1.125rem", { "lineHeight": "1.75rem", "fontWeight": "400" }],
+          "headline-lg": ["2.25rem", { "lineHeight": "2.75rem", "letterSpacing": "-0.015em", "fontWeight": "400" }],
+          "display-mobile": ["2.25rem", { "lineHeight": "2.75rem", "letterSpacing": "-0.015em", "fontWeight": "400" }],
+          "label-md": ["0.75rem", { "lineHeight": "1rem", "letterSpacing": "0.04em", "fontWeight": "600" }],
+          "body-md": ["1rem", { "lineHeight": "1.6rem", "fontWeight": "400" }],
+          "body-sm": ["0.875rem", { "lineHeight": "1.35rem", "fontWeight": "400" }],
+          "headline-sm": ["1.375rem", { "lineHeight": "1.875rem", "fontWeight": "500" }],
+          "transcript": ["1.25rem", { "lineHeight": "2rem", "letterSpacing": "0em", "fontWeight": "400" }],
+          "headline-md": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.01em", "fontWeight": "500" }],
+          "label-lg": ["0.875rem", { "lineHeight": "1.25rem", "letterSpacing": "0.02em", "fontWeight": "600" }],
+          "label-sm": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.05em", "fontWeight": "600" }],
+          "headline-lg-mobile": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.01em", "fontWeight": "500" }],
+          "display": ["3.25rem", { "lineHeight": "3.75rem", "letterSpacing": "-0.02em", "fontWeight": "400" }]
+        }
+      },
+    },
+  }
+</script><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#f6fafc;}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head><body class="bg-background font-body-md text-body-md text-on-surface flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 bg-surface/90 backdrop-blur-md border-b border-outline-variant/30 pt-safe"><div class="h-16 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm"><img alt="AI Speaking Companion Logo" class="h-8 w-auto object-contain rounded-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAWldXlisu2NBOLSM9LmiBFQUXJ3SyaR7j--1zKsKYIRa_qH86piCn-LidI4tc4sHMd-eRqC9IMA90b4INt7T-Em-0ZeOKUjKGWxOXw7GTM-Opf8F5jQgi0ptf-QgqVIkaY6oj_5kmUj46IgHQy0kXfO3NZi6qb-SKe1vCf0wjOvey1cYQSLchtxuUkijqLPYlLLGzmAlgB9bW4iRch1790rPdXqMcjV1CZJ9jdKSU"/><div class="flex flex-col"><span class="font-label-sm text-label-sm text-secondary uppercase tracking-widest">Tutor AI</span><span class="font-headline-sm text-sm text-on-surface font-semibold tracking-tight">Speaking History</span></div></div><div class="flex items-center gap-space-sm"><div class="flex items-center gap-space-xs bg-surface-container-high px-space-sm py-1 rounded-full border border-outline-variant/40"><span class="material-symbols-outlined text-secondary text-[16px]">local_fire_department</span><span class="font-label-sm text-label-sm text-on-surface font-medium">5d Streak</span></div><button aria-label="Profile Options" class="min-w-[44px] min-h-[44px] flex items-center justify-center p-0.5 rounded-full hover:bg-surface-container transition-colors"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant/50" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBP-IkjyC85MrEnGuiy2LU7d0boHOtKtCqgi9e8unqfd_PDAZ9i8NhDQKifT9r9vGUZk72p4B8SIENTdjWUqFKjivv9IDQYq66WbtWH1jR7zlvaw5B2DjI3F1k-h1sH3TUNM0oFPit7CcOReqrHyYAg57I0k3GQpFCwSltjHBHYn93w47ST26zaAyUP59I9LDQxQYzCjetnpOjkM23Pxf-VFZQ1Qrgdt5qHyReLS3o"/></button></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-28 bg-surface"><div class="flex flex-col w-full px-margin space-y-space-lg">
+<!-- Screen Header -->
+<div class="flex flex-col pt-space-md space-y-1">
+<div class="flex items-center justify-between">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">Speaking History</h1>
+<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm border border-outline-variant/30">
+<span class="material-symbols-outlined text-[13px]">auto_graph</span>
+        A1–B1 Track
+      </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Review past conversations, listen back, and monitor your speaking fluency progress.</p>
+</div>
+<!-- Weekly Fluency Quick Metric Snapshot -->
+<div class="w-full rounded-lg bg-surface-container-low p-space-md border border-outline-variant/40">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded bg-primary-container text-surface-bright flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-[20px]">insights</span>
+</div>
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant block uppercase tracking-wider">Weekly Speaking Time</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">38m 45s</span>
+</div>
+</div>
+<div class="text-right">
+<span class="inline-flex items-center gap-1 font-label-sm text-label-sm text-on-secondary-fixed-variant font-semibold bg-secondary-fixed px-2.5 py-1 rounded-full border border-outline-variant/30">
+<span class="material-symbols-outlined text-[13px]">trending_up</span>
++14% vs last week
+</span>
+</div>
+</div>
+<!-- Mini Metric Sparkline Chart -->
+<div class="pt-2 flex items-end justify-between gap-2 h-14 w-full px-1">
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-surface-container-high rounded h-5 transition-all"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">M</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-primary-container/70 rounded h-8 transition-all"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">T</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-surface-container-high rounded h-3 transition-all"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">W</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-surface-container-high rounded h-4 transition-all"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">T</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-primary-container rounded h-10 transition-all"></div>
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">F</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-surface-container-highest rounded h-6 transition-all"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">S</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-surface-container-highest rounded h-4 transition-all"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">S</span>
+</div>
+</div>
+</div>
+<!-- Interactive Filter Tabs -->
+<div class="flex items-center gap-2 overflow-x-auto pb-1" id="filter-tab-bar" role="tablist"><button aria-selected="true" class="filter-tab min-h-[40px] px-3.5 py-1.5 rounded-full font-label-md text-label-md transition-all shrink-0 bg-primary-container text-on-primary shadow-sm flex items-center justify-center" data-category="all" role="tab">
+      All Sessions
+    </button>
+<button aria-selected="false" class="filter-tab min-h-[40px] px-3.5 py-1.5 rounded-full font-label-md text-label-md transition-all shrink-0 bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-center border border-outline-variant/40" data-category="cafe" role="tab">
+      Café &amp; Dining
+    </button>
+<button aria-selected="false" class="filter-tab min-h-[40px] px-3.5 py-1.5 rounded-full font-label-md text-label-md transition-all shrink-0 bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-center border border-outline-variant/40" data-category="daily" role="tab">
+      Daily Life
+    </button>
+<button aria-selected="false" class="filter-tab min-h-[40px] px-3.5 py-1.5 rounded-full font-label-md text-label-md transition-all shrink-0 bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-center border border-outline-variant/40" data-category="work" role="tab">
+      Work
+    </button></div>
+<!-- Sessions Feed -->
+<div class="flex flex-col space-y-space-md" id="session-cards-container">
+<!-- Card 1: London Cafe -->
+<article class="session-card w-full rounded-lg bg-surface-container-lowest p-space-md border border-outline-variant/40 flex flex-col space-y-space-md relative overflow-hidden transition-all shadow-sm hover:border-outline" data-category="cafe">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col space-y-1 flex-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm border border-outline-variant/30">
+<span class="material-symbols-outlined text-[13px] text-secondary">local_cafe</span>
+              Café &amp; Dining • A2
+            </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm border border-outline-variant/20">
+<span class="material-symbols-outlined text-[12px] text-secondary">verified</span>
+              Completed
+            </span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface pt-1 leading-snug">Ordering Coffee at a London Café</h2>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm pt-0.5">
+<span class="material-symbols-outlined text-[15px]">schedule</span>
+<span>Today, 10:15 AM • 12 turns • 8m 20s</span>
+</div>
+</div>
+<div class="w-16 h-16 rounded overflow-hidden shrink-0 border border-outline-variant/40">
+<img alt="Ordering Coffee at a London Café thumbnail" class="w-full h-full object-cover" data-alt="A warm cozy London coffee shop counter with warm daylight pouring through large glass windows, espresso cup with fine latte art, cinematic soft lighting in muted teal and ochre tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB69RauryDDeLF5owYyB2Z9IBZnabglgGRjqhSIfIo4UiDu6APe2wygWWas1wEDiO1rOV8u62NoqbFURZnRD_NR7nGslbKFa_fZu8PlbnbWbivw_VF3vY1OhganjtBGni3FWbXxUW4cxCsGkflC7ed4dWo6YevEhGUBHOWFTucuMzXi36AQiaIqXVxyvjmBRInbmyuJX1w0TBmUdFv29APloEgyQK797YzIu-K3ynE"/>
+</div>
+</div>
+<!-- Highlights Banner -->
+<div class="rounded bg-surface-container-low p-space-sm flex items-center justify-between gap-2 border border-outline-variant/30">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">record_voice_over</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">Fluency 92% • Steady cadence</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Natural pauses, crisp final /s/ articulation</span>
+</div>
+</div>
+<div class="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold border border-outline-variant/30">
+<span class="material-symbols-outlined text-[14px] text-secondary">library_add_check</span>
+<span>+2 Vocab</span>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="grid grid-cols-2 gap-space-sm pt-1">
+<button class="w-full min-h-[44px] h-11 px-3 rounded bg-surface-container text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 hover:bg-surface-container-high border border-outline-variant/40 transition-colors">
+<span class="material-symbols-outlined text-[18px]">chat_bubble_outline</span>
+          Review Transcript
+        </button>
+<button class="w-full min-h-[44px] h-11 px-3 rounded bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center gap-1.5 hover:bg-primary transition-all">
+<span class="material-symbols-outlined text-[18px]">replay</span>
+          Practice Again
+        </button>
+</div>
+</article>
+<!-- Card 2: Vietnamese Culinary Traditions -->
+<article class="session-card w-full rounded-lg bg-surface-container-lowest p-space-md border border-outline-variant/40 flex flex-col space-y-space-md relative overflow-hidden transition-all shadow-sm hover:border-outline" data-category="daily">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col space-y-1 flex-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm border border-outline-variant/30">
+<span class="material-symbols-outlined text-[13px] text-secondary">ramen_dining</span>
+              Daily Life • Culture • A2
+            </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm border border-outline-variant/20">
+<span class="material-symbols-outlined text-[13px] text-secondary">tips_and_updates</span>
+              Pronunciation Tip
+            </span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface pt-1 leading-snug">Discussing Traditional Vietnamese Culinary Delights</h2>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm pt-0.5">
+<span class="material-symbols-outlined text-[15px]">schedule</span>
+<span>Yesterday, 8:40 PM • 18 turns • 14m 10s</span>
+</div>
+</div>
+<div class="w-16 h-16 rounded overflow-hidden shrink-0 border border-outline-variant/40">
+<img alt="Vietnamese Pho noodle soup" class="w-full h-full object-cover" data-alt="Traditional steaming bowl of Vietnamese Pho soup with fresh herbs, lime, and chili in an artisanal ceramic bowl on a rustic warm wooden table with soft atmospheric steam." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCVwOzz8vTxKtaZaM6AsXnlKFeMU9mHM-Anz5FKkrBjdpEAuKZNkUXsfnU0ujtdQYTBDMkFFZEn9TajmWs7l1J56rtDN9HYHjkXX0N01FeKv03JXx7YrdZfWvfo4FH0AD2z6lG5Hj1Hm9Bh2fMt2ePa0D-kq9K8WL74sgyHPfRIX2qTCQzesMhWCEqVg7BTm2RvPSHP9jbfoFJRSQKL9AzqyJv-oKZWuue3KjFGeDc"/>
+</div>
+</div>
+<!-- Highlights Banner -->
+<div class="rounded bg-surface-container-low p-space-sm flex items-center justify-between gap-2 border border-outline-variant/30">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">graphic_eq</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">Fluency 88% • Clear expression</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Intonation pattern: Smooth and engaging</span>
+</div>
+</div>
+<div class="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold border border-outline-variant/30">
+<span class="material-symbols-outlined text-[16px] text-secondary">thumb_up</span>
+<span>Fluid rhythm</span>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="grid grid-cols-2 gap-space-sm pt-1">
+<button class="w-full min-h-[44px] h-11 px-3 rounded bg-surface-container text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 hover:bg-surface-container-high border border-outline-variant/40 transition-colors">
+<span class="material-symbols-outlined text-[18px]">description</span>
+          Review Transcript
+        </button>
+<button class="w-full min-h-[44px] h-11 px-3 rounded bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center gap-1.5 hover:bg-primary transition-all">
+<span class="material-symbols-outlined text-[18px]">replay</span>
+          Practice Again
+        </button>
+</div>
+</article>
+<!-- Card 3: Job Interview (Work) -->
+<article class="session-card w-full rounded-lg bg-surface-container-lowest p-space-md border border-outline-variant/40 flex flex-col space-y-space-md relative overflow-hidden transition-all shadow-sm hover:border-outline" data-category="work">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col space-y-1 flex-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm border border-outline-variant/30">
+<span class="material-symbols-outlined text-[13px] text-secondary">work</span>
+              Work &amp; Career • B1
+            </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm border border-outline-variant/20">
+<span class="material-symbols-outlined text-[12px]">flag</span>
+              Needs Review
+            </span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface pt-1 leading-snug">Job Interview: Professional Self-Introduction</h2>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm pt-0.5">
+<span class="material-symbols-outlined text-[15px]">schedule</span>
+<span>May 18, 2024 • 22 turns • 16m 45s</span>
+</div>
+</div>
+<div class="w-16 h-16 rounded overflow-hidden shrink-0 border border-outline-variant/40">
+<img alt="Job Interview Workspace" class="w-full h-full object-cover" data-alt="A modern architectural interview office setup with clean wood desk, glass partition, soft natural sunlight, subtle green plant, sleek corporate feel in soft teal tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAK2cR0uWrpoCzZUfkgnjtU5opVpZbKLL7t-jYDM2jDOvaM5hfZYbk387fk5VnvSQBOyVg1cM65_XyvzKPUk62q8lIObgUIwMX9CgLpt6rxwNFqg2l6SK_i2Y06gfkROKTkhC2_eChjwsaoSp5vhDRqCBhew-Kp1qsNHeCHupHxyrCJNfDzE7wLDp2oz0ltLHfM7RgB3StIxfV2xOEknETHf6bTCj4CHa8Fw7EJvig"/>
+</div>
+</div>
+<!-- Highlights Banner -->
+<div class="rounded bg-surface-container-low p-space-sm flex items-center justify-between gap-2 border border-outline-variant/30">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">spellcheck</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">Fluency 85% • Accuracy 90%</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">3 past-tense ending sounds flagged for review</span>
+</div>
+</div>
+<div class="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold border border-outline-variant/30">
+<span>Final /-ed/</span>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="grid grid-cols-2 gap-space-sm pt-1">
+<button class="w-full min-h-[44px] h-11 px-3 rounded bg-surface-container text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 hover:bg-surface-container-high border border-outline-variant/40 transition-colors">
+<span class="material-symbols-outlined text-[18px]">rule</span>
+          Review Transcript
+        </button>
+<button class="w-full min-h-[44px] h-11 px-3 rounded bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center gap-1.5 hover:bg-primary transition-all">
+<span class="material-symbols-outlined text-[18px]">replay</span>
+          Practice Again
+        </button>
+</div>
+</article>
+</div>
+<!-- Reusable UI Showcase: Empty State Component Preview -->
+<div class="w-full pt-space-sm pb-space-lg">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+<span class="material-symbols-outlined text-[16px] text-secondary">visibility</span>
+        Empty State Pattern Showcase
+      </div>
+<span class="font-label-sm text-label-sm text-on-surface-variant/70">UI Component</span>
+</div>
+<!-- The welcoming empty state container -->
+<div class="w-full rounded-lg bg-surface-container-lowest p-space-lg border border-outline-variant/40 flex flex-col items-center text-center relative overflow-hidden shadow-sm">
+<div class="w-20 h-20 rounded-full bg-surface-container flex items-center justify-center mb-space-md relative border border-outline-variant/30">
+<div class="w-14 h-14 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-[28px]">forum</span>
+</div>
+<div class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-secondary text-surface-bright flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-[13px]">waving_hand</span>
+</div>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-1">No conversations yet</h3>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-xs mb-space-lg">
+        Start your first 5-minute chat with Emma to build fluency with zero judgment!
+      </p>
+<button class="min-h-[48px] h-12 px-6 rounded bg-primary-container text-on-primary font-label-lg text-label-lg shadow-sm hover:bg-primary active:translate-y-0.5 transition-all flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">mic</span>
+        Start Practice
+      </button>
+<div class="mt-space-md flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm bg-surface-container-low px-3.5 py-1.5 rounded-full border border-outline-variant/30">
+<span class="material-symbols-outlined text-[15px] text-secondary">verified_user</span>
+<span>A safe, supportive environment with zero judgment</span>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function () {
+    // 1. Highlight active tab in bottom navigation shell
+    const historyNavLink = document.querySelector('nav a[data-path="history"]');
+    if (historyNavLink) {
+      document.querySelectorAll('nav a[data-path]').forEach(link => {
+        link.classList.remove('text-primary-container');
+        link.classList.add('text-on-surface-variant');
+      });
+      historyNavLink.classList.remove('text-on-surface-variant');
+      historyNavLink.classList.add('text-primary-container');
+      const icon = historyNavLink.querySelector('.material-symbols-outlined');
+      if (icon) {
+        icon.style.fontVariationSettings = "'FILL' 1";
+      }
+    }
+
+    // 2. Interactive filtering for history list
+    const filterTabs = document.querySelectorAll('.filter-tab');
+    const sessionCards = document.querySelectorAll('.session-card');
+
+    filterTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        filterTabs.forEach(t => {
+          t.setAttribute('aria-selected', 'false');
+          t.classList.remove('bg-primary-container', 'text-on-primary', 'shadow-sm');
+          t.classList.add('bg-surface-container', 'text-on-surface-variant', 'border', 'border-outline-variant/40');
+        });
+        tab.setAttribute('aria-selected', 'true');
+        tab.classList.remove('bg-surface-container', 'text-on-surface-variant', 'border', 'border-outline-variant/40');
+        tab.classList.add('bg-primary-container', 'text-on-primary', 'shadow-sm');
+
+        const category = tab.getAttribute('data-category');
+
+        sessionCards.forEach(card => {
+          if (category === 'all') {
+            card.style.display = 'flex';
+          } else {
+            card.style.display = card.dataset.category === category ? 'flex' : 'none';
+          }
+        });
+      });
+    });
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/90 backdrop-blur-md border-t border-outline-variant/30" data-active-classes="text-primary-container"><div class="flex justify-around items-center h-20 px-space-xs"><a class="flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-space-xs py-1 text-on-surface-variant transition-colors hover:text-on-surface" data-path="home" href="#"><span class="material-symbols-outlined text-[24px]">home</span><span class="font-label-sm text-label-sm mt-1">Home</span></a><a class="flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-space-xs py-1 text-on-surface-variant transition-colors hover:text-on-surface" data-path="practice" href="#"><div class="w-11 h-11 rounded bg-primary-container flex items-center justify-center text-on-primary shadow-sm hover:bg-primary transition-colors"><span class="material-symbols-outlined text-[22px]">mic</span></div><span class="font-label-sm text-label-sm mt-0.5">Practice</span></a><a aria-current="page" class="flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-space-xs py-1 transition-colors text-primary-container font-semibold" data-path="history" href="#"><span class="material-symbols-outlined text-[24px]">history_edu</span><span class="font-label-sm text-label-sm mt-1">History</span></a><a class="flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-space-xs py-1 text-on-surface-variant transition-colors hover:text-on-surface" data-path="profile" href="#"><span class="material-symbols-outlined text-[24px]">person</span><span class="font-label-sm text-label-sm mt-1">Profile</span></a></div></nav>
+</body></html>
