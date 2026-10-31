@@ -57,12 +57,13 @@ services:
       STT_PROVIDER: gemini
       TTS_PROVIDER: gemini
       GEMINI_API_KEY: ${GEMINI_API_KEY:?set in .env}
-      # Optional model overrides; defaults stay in the API config.
-      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash-lite}
-      STT_MODEL: ${STT_MODEL:-gemini-2.5-flash-lite}
+      # Flash-Lite is unavailable to new Gemini keys, so production defaults to
+      # the verified Flash model and a token budget that covers its reasoning.
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      STT_MODEL: ${STT_MODEL:-gemini-2.5-flash}
       TTS_MODEL: ${TTS_MODEL:-gemini-3.8-flash-lite-tts}
       TTS_VOICE: ${TTS_VOICE:-Kore}
-      LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-150}
+      LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-1000}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
