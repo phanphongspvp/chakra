@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Brand } from '../components/Brand';
+import { LanguageToggle } from '../components/LanguageToggle';
 import { MicIcon } from '../components/icons';
+import { useI18n } from '../i18n/useI18n';
 
 type LoginScreenProps = {
   busy: boolean;
@@ -11,6 +13,7 @@ type LoginScreenProps = {
 };
 
 export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogout }: LoginScreenProps) {
+  const { t } = useI18n();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
@@ -24,27 +27,26 @@ export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogou
   return (
     <div className="auth-shell">
       <header className="auth-header">
-        <Brand title="Luyện nói tiếng Anh" />
+        <Brand title={t('login.brandTitle')} />
+        <LanguageToggle />
       </header>
 
       <main className="auth-main">
         <section className="auth-card" aria-labelledby="login-title">
-          <span className="pill"><MicIcon className="pill-icon" /> Luyện nói mỗi ngày</span>
-          <h1 id="login-title">Chào mừng trở lại.</h1>
-          <p className="auth-subtitle">Đăng nhập vào tài khoản học tập</p>
-          <p className="lede">
-            Tiếp tục luyện nói tiếng Anh với phản hồi theo nhịp của riêng bạn.
-          </p>
+          <span className="pill"><MicIcon className="pill-icon" /> {t('login.pill')}</span>
+          <h1 id="login-title">{t('login.title')}</h1>
+          <p className="auth-subtitle">{t('login.subtitle')}</p>
+          <p className="lede">{t('login.lede')}</p>
 
           <form className="auth-form" onSubmit={(event) => { void submit(event); }}>
-            <label htmlFor="username">Tên tài khoản</label>
+            <label htmlFor="username">{t('login.username')}</label>
             <input id="username" name="username" autoComplete="username" required minLength={3} maxLength={32}
               value={username} onChange={(event) => setUsername(event.target.value)} disabled={busy} />
-            <label htmlFor="password">Mật khẩu</label>
+            <label htmlFor="password">{t('login.password')}</label>
             <input id="password" name="password" type="password" autoComplete="current-password" required minLength={15} maxLength={128}
               value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} />
             <button className="button button-primary button-wide" type="submit" disabled={busy}>
-              {busy ? 'Đang xử lý…' : 'Đăng nhập'}
+              {busy ? t('login.submitting') : t('login.submit')}
             </button>
           </form>
 
@@ -52,17 +54,15 @@ export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogou
           {logoutFailed && (
             <button type="button" className="button button-secondary button-wide" disabled={busy}
               onClick={() => { void onRetryLogout(); }}>
-              Thử đăng xuất lại
+              {t('login.retryLogout')}
             </button>
           )}
 
-          <p className="meta">
-            Dùng tài khoản được chủ hệ thống cấp để truy cập. Không có đăng ký công khai.
-          </p>
+          <p className="meta">{t('login.note')}</p>
         </section>
       </main>
 
-      <footer className="auth-footer">Không có khôi phục mật khẩu tự động.</footer>
+      <footer className="auth-footer">{t('login.footer')}</footer>
     </div>
   );
 }

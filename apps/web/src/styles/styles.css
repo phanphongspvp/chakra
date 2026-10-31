@@ -258,6 +258,32 @@ a {
   font-size: 1.1rem;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.language-toggle {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
+  border: 1px solid rgba(6, 35, 38, 0.16);
+  border-radius: var(--radius);
+  background: var(--color-surface-container-low);
+  color: var(--color-primary);
+  font-size: var(--text-label);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.language-toggle:hover {
+  background: var(--color-surface-container);
+  border-color: rgba(6, 35, 38, 0.28);
+}
+
 .avatar-large {
   width: 3.5rem;
   height: 3.5rem;
@@ -742,6 +768,10 @@ select:disabled {
   max-width: 34rem;
   margin: 0 auto;
   padding: var(--space-5) var(--margin) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .auth-main {

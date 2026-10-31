@@ -1,0 +1,84 @@
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { I18nProvider } from './I18nProvider';
+import { useI18n } from './useI18n';
+import { languageStorageKey } from './dictionary';
+import { LoginScreen } from '../screens/LoginScreen';
+import { useSession } from '../hooks/useSession';
+
+const noop = async () => {};
+
+function renderLogin() {
+  return render(
+    <I18nProvider>
+      <LoginScreen busy={false} message="" logoutFailed={false} onLogin={noop} onRetryLogout={noop} />
+    </I18nProvider>,
+  );
+}
+
+function DateProbe() {
+  const { formatDate, setLanguage } = useI18n();
+  return (
+    <>
+      <span data-testid="date">{formatDate('2026-10-21T00:00:00.000Z')}</span>
+      <button type="button" onClick={() => setLanguage('en')}>change</button>
+    </>
+  );
+}
+
+describe('i18n song ngữ', () => {
+  it('mặc định tiếng Việt, chuyển sang tiếng Anh và ghi nhớ lựa chọn', async () => {
+    const first = renderLogin();
+
+    expect(screen.getByText('Chào mừng trở lại.')).toBeTruthy();
+    expect(document.documentElement.lang).toBe('vi');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh' }));
+
+    expect(await screen.findByText('Welcome back.')).toBeTruthy();
+    expect(screen.getByLabelText('Username')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Switch to Vietnamese' })).toBeTruthy();
+    expect(document.documentElement.lang).toBe('en');
+    expect(window.localStorage.getItem(languageStorageKey)).toBe('en');
+
+    first.unmount();
+    renderLogin();
+    expect(await screen.findByText('Welcome back.')).toBeTruthy();
+  });
+
+  it('bỏ qua giá trị ngôn ngữ không hợp lệ và quay về tiếng Việt', () => {
+    window.localStorage.setItem(languageStorageKey, 'fr');
+    renderLogin();
+
+    expect(screen.getByText('Chào mừng trở lại.')).toBeTruthy();
+    expect(document.documentElement.lang).toBe('vi');
+  });
+
+  it('định dạng ngày theo ngôn ngữ đang chọn', () => {
+    render(
+      <I18nProvider>
+        <DateProbe />
+      </I18nProvider>,
+    );
+    const date = screen.getByTestId('date');
+    expect(date.textContent).toContain('thg 10');
+
+    fireEvent.click(screen.getByRole('button', { name: 'change' }));
+
+    expect(date.textContent).toContain('Oct');
+  });
+
+  it('dịch thông báo lỗi đăng nhập theo ngôn ngữ đã chọn', async () => {
+    window.localStorage.setItem(languageStorageKey, 'en');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('{}', { status: 401 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 503 })));
+    const wrapper = ({ children }: { children: ReactNode }) => <I18nProvider>{children}</I18nProvider>;
+    const { result } = renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(result.current.checking).toBe(false));
+
+    await act(async () => { await result.current.login('learner_a', 'fake-testing-password-only-123'); });
+
+    expect(result.current.message).toBe('Could not sign in. Check your account and password, then try again.');
+  });
+});
