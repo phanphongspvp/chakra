@@ -11,3 +11,8 @@ coverage/
 artifacts/
 .claude/settings.local.json
 .playwright-mcp/
+# Production state kept on the VPS checkout, never committed.
+.image-tag
+.deploy.lock
+.deployed-compose.yaml
+monitor.env

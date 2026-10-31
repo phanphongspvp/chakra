@@ -2,8 +2,11 @@ name: PR checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, release-prd]
     types: [opened, reopened, synchronize, ready_for_review]
+  # Reused by the production deploy workflow so the exact commit is tested
+  # even when branch protection is unavailable.
+  workflow_call:
 
 permissions:
   contents: read
@@ -11,7 +14,7 @@ permissions:
 jobs:
   quality:
     name: Quality checks
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -63,6 +66,9 @@ jobs:
 
       - name: Run tests
         run: pnpm test
+
+      - name: Test deployment script
+        run: bash infra/scripts/deploy.test.sh
 
       - name: Apply database migrations
         run: pnpm db:migrate

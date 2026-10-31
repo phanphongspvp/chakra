@@ -7,8 +7,7 @@
 ```mermaid
 flowchart TB
   User["PWA trên điện thoại/máy tính"] -->|HTTPS| Caddy["Caddy: web tĩnh và chuyển tiếp API"]
-  CI["GitHub Actions"] --> GHCR["GHCR: ảnh container theo mã commit cố định"]
-  GHCR -. "triển khai thủ công qua SSH" .-> VPS["VPS: Docker Compose"]
+  CI["GitHub Actions: xác minh PR đã gộp"] -->|"SSH; VPS tự fetch và build ảnh"| VPS["VPS: Docker Compose"]
   subgraph VPS
     Caddy --> API["API Fastify"]
     API --> DB[("PostgreSQL; mạng Docker nội bộ")]
@@ -19,7 +18,7 @@ flowchart TB
   DB -. "sao lưu mã hóa ngoài máy chủ" .-> Store["Nơi lưu trữ bên ngoài"]
 ```
 
-Máy chạy CI build container ở bên ngoài VPS; Docker Compose trên VPS chỉ tải ảnh container đã tạo về (`pull`). Một VPS không bảo đảm hệ thống vẫn hoạt động khi máy chủ đó gặp sự cố.
+Máy chạy CI kiểm tra mã ở bên ngoài VPS; VPS tự build ảnh production từ mã nguồn đã fetch và không pull ảnh production từ registry. Một VPS không bảo đảm hệ thống vẫn hoạt động khi máy chủ đó gặp sự cố.
 
 ## Cấu trúc repo mục tiêu
 
@@ -30,9 +29,9 @@ ai-speaking-companion/
 │   └── api/                 # Fastify; nghiệp vụ và điều phối AI ở giai đoạn sau
 ├── packages/
 │   └── shared/              # Hợp đồng dữ liệu và schema không gây tác dụng phụ
+├── compose.prod.yaml        # Caddy + API + PostgreSQL trên VPS (CHAKRA-12, ADR-004/008)
 ├── infra/
 │   ├── compose.yaml         # PostgreSQL phát triển
-│   ├── compose.prod.yaml    # Caddy + API + PostgreSQL trên VPS (CHAKRA-12, ADR-004)
 │   ├── Dockerfile.api, Dockerfile.web, Caddyfile
 │   └── scripts/             # deploy.sh, monitor.sh; script sao lưu ở CHAKRA-13
 ├── docs/
@@ -64,6 +63,12 @@ Trình duyệt ghi âm bằng MediaRecorder và gửi file nhị phân kèm `(se
 ## TTS cho câu trả lời — CHAKRA-18
 
 Giao diện hiện câu trả lời văn bản ngay và chỉ tạo giọng nói khi người dùng bấm **Phát**; không tự phát. Backend kiểm tra chủ sở hữu lượt, dùng lại file WAV còn hạn (mặc định 24 giờ) hoặc giữ chỗ hạn mức trong `tts_usage` rồi gọi lớp `TtsProvider`. Chọn Gemini TTS và các giới hạn ở [ADR-007](../decisions/ADR-007-gemini-tts.md); hợp đồng, trạng thái và cách dọn file ở [SPEECH](SPEECH.md). TTS không gọi lại STT/LLM, không tạo lượt mới; kết quả chưa xác định không bao giờ tự thử lại.
+
+## Triển khai production — CHAKRA-25
+
+`main` là nhánh phát triển: PR vào `main` chạy kiểm tra nhưng không build/deploy production. `release-prd` là nhánh production và chỉ nhận gộp từ `main`. Khi gộp vào `release-prd`, workflow `Deploy production` xác minh commit đến từ PR đã gộp, chạy lại `Quality checks` trên đúng commit, rồi SSH vào VPS chạy `infra/scripts/deploy.sh` tại `DEPLOY_PATH` (mặc định `/opt/chakra`). VPS tự fetch `origin/release-prd`, build hai ảnh Docker tại chỗ với thẻ `sha-<12 ký tự>`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không build/push/pull ảnh production qua GHCR. Chi tiết ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS giữ theo [ADR-004](../decisions/ADR-004-vps-deployment.md).
+
+Repo private trên GitHub Free không bật được branch protection, nên job `Verify release source` là lớp chặn deploy từ push trực tiếp và từ `workflow_dispatch` sai nhánh/sai commit; nó chỉ chấp nhận commit của PR đã gộp từ `main` vào `release-prd`. Workflow deploy còn chạy lại `Quality checks` trên đúng commit trước khi SSH. Guard không chặn việc ghi lên nhánh. Nếu nâng GitHub Pro, bật thêm bảo vệ nhánh với required check `Quality checks`.
 
 ## Quy tắc phụ thuộc
 
@@ -97,11 +102,11 @@ Các trạng thái gợi ý, chưa phải schema cuối cùng: `received`, `tran
 
 ## Giới hạn hạ tầng
 
-- VPS RAM 2 GB: không build ảnh container hoặc chạy bộ kiểm thử trình duyệt nặng trên máy chủ.
+- VPS RAM 2 GB: build ảnh production ngay trên máy chủ có thể chậm hoặc thiếu RAM; cần theo dõi và có thể thêm swap/ổ đĩa. Không chạy bộ kiểm thử trình duyệt nặng trên máy chủ.
 - AI xử lý qua API bên ngoài; MVP không có mô hình chạy nội bộ, Redis, cơ sở dữ liệu vector hoặc Kubernetes.
-- Build và kiểm thử trên máy chạy do GitHub cung cấp; chỉ triển khai khi người dùng cho phép rõ ràng.
+- Kiểm thử trên máy chạy do GitHub cung cấp; build ảnh production trên VPS; chỉ triển khai khi người dùng cho phép rõ ràng.
 - Kiểm tra micro và loa qua HTTPS trên điện thoại thật.
 
 ## Chi tiết chờ triển khai
 
-Phiên bản công cụ cụ thể; định dạng âm thanh/giới hạn tải lên và model STT đã có [ADR-006](../decisions/ADR-006-gemini-stt.md) (chờ review); model/giọng TTS ở [ADR-007](../decisions/ADR-007-gemini-tts.md) (chờ review); cấu trúc prompt (chỉ dẫn cho AI); giới hạn token và chi phí; nơi lưu/thời hạn giữ bản sao lưu; cơ chế service worker của PWA; công cụ giám sát; quy trình triển khai/quay lại bản cũ; thay đổi cấu trúc cơ sở dữ liệu.
+Phiên bản công cụ cụ thể; định dạng âm thanh/giới hạn tải lên và model STT đã có [ADR-006](../decisions/ADR-006-gemini-stt.md) (chờ review); model/giọng TTS ở [ADR-007](../decisions/ADR-007-gemini-tts.md) (chờ review); cấu trúc prompt (chỉ dẫn cho AI); giới hạn token và chi phí; nơi lưu/thời hạn giữ bản sao lưu; cơ chế service worker của PWA; công cụ giám sát; thay đổi cấu trúc cơ sở dữ liệu. Quy trình triển khai/quay lại production đã có ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md) (chờ review).

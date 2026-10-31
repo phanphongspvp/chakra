@@ -112,6 +112,7 @@ pnpm build
 - **Typecheck:** kiểm tra kiểu dữ liệu bằng TypeScript ở chế độ chặt, gồm cả mã kiểm thử và cấu hình Vite.
 - **Test:** kiểm thử schema dùng chung, API qua Fastify `inject` và trạng thái kết nối của giao diện với phản hồi giả lập. Không cần mở cổng mạng hay gọi AI thật.
 - **Test tích hợp:** chạy thêm `pnpm test:integration` với PostgreSQL đã chuẩn bị như trên. Lệnh này được CI bắt buộc chạy riêng; bốn lệnh gốc không thay thế kiểm thử tích hợp.
+- **Test script deploy:** `bash infra/scripts/deploy.test.sh` chạy harness với `git`/`docker`/`curl`/`flock` giả lập; không cần VPS, Docker hay dữ liệu thật.
 - **Build:** tạo mã JavaScript và khai báo kiểu cho gói chung, mã JavaScript cho API và file web tĩnh trong thư mục `dist/` tương ứng. Mã kiểm thử không được đưa vào bản dựng API/gói chung.
 
 Các gói được biên dịch theo thứ tự phụ thuộc. Lệnh `dev`, `typecheck`, `test` tự biên dịch gói chung trước, nên không cần chạy build riêng từ đầu. Gói chung không nhập mã của app, không dùng API riêng của nền tảng và không gây tác dụng phụ khi nạp.
@@ -135,9 +136,9 @@ Kiểm tra trang ở chiều rộng máy tính và điện thoại. Để kiểm
 
 ## Kiểm tra PR bằng GitHub Actions
 
-[Workflow kiểm tra PR](.github/workflows/ci.yml) chỉ chạy job khi PR vào `main` sẵn sàng review: khi mở PR thường, mở lại, chuyển từ nháp sang **Ready for review** hoặc cập nhật commit sau đó. Với PR nháp, job được đánh dấu **Skipped**, không cấp runner và không chạy các bước kiểm tra. Job **Quality checks** chạy trên runner Ubuntu 24.04 do GitHub cung cấp, dùng Node.js từ `.node-version` và pnpm từ `packageManager` trong `package.json`. Runner có sẵn `jq`; bước kiểm tra công cụ xác nhận cả ba công cụ trước khi cài phụ thuộc.
+[Workflow kiểm tra PR](.github/workflows/ci.yml) chỉ chạy job khi PR vào `main` hoặc `release-prd` sẵn sàng review: khi mở PR thường, mở lại, chuyển từ nháp sang **Ready for review** hoặc cập nhật commit sau đó. Với PR nháp, job được đánh dấu **Skipped**, không cấp runner và không chạy các bước kiểm tra. Job **Quality checks** chạy trên runner Ubuntu 24.04 do GitHub cung cấp, dùng Node.js từ `.node-version` và pnpm từ `packageManager` trong `package.json`. Runner có sẵn `jq`; bước kiểm tra công cụ xác nhận cả ba công cụ trước khi cài phụ thuộc.
 
-CI cài phụ thuộc bằng `pnpm install --frozen-lockfile`, rồi chạy `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm db:migrate`, `pnpm test:integration`, `pnpm build`. PostgreSQL `17.11-bookworm` chạy bằng service container tạm, với thông tin xác thực giả riêng cho CI. Lint bao gồm `pnpm check:agents`. Mỗi lệnh có bước riêng; khi một bước lỗi, job thất bại và các bước kiểm tra tiếp theo không chạy. Workflow không cần secret dự án, không gọi AI thật và không triển khai hệ thống.
+CI cài phụ thuộc bằng `pnpm install --frozen-lockfile`, rồi chạy `pnpm lint`, `pnpm typecheck`, `pnpm test`, `bash infra/scripts/deploy.test.sh`, `pnpm db:migrate`, `pnpm test:integration`, `pnpm build`. PostgreSQL `17.11-bookworm` chạy bằng service container tạm, với thông tin xác thực giả riêng cho CI. Lint bao gồm `pnpm check:agents`. Mỗi lệnh có bước riêng; khi một bước lỗi, job thất bại và các bước kiểm tra tiếp theo không chạy. Workflow này không cần secret dự án, không gọi AI thật và không triển khai hệ thống. Workflow `Deploy production` dùng secret deploy, gọi lại workflow này trên đúng commit trước khi SSH và chỉ chạy khi gộp vào `release-prd`.
 
 Tên workflow, job, step, chú thích và thông báo tự viết trong cấu hình CI dùng tiếng Anh theo [quy tắc ngôn ngữ](AGENTS.md). Giữ nguyên log do công cụ sinh ra.
 
@@ -192,31 +193,135 @@ Chi tiết quyết định ở [ADR-007](docs/decisions/ADR-007-gemini-tts.md); 
 
 Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm dev`**: `.env` chỉ được nạp lúc tiến trình API khởi động, `tsx watch` không theo dõi file này. Dòng log `Cấu hình TTS.` khi khởi động cho biết provider/model/voice đang dùng. Âm thanh đã tạo được giữ 24 giờ, nên các lượt đã nghe trước khi đổi provider vẫn phát lại bản cũ; hãy gửi một lượt mới để thử giọng mới.
 
-## Triển khai lên VPS (CHAKRA-12)
+## Triển khai lên VPS (CHAKRA-12, CHAKRA-25)
 
-Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. Ảnh container do GitHub Actions build (`.github/workflows/publish-images.yml`, chạy khi gộp vào `main`) và đẩy lên GHCR với thẻ `sha-<7 ký tự commit>`; VPS chỉ `pull`, không build. Chi tiết lựa chọn ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu và khôi phục thuộc CHAKRA-13: **tới khi CHAKRA-13 xong, VPS chỉ dùng tài khoản/dữ liệu giả.**
+Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. `main` là nhánh phát triển; `release-prd` là nhánh production. GitHub Actions chỉ xác minh commit đến từ PR đã gộp rồi SSH vào VPS; **VPS tự fetch mã nguồn, build ảnh Docker tại chỗ** bằng `compose.prod.yaml`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không dùng GHCR cho production. Chi tiết quyết định ở [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu/khôi phục ngoài phạm vi issue này.
+
+Thư mục production là một git checkout đầy đủ, mặc định tại `/opt/chakra`. Có thể dùng vị trí khác bằng biến repository `DEPLOY_PATH`, ví dụ `/home/phongpv/chakra`; workflow và script đều nhận đường dẫn tuyệt đối. Các tệp `.env`, `monitor.env`, `.image-tag`, `.deployed-compose.yaml` và `.deploy.lock` không được commit.
 
 **Chuẩn bị một lần (làm bằng tay, không đưa bí mật vào Git hay chat):**
 
-1. Trỏ bản ghi DNS `A` của tên miền về IP VPS. Cài Docker Engine + Compose plugin. Bật tường lửa chỉ cho 22, 80, 443: `ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`. Cổng 80 cần mở để Caddy lấy chứng chỉ.
-2. Tạo thư mục `/opt/chakra` và chép vào đó `infra/compose.prod.yaml` và hai file trong `infra/scripts/` (`deploy.sh`, `monitor.sh`), ví dụ bằng `scp`.
-3. Tạo `/opt/chakra/.env` (`chmod 600`):
+Trước khi làm theo mục này, PR của CHAKRA-25 phải đã được gộp vào `main` và `release-prd` phải chứa commit đó; nếu không, script trên VPS là bản cũ và có thể không hỗ trợ `--expect`.
+
+Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu dùng user/đường dẫn khác (ví dụ `phongpv` và `/home/phongpv/chakra`), thay user trong lệnh và đặt `DEPLOY_USER`, `DEPLOY_PATH` tương ứng.
+
+1. Trỏ bản ghi DNS `A` của tên miền về IP VPS. Cài Docker Engine + Docker Compose v2.20 trở lên, `git`, `curl` và `flock`. Bật tường lửa chỉ cho 22, 80, 443: `ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`. Cổng 80 cần mở để Caddy lấy chứng chỉ. VPS 2 GB RAM có thể cần thêm swap và đủ đĩa cho build.
+2. Tạo nhánh `release-prd` trên GitHub từ `main`. Nếu tạo từ đúng commit mới nhất của `main`, hãy thêm một commit vào `main` sau đó để PR đầu tiên có nội dung; lần chạy đầu tiên khi vừa tạo nhánh có thể đỏ ở job `Verify release source` vì chưa có PR.
+3. Trên VPS, tạo user deploy riêng, cho vào nhóm `docker` (thành viên nhóm `docker` có quyền tương đương root, nên chỉ dùng user này để deploy). Nếu dùng user hiện có như `phongpv`, bỏ qua bước tạo và đặt `DEPLOY_USER` tương ứng:
+
+   ```bash
+   sudo adduser --disabled-password --gecos "" deploy
+   sudo usermod -aG docker deploy
+   sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+   ```
+
+4. Cấp cho VPS quyền **đọc** repo để `git fetch`. Tạo deploy key chỉ đọc cho user `deploy`, thêm public key vào **Settings → Deploy keys** của repo (không bật write), rồi cấu hình SSH:
+
+   ```bash
+   sudo -u deploy -H ssh-keygen -t ed25519 -f /home/deploy/.ssh/github_read -C chakra-vps-read -N ''
+   sudo -u deploy -H cat /home/deploy/.ssh/github_read.pub
+   sudo -u deploy -H sh -c 'ssh-keyscan github.com > "$HOME/.ssh/known_hosts"'
+   sudo -u deploy -H sh -c 'cat >> "$HOME/.ssh/config"' <<'EOF'
+   Host github.com
+     IdentityFile ~/.ssh/github_read
+     IdentitiesOnly yes
+   EOF
+   ```
+
+   Đối chiếu fingerprint `github.com` với giá trị GitHub công bố trước khi dùng `ssh-keyscan`.
+
+5. Chọn đường dẫn production và lấy mã nguồn. Mặc định là `/opt/chakra`; nếu dùng clone hiện tại, dùng `/home/phongpv/chakra` và đặt biến `DEPLOY_PATH` tương ứng.
+
+   Cài mới tại đường dẫn mặc định:
+
+   ```bash
+   sudo install -d -m 755 -o deploy -g deploy /opt/chakra
+   sudo -u deploy -H git clone --branch release-prd \
+     git@github.com:phanphongspvp/chakra.git /opt/chakra
+   ```
+
+   Hoặc cập nhật clone hiện có (phải chứa commit mới của CHAKRA-25):
+
+   ```bash
+   cd /home/phongpv/chakra
+   git fetch origin
+   git switch release-prd
+   git pull --ff-only
+   ```
+
+   Kiểm tra bản mới trước khi tiếp tục:
+
+   ```bash
+   DEPLOY_PATH=/opt/chakra   # hoặc /home/phongpv/chakra
+   test -f "$DEPLOY_PATH/compose.prod.yaml"
+   grep -n -- "--expect" "$DEPLOY_PATH/infra/scripts/deploy.sh"
+   ```
+
+6. Tạo tệp cấu hình production tại `$DEPLOY_PATH/.env` bằng editor (không đưa mật khẩu vào lịch sử lệnh):
+
+   ```bash
+   sudo -u deploy -H install -m 600 /dev/null "$DEPLOY_PATH/.env"
+   sudo -u deploy -H vi "$DEPLOY_PATH/.env"
+   ```
+
+   Nội dung:
 
    ```env
-   GHCR_OWNER=phanphongspvp
    DOMAIN=app.example.com
    POSTGRES_PASSWORD=<chuỗi ngẫu nhiên dài, tạo bằng openssl rand -hex 24>
    ```
 
-   `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại.
-4. Ảnh GHCR mặc định là riêng tư. Tạo token cổ điển chỉ có quyền `read:packages` và chạy `docker login ghcr.io -u <tên GitHub>` trên VPS (nhập token ở dấu nhắc, không đưa vào lệnh).
+   `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Không cần `GHCR_OWNER`.
 
-**Triển khai và quay lại bản cũ:** lấy thẻ ảnh từ lần chạy workflow thành công (`sha-...`), rồi trên VPS chạy `cd /opt/chakra && ./deploy.sh sha-1a2b3c4`. Script `pull`, áp dụng migration, khởi động, chờ các dịch vụ khỏe và gọi `https://<DOMAIN>/api/health`; thẻ đang chạy lưu ở `.image-tag`, thẻ trước đó được in ra. Để quay lại, chạy lại `./deploy.sh <thẻ-trước>`. Lưu ý: migration chỉ đi tiến; quay lại ảnh cũ không hoàn tác migration, nên migration mới phải tương thích ngược với bản trước một lần phát hành.
+7. Tạo khóa SSH riêng cho GitHub Actions trên máy tin cậy, không dùng khóa cá nhân:
+
+   ```bash
+   ssh-keygen -t ed25519 -f chakra-deploy -C chakra-deploy -N ''
+   ```
+
+   Chép `chakra-deploy.pub` lên VPS rồi cài làm khóa công khai cho user deploy (thay `deploy` bằng user bạn chọn):
+
+   ```bash
+   sudo install -o deploy -g deploy -m 600 chakra-deploy.pub /home/deploy/.ssh/authorized_keys
+   ```
+
+8. Ghim host key của VPS, đối chiếu fingerprint với VPS trước khi dùng, rồi thêm secret và biến đường dẫn:
+
+   ```bash
+   ssh-keyscan -t ed25519 <host> > known_hosts
+   gh secret set DEPLOY_HOST --repo phanphongspvp/chakra --body '<host>'
+   gh secret set DEPLOY_USER --repo phanphongspvp/chakra --body 'deploy'   # hoặc 'phongpv'
+   gh secret set DEPLOY_SSH_KEY --repo phanphongspvp/chakra < chakra-deploy
+   gh secret set DEPLOY_KNOWN_HOSTS --repo phanphongspvp/chakra < known_hosts
+   gh variable set DEPLOY_PATH --repo phanphongspvp/chakra --body '/opt/chakra'  # hoặc /home/phongpv/chakra
+   ```
+
+9. Bảo vệ nguồn phát hành: repo hiện là private trên GitHub Free nên không bật được branch protection/ruleset. Workflow chỉ deploy commit đến từ PR đã gộp từ `main` vào `release-prd` và chặn `workflow_dispatch` sai nhánh/sai commit; push trực tiếp vẫn ghi được lên nhánh nhưng không deploy. Workflow deploy còn chạy lại `Quality checks` trên đúng commit trước khi SSH, nên merge một PR lỗi CI vẫn không thể deploy. Nếu nâng GitHub Pro, bật thêm bảo vệ nhánh với required check `Quality checks`.
+
+**Phát hành:** mở PR từ `main` sang `release-prd`, chờ `Quality checks` đạt rồi gộp. Workflow `Deploy production` xác minh nguồn, chạy lại `Quality checks` trên đúng commit, SSH vào VPS và chạy `infra/scripts/deploy.sh --expect <commit>`; VPS fetch, kiểm tra đúng commit, build, cập nhật container và tự rollback nếu lỗi. Workflow chỉ xanh khi health check trên VPS đạt. Theo dõi bằng `gh run list --repo phanphongspvp/chakra --workflow deploy-production.yml` và xem log của job.
+
+**Kiểm tra và quay lại thủ công trên VPS** (đăng nhập bằng user đã cấu hình, ví dụ `deploy`):
+
+```bash
+sudo -iu deploy                    # hoặc user trong DEPLOY_USER
+DEPLOY_PATH=/opt/chakra            # hoặc /home/phongpv/chakra
+cd "$DEPLOY_PATH"
+./infra/scripts/deploy.sh
+./infra/scripts/deploy.sh --rollback sha-xxxxxxxxxxxx
+IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml ps
+cat .image-tag
+curl -fsS https://<DOMAIN>/api/health
+curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/auth/me   # phải là 401
+```
+
+Script từ chối chạy khi đang không ở nhánh `release-prd`, khi có thay đổi tracked chưa commit, hoặc khi một lần deploy khác đang giữ khóa. Workflow truyền `--expect <sha>` để script chỉ deploy đúng commit đã xác minh; nếu `release-prd` đã di chuyển, script dừng trước khi build. Script không tự `reset`, `clean`, không chạy `docker compose down -v` và không xóa volume PostgreSQL/Caddy. Migration chỉ đi tiến; quay lại ảnh cũ không hoàn tác migration, nên migration mới phải tương thích ngược với bản trước một lần phát hành.
+
+**Lần deploy đầu tiên:** chưa có ảnh local cũ nên chưa có rollback tự động; các lần deploy sau dùng `.image-tag` và `.deployed-compose.yaml` để quay lại.
 
 **Cấp tài khoản đầu tiên** (mật khẩu 15–128 ký tự, đọc ẩn rồi qua stdin như mục Đăng nhập riêng):
 
 ```bash
-cd /opt/chakra
+cd "$DEPLOY_PATH"
 read -rs chakra_password
 printf '%s' "$chakra_password" | IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml run --rm -T migrate node dist/auth/account-cli.js create learner_a
 unset chakra_password
@@ -227,10 +332,10 @@ Vô hiệu hóa: thay `create ...` bằng `disable learner_a` (bỏ phần `prin
 **Giám sát và cảnh báo:**
 
 - Bên ngoài: tạo monitor HTTPS trên UptimeRobot cho `https://<DOMAIN>/api/health` (chu kỳ 5 phút) và gắn thông báo Telegram.
-- Trên VPS: tạo bot qua BotFather, tạo `/opt/chakra/monitor.env` (`chmod 600`) gồm `TELEGRAM_BOT_TOKEN=...` và `TELEGRAM_CHAT_ID=...`, rồi thêm cron `*/5 * * * * /opt/chakra/monitor.sh`. Script báo khi ổ đĩa đầy từ 85% hoặc một container không chạy/không khỏe; tin nhắn không chứa bí mật hay dữ liệu người dùng. Nếu sự cố kéo dài, tin nhắn lặp lại mỗi 5 phút.
+- Trên VPS: tạo bot qua BotFather, tạo `$DEPLOY_PATH/monitor.env` (`chmod 600`) gồm `TELEGRAM_BOT_TOKEN=...` và `TELEGRAM_CHAT_ID=...`, rồi thêm cron cho user deploy: `*/5 * * * * /opt/chakra/infra/scripts/monitor.sh` (đổi đường dẫn nếu dùng `DEPLOY_PATH` khác). Script báo khi ổ đĩa đầy từ 85% hoặc một container không chạy/không khỏe; tin nhắn không chứa bí mật hay dữ liệu người dùng. Nếu sự cố kéo dài, tin nhắn lặp lại mỗi 5 phút.
 - Log container xoay vòng (3 file × 10 MB mỗi dịch vụ). API đã che cookie/header xác thực; không ghi mật khẩu, token.
 
-**Giới hạn:** một VPS là điểm lỗi duy nhất; cảnh báo ổ đĩa/container phụ thuộc chính VPS nên UptimeRobot là cảnh báo khi cả máy ngừng. Chưa có sao lưu (CHAKRA-13). API sau Caddy dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose) để giới hạn đăng nhập tính theo IP client thật; không đặt biến này cho môi trường không có proxy tin cậy.
+**Giới hạn:** một VPS là điểm lỗi duy nhất; build ảnh production ngay trên VPS 2 GB có thể chậm hoặc thiếu RAM, cần theo dõi và có thể thêm swap/ổ đĩa. Ảnh cũ tích lũy trên VPS; chỉ dọn khi còn giữ được bản rollback mong muốn. Sao lưu/khôi phục ngoài phạm vi issue này. Triển khai tự động phụ thuộc kết nối GitHub Actions → VPS và quyền đọc repo của VPS; khi một trong hai hỏng, dùng script trên VPS hoặc sửa quyền rồi chạy lại. API sau Caddy dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose) để giới hạn đăng nhập tính theo IP client thật; không đặt biến này cho môi trường không có proxy tin cậy.
 
 ## Cấu trúc repo
 

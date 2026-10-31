@@ -3,7 +3,8 @@
 # or a container is not running/healthy. Needs /opt/chakra/monitor.env with
 # TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID. Messages never contain secrets or user data.
 set -euo pipefail
-cd "$(dirname "$0")"
+repo_root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+cd "$repo_root"
 # shellcheck disable=SC1091
 source monitor.env
 

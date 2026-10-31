@@ -52,4 +52,4 @@ Mỗi lần nhà cung cấp không trả kết quả dùng được, backend ghi
 - **Quyền riêng tư gói miễn phí chưa được xác minh.** Cần đọc điều khoản dữ liệu của Google cho gói miễn phí (dữ liệu đầu vào có thể được dùng để cải thiện sản phẩm) trước khi dùng dữ liệu thật. Cho đến khi #13 và điều kiện này được đáp ứng, chỉ nhập nội dung luyện tập giả.
 - Gói miễn phí có thể thay đổi giới hạn hoặc điều khoản; adapter được giữ nhỏ để thay thế.
 - Ước lượng token là xấp xỉ; mức dùng thực tế có thể khác.
-- Hạ tầng sản xuất chưa truyền `GEMINI_API_KEY`/`LLM_*` vào container API (`infra/compose.prod.yaml` chưa đổi); thay đổi này và việc triển khai thuộc quyết định riêng.
+- Hạ tầng sản xuất chưa truyền `GEMINI_API_KEY`/`LLM_*` vào container API (`compose.prod.yaml` chưa đổi); thay đổi này và việc triển khai thuộc quyết định riêng.

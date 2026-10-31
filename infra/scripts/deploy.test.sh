@@ -1,0 +1,394 @@
+#!/usr/bin/env bash
+# Behaviour tests for infra/scripts/deploy.sh using fake git/docker/curl/flock.
+# Run from anywhere: bash infra/scripts/deploy.test.sh
+set -euo pipefail
+
+repo_source="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+deploy_source="$repo_source/infra/scripts/deploy.sh"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+bin="$work/bin"
+mkdir -p "$bin"
+
+cat > "$bin/git" <<'FAKE'
+#!/usr/bin/env bash
+printf 'git %s\n' "$*" >> "${CMD_LOG:?}"
+case "$*" in
+  *"rev-parse --show-toplevel"*) printf '%s\n' "${FAKE_REPO_ROOT:?}"; exit 0 ;;
+  *"symbolic-ref --short HEAD"*) printf '%s\n' "${FAKE_BRANCH:-release-prd}"; exit 0 ;;
+  *"status --porcelain --untracked-files=no"*) printf '%s' "${FAKE_GIT_DIRTY:-}"; exit 0 ;;
+  *"fetch --prune origin release-prd"*) exit "${FAKE_FETCH_STATUS:-0}" ;;
+  *"merge --ff-only origin/release-prd"*) exit "${FAKE_MERGE_STATUS:-0}" ;;
+  *"rev-parse --short=12 HEAD"*) printf '%s\n' "${FAKE_SHORT_SHA:-abcdef123456}"; exit 0 ;;
+  *"rev-parse origin/release-prd"*) printf '%s\n' "${FAKE_REMOTE_COMMIT:-abcdef1234567890abcdef1234567890abcdef12}"; exit 0 ;;
+  *"rev-parse HEAD"*) printf '%s\n' "${FAKE_COMMIT:-abcdef1234567890abcdef1234567890abcdef12}"; exit 0 ;;
+  *) exit 0 ;;
+esac
+FAKE
+
+cat > "$bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+printf 'docker %s\n' "$*" >> "${CMD_LOG:?}"
+case "$*" in
+  *" build "*|*" up "*) printf 'tag=%s\n' "${IMAGE_TAG:-none}" >> "$CMD_LOG" ;;
+esac
+if [ "$1" = "image" ] && [ "$2" = "inspect" ]; then
+  [ "${FAKE_IMAGES_MISSING:-0}" = "1" ] && exit 1
+  exit 0
+fi
+if [ "$1" = "compose" ] && [ "$2" = "version" ]; then
+  printf '%s\n' "${FAKE_COMPOSE_VERSION:-2.20.0}"
+  exit 0
+fi
+if [ "$1" = "inspect" ]; then
+  id="${!#}"
+  case "$id" in
+    *migrate*) printf '0\n' ;;
+    *caddy*) printf 'running \n' ;;
+    *) printf 'running healthy\n' ;;
+  esac
+  exit 0
+fi
+case "$*" in
+  *" build "*) exit "${FAKE_BUILD_STATUS:-0}" ;;
+  *" ps -a -q migrate"*) printf 'id-migrate\n'; exit 0 ;;
+  *" ps -q "*)
+    service="${!#}"
+    case "$service" in
+      api) printf 'id-api\n' ;;
+      postgres) printf 'id-postgres\n' ;;
+      caddy) printf 'id-caddy\n' ;;
+      *) printf 'id-other\n' ;;
+    esac
+    exit 0
+    ;;
+  *" up "*)
+    n="$(cat "$UP_COUNT_FILE" 2>/dev/null || printf '0')"
+    n=$((n + 1))
+    printf '%s\n' "$n" > "$UP_COUNT_FILE"
+    if [ "$n" -eq 1 ]; then
+      exit "${FAKE_UP_STATUS:-0}"
+    fi
+    exit "${FAKE_ROLLBACK_UP_STATUS:-0}"
+    ;;
+  *) exit 0 ;;
+esac
+FAKE
+
+cat > "$bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >> "${CMD_LOG:?}"
+url="${!#}"
+if [[ "$url" == */api/auth/me ]]; then
+  up="$(cat "$UP_COUNT_FILE" 2>/dev/null || printf '0')"
+  if [ "$up" -ge 2 ]; then
+    printf '%s' "${FAKE_ME_CODE_ROLLBACK:-${FAKE_ME_CODE:-401}}"
+  else
+    printf '%s' "${FAKE_ME_CODE:-401}"
+  fi
+  exit 0
+fi
+n="$(cat "$HEALTH_COUNT_FILE" 2>/dev/null || printf '0')"
+n=$((n + 1))
+printf '%s\n' "$n" > "$HEALTH_COUNT_FILE"
+up="$(cat "$UP_COUNT_FILE" 2>/dev/null || printf '0')"
+if [ "$up" -ge 2 ]; then
+  printf '%s' "${FAKE_HEALTH_ROLLBACK:-200}"
+else
+  printf '%s' "${FAKE_HEALTH_NEW:-200}"
+fi
+exit 0
+FAKE
+
+cat > "$bin/flock" <<'FAKE'
+#!/usr/bin/env bash
+printf 'flock %s\n' "$*" >> "${CMD_LOG:?}"
+exit "${FAKE_LOCK_STATUS:-0}"
+FAKE
+
+cat > "$bin/sleep" <<'FAKE'
+#!/usr/bin/env bash
+exit 0
+FAKE
+
+chmod +x "$bin/git" "$bin/docker" "$bin/curl" "$bin/flock" "$bin/sleep"
+
+failures=0
+pass() { printf 'PASS %s\n' "$1"; }
+fail() { printf 'FAIL %s\n' "$1"; failures=$((failures + 1)); }
+
+setup_repo() {
+  local name="$1" previous="${2:-}"
+  local repo="$work/cases/$name/repo"
+  mkdir -p "$repo/infra/scripts"
+  cp "$deploy_source" "$repo/infra/scripts/deploy.sh"
+  printf 'DOMAIN=app.example.test\nPOSTGRES_PASSWORD=test-only\n' > "$repo/.env"
+  cp "$repo_source/compose.prod.yaml" "$repo/compose.prod.yaml"
+  if [ -n "$previous" ]; then
+    printf '%s\n' "$previous" > "$repo/.image-tag"
+  fi
+  printf '%s\n' "$repo"
+}
+
+run_case() {
+  local name="$1" repo="$2"
+  shift 2
+  local dir="$work/cases/$name"
+  mkdir -p "$dir"
+  : > "$dir/cmd.log"
+  : > "$dir/out.log"
+  printf '0\n' > "$dir/health.count"
+  printf '0\n' > "$dir/up.count"
+
+  local -a envs=()
+  while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    envs+=("$1")
+    shift
+  done
+  if [ "$#" -gt 0 ]; then shift; fi
+
+  local code
+  set +e
+  env PATH="$bin:$PATH" \
+    FAKE_REPO_ROOT="$repo" \
+    CMD_LOG="$dir/cmd.log" \
+    HEALTH_COUNT_FILE="$dir/health.count" \
+    UP_COUNT_FILE="$dir/up.count" \
+    "${envs[@]}" \
+    bash "$repo/infra/scripts/deploy.sh" "$@" > "$dir/out.log" 2>&1
+  code=$?
+  set -e
+  printf '%s\n' "$code" > "$dir/code"
+  printf '%s\n' "$dir"
+}
+
+expect_exit() {
+  local name="$1" dir="$2" expected="$3"
+  local actual
+  actual="$(cat "$dir/code")"
+  if [ "$actual" = "$expected" ]; then
+    pass "$name exit=$expected"
+  else
+    fail "$name exit=$actual (expected $expected)"
+    sed 's/^/  out: /' "$dir/out.log"
+  fi
+}
+
+expect_out() {
+  local name="$1" dir="$2" text="$3"
+  if grep -Fq -- "$text" "$dir/out.log"; then
+    pass "$name output contains: $text"
+  else
+    fail "$name output missing: $text"
+    sed 's/^/  out: /' "$dir/out.log"
+  fi
+}
+
+expect_log() {
+  local name="$1" dir="$2" text="$3"
+  if grep -Fq -- "$text" "$dir/cmd.log"; then
+    pass "$name log contains: $text"
+  else
+    fail "$name log missing: $text"
+    sed 's/^/  log: /' "$dir/cmd.log"
+  fi
+}
+
+expect_log_absent() {
+  local name="$1" dir="$2" text="$3"
+  if grep -Fq -- "$text" "$dir/cmd.log"; then
+    fail "$name log unexpectedly contains: $text"
+    sed 's/^/  log: /' "$dir/cmd.log"
+  else
+    pass "$name log does not contain: $text"
+  fi
+}
+
+expect_tag() {
+  local name="$1" repo="$2" expected="$3"
+  local actual=""
+  [ -f "$repo/.image-tag" ] && actual="$(cat "$repo/.image-tag")"
+  if [ "$actual" = "$expected" ]; then
+    pass "$name .image-tag=$expected"
+  else
+    fail "$name .image-tag=$actual (expected $expected)"
+  fi
+}
+
+# 1. Successful first deployment without a previous tag.
+repo="$(setup_repo success-first)"
+dir="$(run_case success-first "$repo" --)"
+expect_exit "success-first" "$dir" 0
+expect_out "success-first" "$dir" "No previous local images available for rollback"
+expect_out "success-first" "$dir" "deployed: sha-abcdef123456"
+expect_log "success-first" "$dir" "build api caddy"
+expect_log "success-first" "$dir" "tag=sha-abcdef123456"
+expect_tag "success-first" "$repo" "sha-abcdef123456"
+if [ -f "$repo/.deployed-compose.yaml" ]; then
+  pass "success-first saved .deployed-compose.yaml"
+else
+  fail "success-first did not save .deployed-compose.yaml"
+fi
+
+# 1b. Docker Compose older than 2.20 is refused before changing anything.
+repo="$(setup_repo compose-old)"
+dir="$(run_case compose-old "$repo" FAKE_COMPOSE_VERSION=2.19.0 --)"
+expect_exit "compose-old" "$dir" 2
+expect_out "compose-old" "$dir" "Docker Compose 2.20 or newer is required"
+expect_log_absent "compose-old" "$dir" "build api caddy"
+
+# 2. Successful deployment with a previous working tag.
+repo="$(setup_repo success-previous sha-111111111111)"
+dir="$(run_case success-previous "$repo" --)"
+expect_exit "success-previous" "$dir" 0
+expect_out "success-previous" "$dir" "Previous local image tag: sha-111111111111"
+expect_tag "success-previous" "$repo" "sha-abcdef123456"
+
+# 2b. --expect accepts the commit that is actually checked out.
+repo="$(setup_repo expect-match)"
+dir="$(run_case expect-match "$repo" -- --expect abcdef1234567890abcdef1234567890abcdef12)"
+expect_exit "expect-match" "$dir" 0
+expect_out "expect-match" "$dir" "deployed: sha-abcdef123456"
+
+# 2c. --expect refuses to deploy when release-prd moved after verification.
+repo="$(setup_repo expect-mismatch)"
+dir="$(run_case expect-mismatch "$repo" -- --expect 1111111111111111111111111111111111111111)"
+expect_exit "expect-mismatch" "$dir" 1
+expect_out "expect-mismatch" "$dir" "not the verified commit"
+expect_log_absent "expect-mismatch" "$dir" "build api caddy"
+if [ ! -f "$repo/.image-tag" ]; then
+  pass "expect-mismatch leaves .image-tag absent"
+else
+  fail "expect-mismatch wrote .image-tag"
+fi
+
+# 3. Build failure must not touch running containers.
+repo="$(setup_repo build-failure sha-111111111111)"
+dir="$(run_case build-failure "$repo" FAKE_BUILD_STATUS=1 --)"
+expect_exit "build-failure" "$dir" 1
+expect_out "build-failure" "$dir" "Docker build failed"
+expect_log "build-failure" "$dir" "build api caddy"
+expect_log_absent "build-failure" "$dir" "up -d"
+expect_tag "build-failure" "$repo" "sha-111111111111"
+
+# 4. Health failure rolls back to the previous local images.
+repo="$(setup_repo health-rollback sha-111111111111)"
+dir="$(run_case health-rollback "$repo" FAKE_HEALTH_NEW=500 FAKE_HEALTH_ROLLBACK=200 --)"
+expect_exit "health-rollback" "$dir" 1
+expect_out "health-rollback" "$dir" "Rolling back to sha-111111111111"
+expect_out "health-rollback" "$dir" "Rollback to sha-111111111111 succeeded"
+expect_log "health-rollback" "$dir" "tag=sha-abcdef123456"
+expect_log "health-rollback" "$dir" "tag=sha-111111111111"
+expect_log "health-rollback" "$dir" ".deployed-compose.yaml"
+expect_tag "health-rollback" "$repo" "sha-111111111111"
+
+# 4b. /api/auth/me returning 200 is a health failure and rolls back.
+repo="$(setup_repo auth-me-200 sha-111111111111)"
+dir="$(run_case auth-me-200 "$repo" FAKE_ME_CODE=200 FAKE_ME_CODE_ROLLBACK=401 --)"
+expect_exit "auth-me-200" "$dir" 1
+expect_out "auth-me-200" "$dir" "Rolling back to sha-111111111111"
+expect_out "auth-me-200" "$dir" "Rollback to sha-111111111111 succeeded"
+expect_tag "auth-me-200" "$repo" "sha-111111111111"
+
+# 5. Rollback failure requires manual intervention and never reports success.
+repo="$(setup_repo rollback-failure sha-111111111111)"
+dir="$(run_case rollback-failure "$repo" FAKE_HEALTH_NEW=500 FAKE_HEALTH_ROLLBACK=500 --)"
+expect_exit "rollback-failure" "$dir" 1
+expect_out "rollback-failure" "$dir" "Manual intervention required"
+if grep -Fq "deployed:" "$dir/out.log"; then
+  fail "rollback-failure must not print deployed"
+else
+  pass "rollback-failure does not print deployed"
+fi
+expect_tag "rollback-failure" "$repo" "sha-111111111111"
+
+# 6. First deployment failing health has no previous image to roll back to.
+repo="$(setup_repo no-previous-failure)"
+dir="$(run_case no-previous-failure "$repo" FAKE_HEALTH_NEW=500 --)"
+expect_exit "no-previous-failure" "$dir" 1
+expect_out "no-previous-failure" "$dir" "No previous local image tag is available"
+expect_log "no-previous-failure" "$dir" "up -d"
+if [ ! -f "$repo/.image-tag" ]; then
+  pass "no-previous-failure leaves .image-tag absent"
+else
+  fail "no-previous-failure wrote .image-tag"
+fi
+
+# 7. Applying the new tag fails; rollback runs.
+repo="$(setup_repo apply-rollback sha-111111111111)"
+dir="$(run_case apply-rollback "$repo" FAKE_UP_STATUS=1 FAKE_HEALTH_ROLLBACK=200 --)"
+expect_exit "apply-rollback" "$dir" 1
+expect_out "apply-rollback" "$dir" "Applying sha-abcdef123456 failed"
+expect_out "apply-rollback" "$dir" "Rollback to sha-111111111111 succeeded"
+expect_tag "apply-rollback" "$repo" "sha-111111111111"
+
+# 8. A concurrent deployment is refused by the VPS lock.
+repo="$(setup_repo concurrent)"
+dir="$(run_case concurrent "$repo" FAKE_LOCK_STATUS=1 --)"
+expect_exit "concurrent" "$dir" 3
+expect_out "concurrent" "$dir" "another deployment is already running"
+expect_log_absent "concurrent" "$dir" "build api caddy"
+
+# 9. Dirty tracked tree is refused safely.
+repo="$(setup_repo dirty)"
+dir="$(run_case dirty "$repo" FAKE_GIT_DIRTY=" M README.md" --)"
+expect_exit "dirty" "$dir" 2
+expect_out "dirty" "$dir" "tracked changes exist"
+expect_log_absent "dirty" "$dir" "build api caddy"
+
+# 10. Wrong branch is refused.
+repo="$(setup_repo wrong-branch)"
+dir="$(run_case wrong-branch "$repo" FAKE_BRANCH=main --)"
+expect_exit "wrong-branch" "$dir" 2
+expect_out "wrong-branch" "$dir" "must run on release-prd"
+expect_log_absent "wrong-branch" "$dir" "build api caddy"
+
+# 11. git fetch and merge failures stop before building.
+repo="$(setup_repo fetch-failure)"
+dir="$(run_case fetch-failure "$repo" FAKE_FETCH_STATUS=1 --)"
+expect_exit "fetch-failure" "$dir" 1
+expect_out "fetch-failure" "$dir" "git fetch failed"
+expect_log_absent "fetch-failure" "$dir" "build api caddy"
+
+repo="$(setup_repo merge-failure)"
+dir="$(run_case merge-failure "$repo" FAKE_MERGE_STATUS=1 --)"
+expect_exit "merge-failure" "$dir" 1
+expect_out "merge-failure" "$dir" "cannot be fast-forwarded"
+expect_log_absent "merge-failure" "$dir" "build api caddy"
+
+# 12. Manual rollback does not fetch or build and updates .image-tag only on success.
+repo="$(setup_repo manual-rollback sha-222222222222)"
+dir="$(run_case manual-rollback "$repo" -- --rollback sha-222222222222)"
+expect_exit "manual-rollback" "$dir" 0
+expect_out "manual-rollback" "$dir" "rolled back: sha-222222222222"
+expect_log_absent "manual-rollback" "$dir" "build api caddy"
+expect_log "manual-rollback" "$dir" "tag=sha-222222222222"
+expect_tag "manual-rollback" "$repo" "sha-222222222222"
+
+# 13. Manual rollback refuses missing local images.
+repo="$(setup_repo manual-rollback-missing sha-222222222222)"
+dir="$(run_case manual-rollback-missing "$repo" FAKE_IMAGES_MISSING=1 -- --rollback sha-222222222222)"
+expect_exit "manual-rollback-missing" "$dir" 1
+expect_out "manual-rollback-missing" "$dir" "local images for sha-222222222222 are missing"
+expect_log_absent "manual-rollback-missing" "$dir" "up -d"
+
+# 14. A stored previous tag whose local images are gone is treated as unavailable.
+repo="$(setup_repo previous-images-missing sha-333333333333)"
+dir="$(run_case previous-images-missing "$repo" FAKE_IMAGES_MISSING=1 --)"
+expect_exit "previous-images-missing" "$dir" 0
+expect_out "previous-images-missing" "$dir" "No previous local images available for rollback"
+expect_tag "previous-images-missing" "$repo" "sha-abcdef123456"
+
+# 15. Invalid rollback tag is rejected before touching Docker.
+repo="$(setup_repo invalid-rollback)"
+dir="$(run_case invalid-rollback "$repo" -- --rollback latest)"
+expect_exit "invalid-rollback" "$dir" 2
+expect_out "invalid-rollback" "$dir" "invalid rollback tag"
+expect_log_absent "invalid-rollback" "$dir" "up -d"
+
+if [ "$failures" -ne 0 ]; then
+  printf '\n%d test(s) failed\n' "$failures" >&2
+  exit 1
+fi
+printf '\nAll deployment script tests passed.\n'
