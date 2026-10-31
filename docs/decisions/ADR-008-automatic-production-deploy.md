@@ -1,0 +1,149 @@
+# ADR-008 — Build và triển khai production ngay trên VPS từ nhánh `release-prd`
+
+**Trạng thái:** Đề xuất cho CHAKRA-25, chờ review. Thay thế phần dùng GHCR, phần build ảnh trên GitHub Actions và phần triển khai thủ công trong [ADR-004](ADR-004-vps-deployment.md).
+
+## Bối cảnh
+
+ADR-004 chọn quy trình: gộp vào `main` → GitHub Actions build ảnh → đẩy GHCR → người dùng SSH vào VPS chạy `deploy.sh <thẻ>`. Quy trình đó đã chạy được ở CHAKRA-12/CHAKRA-19 nhưng vẫn phải deploy tay.
+
+Yêu cầu mới thay đổi cả nguồn build lẫn cách phát hành:
+
+- `main` là nhánh phát triển, nơi chạy kiểm tra.
+- `release-prd` là nhánh production.
+- Gộp PR vào `release-prd` thì tự động deploy.
+- **VPS tự build ảnh Docker** từ mã nguồn mới nhất; GitHub Actions chỉ xác minh và SSH vào VPS. GitHub Actions không build/push ảnh production; GHCR không thuộc pipeline production.
+
+## Quyết định
+
+### Mô hình nhánh và kiểm tra nguồn phát hành
+
+| Nhánh | Vai trò | Quy tắc |
+| --- | --- | --- |
+| `main` | Phát triển, nhánh mặc định | PR vào `main` chạy `Quality checks`; không build/deploy production |
+| `release-prd` | Production | Chỉ nhận gộp từ `main`; gộp xong tự deploy |
+
+Repo là private trên GitHub Free nên không bật được branch protection/ruleset (GitHub trả 403, yêu cầu GitHub Pro hoặc repo public). Thay thế:
+
+- Workflow kiểm tra `GITHUB_REF` phải là `refs/heads/release-prd`.
+- Gọi API GitHub để chỉ chấp nhận commit có PR đã gộp với base `release-prd` và head `main`.
+- `workflow_dispatch` dùng cùng bước kiểm tra, nên chạy tay trên nhánh khác hoặc trên commit không đến từ PR đã gộp sẽ bị chặn.
+- Guard không chặn được việc push trực tiếp lên nhánh (người có quyền ghi vẫn push được), nhưng push đó không được deploy. Nếu nâng GitHub Pro, nên bật thêm branch protection với required check `Quality checks`.
+
+### Quy trình phát hành
+
+1. Gộp PR vào `release-prd`; GitHub Actions chạy workflow `Deploy production`.
+2. Job verify kiểm tra ref và PR đã gộp như trên.
+3. Job deploy SSH vào VPS bằng user `deploy`, chạy `/opt/chakra/infra/scripts/deploy.sh`.
+4. VPS kiểm tra checkout sạch, đúng nhánh `release-prd`, fetch `origin/release-prd`. Nếu workflow truyền `--expect <sha>`, script so `origin/release-prd` với commit đã xác minh **trước khi merge**; nếu khác, dừng, không merge và không build. Sau merge, HEAD cũng phải đúng commit đó.
+5. VPS build `chakra-api` và `chakra-web` từ mã nguồn vừa fetch, gắn thẻ `sha-<12 ký tự commit>`.
+6. VPS chạy migration và cập nhật container bằng Docker Compose.
+7. VPS kiểm tra container healthy, `GET /api/health` trả 200 và `GET /api/auth/me` trả 401.
+8. Nếu build, cập nhật container hoặc health check thất bại, VPS quay lại thẻ ảnh và compose đã lưu trước đó; không build lại mã cũ.
+9. Chỉ khi mọi bước đạt, `.image-tag` mới được ghi thẻ mới.
+
+### Thư mục production trên VPS
+
+`/opt/chakra` là một git checkout của repo, nhánh `release-prd`:
+
+```text
+/opt/chakra/
+  .env                        # không commit, chmod 600
+  monitor.env                 # không commit, chmod 600
+  .image-tag                  # thẻ ảnh đang chạy, không commit
+  .deployed-compose.yaml      # compose của lần deploy thành công gần nhất, không commit
+  .deploy.lock                # khóa deploy, không commit
+  compose.prod.yaml           # file compose production
+  infra/scripts/deploy.sh     # script deploy
+  infra/scripts/monitor.sh    # script giám sát
+```
+
+- `compose.prod.yaml` nằm ở gốc repo để đường dẫn trên VPS đúng `/opt/chakra/compose.prod.yaml`.
+- Build context là gốc repo; Dockerfile thật là `infra/Dockerfile.api` và `infra/Dockerfile.web`.
+- Không dùng `docker compose down -v`; volume `chakra_postgres-data` và `chakra_caddy-data` được giữ nguyên.
+- File `.env`, `monitor.env`, `.image-tag` và khóa lock không bị Git theo dõi; script không `reset --hard`, không `clean`, không xóa dữ liệu người dùng.
+
+### Git và thay đổi chưa commit
+
+- Script từ chối chạy nếu có thay đổi **tracked** chưa commit; không tự stash, reset hay xóa.
+- Chỉ fetch và `merge --ff-only origin/release-prd`; nếu nhánh phân kỳ thì dừng và yêu cầu can thiệp tay.
+- Chỉ chạy khi đang ở nhánh `release-prd`; không tự checkout nhánh khác.
+- File chưa được theo dõi (`.env`, `monitor.env`, `.image-tag`, ...) được giữ nguyên.
+
+### Build và cập nhật container
+
+- Compose đặt `image: chakra-api:${IMAGE_TAG}` và `image: chakra-web:${IMAGE_TAG}` với `build:` trỏ tới hai Dockerfile thật; `pull_policy: never` để không kéo ảnh production từ registry.
+- Script chạy `docker compose build api caddy` trước khi thay container; build lỗi thì container đang chạy không bị đổi.
+- Sau khi build, `docker compose up -d --remove-orphans --wait` áp dụng migration và cập nhật API/Caddy. PostgreSQL không bị tạo lại nếu cấu hình không đổi.
+- Ảnh cũ vẫn còn trên máy với thẻ `sha-...` để quay lại; không tự xóa ảnh.
+
+### Health check
+
+Deployment chỉ thành công khi đồng thời đạt:
+
+- container `postgres` và `api` ở trạng thái `running healthy`, `caddy` đang chạy, container migration thoát mã 0;
+- `https://<DOMAIN>/api/health` trả 200;
+- `https://<DOMAIN>/api/auth/me` trả 401 khi không có cookie.
+
+Health check chạy trên VPS, dùng `--resolve <DOMAIN>:443:127.0.0.1` để kiểm tra Caddy tại chỗ.
+
+### Quay lại
+
+- Trước khi thay container, script dùng `.deployed-compose.yaml` — bản compose của lần deploy thành công gần nhất (nếu chưa có thì lưu compose hiện tại) — và đọc thẻ đang chạy từ `.image-tag`. Sau khi deploy thành công, file này được cập nhật bằng compose mới.
+- Khi lỗi, script chạy `docker compose up` với **thẻ cũ và compose cũ**, không build lại.
+- Nếu rollback đạt health check: ghi `.image-tag` về thẻ cũ, báo deployment thất bại nhưng rollback thành công, workflow đỏ.
+- Nếu không có ảnh cũ, ảnh cũ bị thiếu hoặc rollback không đạt health check: báo cần can thiệp tay và không ghi nhận deploy thành công.
+- Quay lại thủ công: `./infra/scripts/deploy.sh --rollback <sha-...>` (dùng compose hiện tại, không fetch/build).
+
+### Chống chạy chồng
+
+- GitHub Actions dùng `concurrency: production-deploy`, không hủy lần đang chạy.
+- Trên VPS, script giữ khóa `flock` tại `.deploy.lock`; lần chạy thứ hai thoát mã 3 thay vì chen vào.
+- Deploy thủ công trong lúc Actions đang chạy cũng bị khóa này chặn.
+
+### Bí mật và quyền
+
+GitHub Actions cần các secret, chỉ truyền vào bước dùng chúng:
+
+| Secret | Nội dung |
+| --- | --- |
+| `DEPLOY_HOST` | Tên miền hoặc IP VPS |
+| `DEPLOY_USER` | User deploy riêng, không phải `root` |
+| `DEPLOY_SSH_KEY` | Khóa riêng SSH chỉ dùng cho CI |
+| `DEPLOY_KNOWN_HOSTS` | Host key VPS đã xác minh fingerprint |
+
+- Không dùng `StrictHostKeyChecking=no`; host key được ghim.
+- Từ chối `DEPLOY_USER=root` và kiểm tra tên user hợp lệ.
+- Khóa CI được ghi vào file quyền 600 và xóa ở bước cuối.
+- VPS cần quyền **đọc** repo để `git fetch`: dùng deploy key chỉ đọc gắn với user `deploy`, hoặc PAT chỉ đọc. Khóa này nằm trên VPS, không nằm trong GitHub Secrets của workflow deploy.
+- User `deploy` thuộc nhóm `docker`, tương đương quyền root trên máy; đây là đánh đổi đã biết của mô hình một VPS.
+
+### Điều chỉnh so với blueprint
+
+Blueprint mục 6.2 mô tả GitHub Actions build và GHCR. Yêu cầu CHAKRA-25 thay đổi phần **production** sang build trên VPS và bỏ GHCR; CI vẫn chạy trên GitHub. Ghi chú này cần người dùng xác nhận khi review.
+
+## Phương án đã cân nhắc
+
+- **Giữ GHCR:** loại vì yêu cầu mới cấm GHCR trong pipeline production.
+- **Build trên GitHub rồi copy ảnh sang VPS:** loại vì vẫn cần registry hoặc truyền ảnh, không phải build tại VPS.
+- **Watchtower tự pull:** loại vì không kiểm soát thời điểm, không xác minh PR và khó rollback theo thẻ.
+- **Deploy thủ công:** loại vì không giải quyết mục tiêu tự động hóa.
+
+## Hệ quả và rủi ro
+
+- VPS 2 GB RAM có thể chậm hoặc hết RAM khi build Node/pnpm; cần theo dõi và có thể thêm swap/ổ đĩa. Đây là rủi ro chính của mô hình build tại chỗ.
+- Build dùng thêm CPU/đĩa và có thể làm chậm ứng dụng trong lúc deploy.
+- Ảnh cũ tích lũy trên VPS; cần dọn thủ công có kiểm soát để vẫn giữ được bản rollback.
+- Migration chỉ đi tiến; rollback ảnh không hoàn tác migration, nên migration mới phải tương thích ngược một lần phát hành.
+- Lần deploy VPS-native đầu tiên có thể không có ảnh local cũ để rollback; cần tag ảnh GHCR đang chạy thành tên local hoặc chấp nhận không rollback tự động lần đầu.
+- Nếu SSH rớt giữa lúc build, workflow báo lỗi dù VPS có thể vẫn đang chạy script; cần kiểm tra `.image-tag` và container trước khi chạy lại.
+- Guard không thay thế branch protection; người có quyền ghi vẫn sửa được workflow.
+- Script đang chạy là bản từ checkout **trước** khi fetch; thay đổi `deploy.sh` chỉ có hiệu lực từ lần deploy sau. Vì vậy lần đầu phải clone `release-prd` sau khi PR của CHAKRA-25 đã được gộp, để VPS có script hỗ trợ `--expect`.
+
+## Kiểm chứng
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:integration`.
+- `actionlint` cho workflow.
+- Shellcheck cho `deploy.sh`.
+- Kiểm thử script deploy bằng harness giả lập: deploy thành công, build lỗi, health lỗi, rollback thành công, rollback lỗi, thiếu ảnh cũ, cây bẩn, sai nhánh, khóa đồng thời, rollback thủ công.
+- Kiểm tra guard với commit thật và JSON mô phỏng cho merge commit/squash merge.
+- Chưa có deploy thật trên VPS trong đợt này; không ghi nhận đã kiểm chứng VPS.

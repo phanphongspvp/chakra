@@ -61,4 +61,4 @@ Tài liệu Gemini (tham khảo ngày 26/10/2026) liệt kê `audio/webm`, `audi
 - **Model 2.5 có thể bị giới hạn theo tài khoản** (tài liệu Google ghi ưu tiên người đã dùng trước); nếu khóa không truy cập được, đổi `STT_MODEL` và cần kiểm tra lại.
 - **Safari/`audio/mp4`** chưa được kiểm chứng thực tế; nếu Gemini từ chối MIME này, cần chuyển đổi định dạng ở backend hoặc trình duyệt.
 - `packages/shared` không biết cấu hình STT; web đang cố định 120 giây. Nếu đổi `STT_MAX_SECONDS`, phải đổi cả `MAX_AUDIO_SECONDS` trong web và kiểm tra lại.
-- Chưa truyền `GEMINI_API_KEY`/`STT_*` vào container sản xuất; thay đổi `infra/compose.prod.yaml` và triển khai thuộc quyết định riêng.
+- Chưa truyền `GEMINI_API_KEY`/`STT_*` vào container sản xuất; thay đổi `compose.prod.yaml` và triển khai thuộc quyết định riêng.

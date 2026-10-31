@@ -1,30 +1,285 @@
 #!/usr/bin/env bash
-# Run on the VPS inside /opt/chakra: ./deploy.sh <image-tag>   (e.g. sha-1a2b3c4)
-# Pulls prebuilt images, runs migrations, starts services, checks health.
-# Rollback: run it again with the previous tag (printed as "previous tag").
+# Build and deploy production on the VPS from the /opt/chakra git checkout.
+#
+#   ./infra/scripts/deploy.sh                 # fetch and deploy origin/release-prd
+#   ./infra/scripts/deploy.sh --rollback TAG  # redeploy a local image tag
+#
+# Production images are built locally on the VPS. No registry is used.
+# PostgreSQL and Caddy volumes are preserved; this script never runs `down -v`.
 set -euo pipefail
-cd "$(dirname "$0")"
 
-tag="${1:?usage: ./deploy.sh <image-tag>}"
-[[ "$tag" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "invalid tag" >&2; exit 2; }
-[ -f .env ] || { echo ".env is missing (see README, section VPS)" >&2; exit 2; }
-
-previous="$(cat .image-tag 2>/dev/null || echo none)"
-echo "previous tag: $previous"
-
-export IMAGE_TAG="$tag"
-compose=(docker compose --env-file .env -f compose.prod.yaml)
-"${compose[@]}" pull
-"${compose[@]}" up -d --remove-orphans --wait
-
-domain="$(sed -n 's/^DOMAIN=//p' .env)"
-for _ in 1 2 3 4 5 6; do
-  if curl -fsS "https://${domain}/api/health" >/dev/null; then
-    echo "$tag" > .image-tag
-    echo "deployed: $tag"
-    exit 0
-  fi
-  sleep 5
+for cmd in docker git curl flock; do
+  command -v "$cmd" >/dev/null 2>&1 || {
+    echo "missing required command: $cmd" >&2
+    exit 2
+  }
 done
-echo "health check failed. Roll back with: ./deploy.sh $previous" >&2
-exit 1
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(git -C "$script_dir" rev-parse --show-toplevel 2>/dev/null)" || {
+  echo "deploy.sh must run from a git checkout of the repository" >&2
+  exit 2
+}
+cd "$repo_root"
+
+usage() {
+  cat >&2 <<'USAGE'
+usage: deploy.sh [--expect <full-commit-sha>]
+       deploy.sh --rollback <sha-xxxxxxxxxxxx>
+
+  (no arguments)  fetch origin/release-prd, build images on this VPS and deploy them
+  --expect SHA    only deploy if origin/release-prd is exactly this commit
+  --rollback TAG  redeploy an existing local image tag without fetching or building
+USAGE
+}
+
+mode="deploy"
+rollback_tag=""
+expected_commit=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --expect)
+      [ "$#" -eq 2 ] || { usage; exit 2; }
+      expected_commit="$2"
+      shift 2
+      ;;
+    --rollback)
+      [ "$#" -eq 2 ] || { usage; exit 2; }
+      mode="rollback"
+      rollback_tag="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      usage
+      exit 2
+      ;;
+  esac
+done
+
+if [ "$mode" = "rollback" ] && [ -n "$expected_commit" ]; then
+  echo "--expect cannot be combined with --rollback" >&2
+  exit 2
+fi
+if [ -n "$expected_commit" ] && [[ ! "$expected_commit" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "--expect must be a full 40-character commit SHA" >&2
+  exit 2
+fi
+
+[ -f .env ] || { echo ".env is missing in $repo_root" >&2; exit 2; }
+[ -f compose.prod.yaml ] || { echo "compose.prod.yaml is missing in $repo_root" >&2; exit 2; }
+
+domain="$(sed -n 's/^DOMAIN=//p' .env | head -n 1)"
+[[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]] || {
+  echo "DOMAIN in .env must contain only letters, digits, dots and hyphens" >&2
+  exit 2
+}
+
+validate_tag() {
+  [[ "$1" =~ ^sha-[0-9a-f]{7,40}$ ]]
+}
+
+images_exist() {
+  local tag="$1"
+  docker image inspect "chakra-api:$tag" >/dev/null 2>&1 &&
+    docker image inspect "chakra-web:$tag" >/dev/null 2>&1
+}
+
+# Serialize deployments started by GitHub Actions and by hand.
+exec 9>"$repo_root/.deploy.lock"
+if ! flock -n 9; then
+  echo "another deployment is already running" >&2
+  exit 3
+fi
+
+container_state() {
+  local service="$1" id state
+  id="$(docker compose --env-file .env -f "$health_compose" ps -q "$service" 2>/dev/null || true)"
+  [ -n "$id" ] || return 1
+  state="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)"
+  case "$service" in
+    caddy) [ "$state" = "running " ] || [ "$state" = "running" ] ;;
+    *) [ "$state" = "running healthy" ] ;;
+  esac
+}
+
+migration_ok() {
+  local id code
+  id="$(docker compose --env-file .env -f "$health_compose" ps -a -q migrate 2>/dev/null || true)"
+  [ -n "$id" ] || return 1
+  code="$(docker inspect -f '{{.State.ExitCode}}' "$id" 2>/dev/null || true)"
+  [ "$code" = "0" ]
+}
+
+containers_healthy() {
+  container_state postgres && container_state api && container_state caddy && migration_ok
+}
+
+http_checks() {
+  local health me
+  health="$(curl -sS --noproxy '*' --resolve "${domain}:443:127.0.0.1" \
+    -o /dev/null -w '%{http_code}' --max-time 10 \
+    "https://${domain}/api/health" 2>/dev/null || true)"
+  me="$(curl -sS --noproxy '*' --resolve "${domain}:443:127.0.0.1" \
+    -o /dev/null -w '%{http_code}' --max-time 10 \
+    "https://${domain}/api/auth/me" 2>/dev/null || true)"
+  [ "$health" = "200" ] && [ "$me" = "401" ]
+}
+
+health_checks() {
+  local _
+  for _ in {1..12}; do
+    if containers_healthy && http_checks; then
+      return 0
+    fi
+    sleep 5
+  done
+  return 1
+}
+
+apply_tag() {
+  local tag="$1" compose_file="${2:-compose.prod.yaml}"
+  echo "Applying image tag $tag"
+  # Export so later `docker compose ps/up` calls can resolve ${IMAGE_TAG}.
+  export IMAGE_TAG="$tag"
+  docker compose --env-file .env -f "$compose_file" \
+    up -d --remove-orphans --wait
+}
+
+previous_tag=""
+rollback_compose=""
+health_compose="compose.prod.yaml"
+
+rollback_or_fail() {
+  local reason="$1"
+  echo "$reason" >&2
+  if [ -z "$previous_tag" ]; then
+    echo "No previous local image tag is available. Manual intervention required." >&2
+    exit 1
+  fi
+  if ! images_exist "$previous_tag"; then
+    echo "Local images for $previous_tag are missing. Manual intervention required." >&2
+    exit 1
+  fi
+  echo "Rolling back to $previous_tag" >&2
+  health_compose="${rollback_compose:-compose.prod.yaml}"
+  if ! apply_tag "$previous_tag" "$health_compose"; then
+    echo "Rollback apply failed. Manual intervention required." >&2
+    exit 1
+  fi
+  if ! health_checks; then
+    echo "Rollback health checks failed. Manual intervention required." >&2
+    exit 1
+  fi
+  printf '%s\n' "$previous_tag" > .image-tag
+  echo "Rollback to $previous_tag succeeded; deployment failed." >&2
+  exit 1
+}
+
+if [ "$mode" = "rollback" ]; then
+  validate_tag "$rollback_tag" || {
+    echo "invalid rollback tag: expected sha-<7-40 hex>" >&2
+    exit 2
+  }
+  images_exist "$rollback_tag" || {
+    echo "local images for $rollback_tag are missing" >&2
+    exit 1
+  }
+  health_compose="compose.prod.yaml"
+  if [ -f .deployed-compose.yaml ]; then
+    health_compose=".deployed-compose.yaml"
+  fi
+  if ! apply_tag "$rollback_tag" "$health_compose"; then
+    echo "rollback apply failed" >&2
+    exit 1
+  fi
+  if ! health_checks; then
+    echo "rollback health checks failed; manual intervention required" >&2
+    exit 1
+  fi
+  printf '%s\n' "$rollback_tag" > .image-tag
+  echo "rolled back: $rollback_tag"
+  exit 0
+fi
+
+branch="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+[ "$branch" = "release-prd" ] || {
+  echo "deploy must run on release-prd (current: ${branch:-detached HEAD})" >&2
+  exit 2
+}
+
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "tracked changes exist in $repo_root; commit or discard them before deploying" >&2
+  exit 2
+fi
+
+rollback_compose="$repo_root/.deployed-compose.yaml"
+if [ ! -f "$rollback_compose" ]; then
+  # First VPS-native deploy: assume the checked-out compose matches the running containers.
+  cp compose.prod.yaml "$rollback_compose"
+fi
+
+echo "Fetching origin/release-prd"
+if ! GIT_TERMINAL_PROMPT=0 git fetch --prune origin release-prd; then
+  echo "git fetch failed" >&2
+  exit 1
+fi
+if [ -n "$expected_commit" ]; then
+  remote_commit="$(git rev-parse origin/release-prd)"
+  if [ "$remote_commit" != "$expected_commit" ]; then
+    echo "origin/release-prd is at $remote_commit, not the verified commit $expected_commit; retry after the newer deployment" >&2
+    exit 1
+  fi
+fi
+if ! git merge --ff-only origin/release-prd; then
+  echo "release-prd cannot be fast-forwarded; manual intervention required" >&2
+  exit 1
+fi
+
+target_commit="$(git rev-parse HEAD)"
+if [ -n "$expected_commit" ] && [ "$target_commit" != "$expected_commit" ]; then
+  echo "release-prd is at $target_commit, not the verified commit $expected_commit; retry after the newer deployment" >&2
+  exit 1
+fi
+target_tag="sha-$(git rev-parse --short=12 HEAD)"
+validate_tag "$target_tag" || {
+  echo "computed target tag is invalid: $target_tag" >&2
+  exit 2
+}
+
+if [ -f .image-tag ]; then
+  previous_tag="$(tr -d '[:space:]' < .image-tag)"
+fi
+if [ -n "$previous_tag" ]; then
+  validate_tag "$previous_tag" || {
+    echo "stored .image-tag is invalid: $previous_tag" >&2
+    exit 2
+  }
+fi
+if [ -n "$previous_tag" ] && images_exist "$previous_tag"; then
+  echo "Previous local image tag: $previous_tag"
+else
+  echo "No previous local images available for rollback"
+  previous_tag=""
+fi
+
+echo "Deploying $target_commit as $target_tag"
+if ! IMAGE_TAG="$target_tag" docker compose --env-file .env -f compose.prod.yaml build api caddy; then
+  echo "Docker build failed; running containers were not changed" >&2
+  exit 1
+fi
+
+if ! apply_tag "$target_tag"; then
+  rollback_or_fail "Applying $target_tag failed."
+fi
+
+if ! health_checks; then
+  rollback_or_fail "Health checks failed for $target_tag."
+fi
+
+printf '%s\n' "$target_tag" > .image-tag
+cp compose.prod.yaml "$rollback_compose"
+echo "deployed: $target_tag ($target_commit)"

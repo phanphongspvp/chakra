@@ -4,5 +4,10 @@
 .env
 .env.*
 !.env.example
+# Production state kept in /opt/chakra; never send it to a Docker build context.
+.image-tag
+.deployed-compose.yaml
+.deploy.lock
+monitor.env
 artifacts
 docs

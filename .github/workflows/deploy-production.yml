@@ -1,0 +1,109 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [release-prd]
+  # Manual runs are allowed only for the same verified release-prd commit.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One production deployment at a time; never cancel a deploy already running.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify release source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Require release-prd and a merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF}" != "refs/heads/release-prd" ]; then
+            echo "::error::Production deploys only from release-prd; got ${GITHUB_REF}." >&2
+            exit 1
+          fi
+          count="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${COMMIT_SHA}/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "release-prd" and .head.ref == "main")] | length')"
+          if [ "$count" -eq 0 ]; then
+            echo "::error::Commit ${COMMIT_SHA} is not from a merged pull request from main into release-prd; refusing to deploy." >&2
+            exit 1
+          fi
+          echo "Commit ${COMMIT_SHA} comes from a merged pull request from main into release-prd."
+
+  deploy:
+    name: Build and deploy on the VPS
+    needs: [verify]
+    if: ${{ needs.verify.result == 'success' }}
+    runs-on: ubuntu-24.04
+    # Image builds run on the VPS and can take a long time on a small machine.
+    timeout-minutes: 45
+    steps:
+      - name: Prepare SSH credentials
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required secret: $name." >&2
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          if [ "$DEPLOY_USER" = "root" ]; then
+            echo "::error::DEPLOY_USER must not be root." >&2
+            exit 1
+          fi
+          if [[ ! "$DEPLOY_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
+            echo "::error::DEPLOY_USER is not a valid Linux user name." >&2
+            exit 1
+          fi
+          if [[ ! "$DEPLOY_HOST" =~ ^[A-Za-z0-9.:-]+$ ]]; then
+            echo "::error::DEPLOY_HOST is not a valid host name or IP address." >&2
+            exit 1
+          fi
+          install -m 700 -d "$HOME/.ssh"
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/chakra_deploy"
+          chmod 600 "$HOME/.ssh/chakra_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Run the VPS deployment script
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          ssh_opts=(
+            -i "$HOME/.ssh/chakra_deploy"
+            -o IdentitiesOnly=yes
+            -o BatchMode=yes
+            -o ConnectTimeout=15
+            -o ServerAliveInterval=20
+          )
+          # GITHUB_SHA is a 40-character hex commit id.
+          # shellcheck disable=SC2029
+          ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "cd /opt/chakra && ./infra/scripts/deploy.sh --expect '${GITHUB_SHA}'"
+
+      - name: Remove deploy key
+        if: ${{ always() }}
+        run: rm -f "$HOME/.ssh/chakra_deploy"

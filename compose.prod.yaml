@@ -25,8 +25,10 @@ services:
     networks: [internal]
 
   # One-shot: applies migrations, then exits. Keep it before api.
+  # It reuses the API image built on the VPS for the current IMAGE_TAG.
   migrate:
-    image: ghcr.io/${GHCR_OWNER:?set in .env}/chakra-api:${IMAGE_TAG:?set IMAGE_TAG}
+    image: chakra-api:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: never
     command: ['node', 'dist/db/migrate-cli.js']
     environment:
       DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
@@ -37,7 +39,12 @@ services:
     networks: [internal]
 
   api:
-    image: ghcr.io/${GHCR_OWNER}/chakra-api:${IMAGE_TAG}
+    image: chakra-api:${IMAGE_TAG:?set IMAGE_TAG}
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.api
+    # Production images are built locally on the VPS, never pulled from a registry.
+    pull_policy: never
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
@@ -55,7 +62,11 @@ services:
     networks: [internal]
 
   caddy:
-    image: ghcr.io/${GHCR_OWNER}/chakra-web:${IMAGE_TAG}
+    image: chakra-web:${IMAGE_TAG:?set IMAGE_TAG}
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.web
+    pull_policy: never
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}

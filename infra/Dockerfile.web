@@ -1,4 +1,4 @@
-# Static PWA plus Caddy in one image; built in CI, pulled by the VPS.
+# Static PWA plus Caddy in one image; built on the VPS during production deployment (CHAKRA-25).
 FROM node:24.7.0-bookworm-slim AS build
 WORKDIR /repo
 RUN corepack enable
