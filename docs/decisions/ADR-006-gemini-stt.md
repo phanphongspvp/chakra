@@ -11,9 +11,9 @@ Tài liệu Gemini (tham khảo ngày 26/10/2026) liệt kê `audio/webm`, `audi
 ## Phương án
 
 - **Nhà cung cấp:** Gemini qua REST `generateContent`, gọi bằng `fetch` (không thêm SDK) trong `apps/api/src/stt/gemini-provider.ts`. Giao diện `SttProvider` giữ nhà cung cấp tách biệt; `STT_PROVIDER=fake` là mặc định và là thứ duy nhất CI/kiểm thử dùng.
-- **Model:** `STT_MODEL`, mặc định `gemini-2.5-flash-lite` để dùng cùng họ model/khóa với LLM. Có thể đổi sang model khác mà không sửa nghiệp vụ; chất lượng chép lời của model mặc định chưa được kiểm chứng.
+- **Model:** `STT_MODEL`, mặc định `gemini-3.5-flash-lite` (hỗ trợ audio, chi phí thấp). Có thể đổi sang model khác mà không sửa nghiệp vụ; chất lượng chép lời của model mặc định chưa được kiểm chứng. Dòng 2.5 chỉ mở cho project đã dùng trước đó.
 - **Khóa:** `GEMINI_API_KEY` chỉ ở backend, đi qua header `x-goog-api-key`; không nằm trong URL, log, thông báo lỗi hay gói web. API không khởi động nếu `STT_PROVIDER=gemini` mà thiếu khóa.
-- **Chỉ dẫn:** model chỉ chép lời tiếng Anh, trả văn bản thuần, không thêm nhãn/thời gian/bình luận; không có hiểu biết nào khác. Phản hồi rỗng là không có lời nói (422, không gọi lại lượt đó). Phản hồi bị chặn, bị cắt (`finishReason` khác `STOP`), sai cú pháp hoặc dài quá 2000 ký tự bị coi là không dùng được (502). Thinking bị tắt (`thinkingBudget: 0`) vì token suy nghĩ của dòng 2.5 tính vào `maxOutputTokens`. Adapter đọc âm thanh từ file tạm, không nhận Buffer trong bộ nhớ.
+- **Chỉ dẫn:** model chỉ chép lời tiếng Anh, trả văn bản thuần, không thêm nhãn/thời gian/bình luận; không có hiểu biết nào khác. Phản hồi rỗng là không có lời nói (422, không gọi lại lượt đó). Phản hồi bị chặn, bị cắt (`finishReason` khác `STOP`), sai cú pháp hoặc dài quá 2000 ký tự bị coi là không dùng được (502). Dòng 2.5 dùng `thinkingBudget: 0`; dòng 3.x dùng `thinkingLevel` (`minimal`, hoặc `low` cho 3.8) vì cấu hình thinking đã đổi. Adapter đọc âm thanh từ file tạm, không nhận Buffer trong bộ nhớ.
 - **Định dạng:** chỉ nhận `audio/webm`, `audio/ogg`, `audio/mp4` do MediaRecorder tạo ra; kiểm tra chữ ký container (`EBML`, `OggS`, `ftyp`) trước khi gọi nhà cung cấp.
 - **Thời lượng:** trình duyệt tự dừng ở 120 giây và gửi header `X-Audio-Seconds`; backend từ chối nếu thiếu, không phải số nguyên hoặc ngoài 1–`STT_MAX_SECONDS`. Backend **không giải mã media** nên không xác minh độc lập được thời lượng thật; xem phần giới hạn.
 - **Dung lượng:** tối đa 5 MB (`STT_MAX_BYTES`), kiểm tra ở bộ đọc body của Fastify và trong service.
@@ -25,7 +25,7 @@ Tài liệu Gemini (tham khảo ngày 26/10/2026) liệt kê `audio/webm`, `audi
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | `STT_PROVIDER` | `fake` | `fake` hoặc `gemini` |
-| `STT_MODEL` | `gemini-2.5-flash-lite` | Mã model Gemini dùng cho audio |
+| `STT_MODEL` | `gemini-3.5-flash-lite` | Mã model Gemini dùng cho audio |
 | `STT_TIMEOUT_MS` | 20000 | Hết giờ mỗi lần gọi STT; không thử lại |
 | `STT_MAX_BYTES` | 5242880 | Dung lượng âm thanh tối đa |
 | `STT_MAX_SECONDS` | 120 | Thời lượng khai báo tối đa mỗi lượt |
@@ -54,11 +54,11 @@ Tài liệu Gemini (tham khảo ngày 26/10/2026) liệt kê `audio/webm`, `audi
 ## Giới hạn đã biết và chưa kiểm chứng
 
 - **Đã thử Gemini thật ngày 26/10/2026** bằng âm thanh mẫu công khai (không phải giọng người dùng): `gemini-2.5-flash` chép đúng đoạn hội thoại mẫu dài 34 giây trong khoảng 5,5 giây và LLM trả lời văn bản bình thường. Một lượt bị Gemini trả 429 do giới hạn tần suất; backend trả 429 và cho thử lại thay vì báo sai định dạng âm thanh.
-- **`gemini-2.5-flash-lite` bị Google trả 404 "no longer available to new users"** với khóa mới, dù model vẫn xuất hiện trong danh sách. Đặt `STT_MODEL=gemini-2.5-flash` (đã kiểm chứng) hoặc model khác mà khóa có quyền. Giá trị mặc định trong mã vẫn là `gemini-2.5-flash-lite` theo ADR cũ và cần được review lại trước khi coi là cấu hình chạy thật.
+- **Dòng 2.5 chỉ mở cho project đã dùng trước đó**: `gemini-2.5-flash` và `gemini-2.5-flash-lite` trả 404 với project mới. Từ CHAKRA-29, mặc định chuyển sang `gemini-3.5-flash-lite`; model này đã được xác nhận hỗ trợ audio nhưng chưa gọi thật với giọng người dùng.
 - **`gemini-3.5-transcribe`** trả bản chép lời ở `audioTranscription.text` và từ chối `systemInstruction`; adapter hiện chưa hỗ trợ dạng phản hồi này, nên chưa dùng dù tốc độ tốt hơn.
 - **Chưa thử trên điện thoại thật qua HTTPS** (AC-05). Cần triển khai HTTPS/VPS và thiết bị thật để kiểm tra quyền micro, hủy, mất mạng và gửi lại.
 - **Thời lượng không được xác minh độc lập:** client khai báo `X-Audio-Seconds`; file cố ý mã hóa bitrate rất thấp có thể dài hơn 120 giây trong giới hạn 5 MB. Hạn mức theo lượt và tài khoản riêng giới hạn mức độ ảnh hưởng nhưng không thay thế kiểm tra media thật.
-- **Model 2.5 có thể bị giới hạn theo tài khoản** (tài liệu Google ghi ưu tiên người đã dùng trước); nếu khóa không truy cập được, đổi `STT_MODEL` và cần kiểm tra lại.
+- **Model 3.x có thể khác nhau về thinking/audio theo khóa**; nếu khóa không truy cập được model mặc định, đổi `STT_MODEL` sang model 3.x mà khóa có quyền và kiểm tra lại.
 - **Safari/`audio/mp4`** chưa được kiểm chứng thực tế; nếu Gemini từ chối MIME này, cần chuyển đổi định dạng ở backend hoặc trình duyệt.
 - `packages/shared` không biết cấu hình STT; web đang cố định 120 giây. Nếu đổi `STT_MAX_SECONDS`, phải đổi cả `MAX_AUDIO_SECONDS` trong web và kiểm tra lại.
-- Từ CHAKRA-29 (31/10/2026), `compose.prod.yaml` truyền `STT_PROVIDER=gemini` và `GEMINI_API_KEY` (đọc từ `.env` trên VPS) vào container API; thiếu khóa thì Compose dừng trước khi thay container. Production mặc định `STT_MODEL=gemini-2.5-flash` vì `gemini-2.5-flash-lite` bị 404 với khóa mới. Khóa vẫn không nằm trong repo, ảnh Docker hay gói web.
+- Từ CHAKRA-29 (31/10/2026), `compose.prod.yaml` truyền `STT_PROVIDER=gemini` và `GEMINI_API_KEY` (đọc từ `.env` trên VPS) vào container API; thiếu khóa thì Compose dừng trước khi thay container. Production mặc định `STT_MODEL=gemini-3.5-flash-lite`; dòng 2.5 chỉ mở cho project đã dùng trước đó nên không dùng cho khóa mới. Khóa vẫn không nằm trong repo, ảnh Docker hay gói web.

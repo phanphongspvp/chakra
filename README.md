@@ -154,7 +154,7 @@ Hợp đồng API, cơ chế chống trùng, phục hồi và giới hạn đư�
 
 ### Dùng Gemini thay bản giả lập (CHAKRA-16)
 
-Mặc định `LLM_PROVIDER=fake`. Để thử Gemini trên máy, đặt `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` trong `.env` (file này không được commit), rồi khởi động lại `pnpm dev`. Với khóa mới, `gemini-2.5-flash-lite` có thể bị trả 404; đặt `LLM_MODEL=gemini-2.5-flash` và `LLM_MAX_OUTPUT_TOKENS=1000` vì model này dùng token suy luận. Model, giới hạn token, timeout, hạn mức theo ngày, cách tính chi phí và hành vi lỗi nằm trong [ADR-005](docs/decisions/ADR-005-gemini-llm.md). CI và `pnpm test`/`pnpm test:integration` chỉ dùng nhà cung cấp giả lập; gọi Gemini thật cần quyền riêng. Chỉ nhập nội dung luyện tập giả cho đến khi điều khoản dữ liệu gói miễn phí được xác minh.
+Mặc định `LLM_PROVIDER=fake`. Để thử Gemini trên máy, đặt `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` trong `.env` (file này không được commit), rồi khởi động lại `pnpm dev`. Model mặc định là `gemini-3.5-flash-lite`. Các model dòng 2.5 (`gemini-2.5-flash`, `gemini-2.5-flash-lite`) chỉ mở cho project đã dùng trước đó và có thể trả 404 với project mới; khi cần đổi, dùng `LLM_MODEL=gemini-3.8-flash` và tăng `LLM_MAX_OUTPUT_TOKENS` nếu câu trả lời bị cụt. Model, giới hạn token, timeout, hạn mức theo ngày, cách tính chi phí và hành vi lỗi nằm trong [ADR-005](docs/decisions/ADR-005-gemini-llm.md). CI và `pnpm test`/`pnpm test:integration` chỉ dùng nhà cung cấp giả lập; gọi Gemini thật cần quyền riêng. Chỉ nhập nội dung luyện tập giả cho đến khi điều khoản dữ liệu gói miễn phí được xác minh.
 
 ## Ghi âm và chuyển giọng nói thành chữ (CHAKRA-17)
 
@@ -165,10 +165,10 @@ Mặc định `STT_PROVIDER=fake`: nhận bản chép lời giả lập, không 
 ```env
 STT_PROVIDER=gemini
 GEMINI_API_KEY=<khóa thật>
-STT_MODEL=gemini-2.5-flash
+STT_MODEL=gemini-3.5-flash-lite
 ```
 
-`gemini-2.5-flash-lite` hiện bị Google trả 404 với khóa mới dù vẫn có trong danh sách model; dùng `gemini-2.5-flash` (đã kiểm chứng với âm thanh mẫu) hoặc model khác mà khóa có quyền. Nếu Gemini trả 429, chờ khoảng một phút rồi thử lại; giao diện giữ bản ghi để gửi lại.
+Các model dòng 2.5 chỉ mở cho project đã dùng trước đó; project mới dùng `gemini-3.5-flash-lite` (mặc định, có hỗ trợ audio) hoặc model 3.x khác. Khóa AI Studio mới có thể bắt đầu bằng `AQ.`; đây là auth key hợp lệ, không phải lỗi định dạng. Nếu Gemini trả 429, chờ khoảng một phút rồi thử lại; giao diện giữ bản ghi để gửi lại.
 
 Giới hạn mặc định: **5 MB**, tối đa **120 giây/lượt**, timeout **20 giây**, **40 lượt/người/ngày** và **200 lượt/ngày** toàn hệ thống (UTC). Chỉ nhận `audio/webm`, `audio/ogg`, `audio/mp4` do trình duyệt tạo; backend kiểm tra chữ ký file, MIME và header `X-Audio-Seconds`. Âm thanh chỉ giữ tạm trong lúc xử lý, bị xóa sau khi thành công/lỗi/hủy và được quét dọn khi khởi động; không lưu âm thanh lâu dài, không ghi bản chép lời hay khóa vào log. Web không nhận khóa nhà cung cấp và không gọi trực tiếp dịch vụ AI.
 
@@ -274,7 +274,7 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
 
    `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Không cần `GHCR_OWNER`.
 
-   `compose.prod.yaml` tự đặt `LLM_PROVIDER`, `STT_PROVIDER`, `TTS_PROVIDER` = `gemini` và truyền `GEMINI_API_KEY` vào container `api`. Thiếu khóa thì Compose dừng trước khi thay container, thay vì âm thầm dùng provider giả. Model mặc định production là `gemini-2.5-flash` cho LLM/STT (đã kiểm chứng; `gemini-2.5-flash-lite` bị 404 với khóa mới), `gemini-3.8-flash-lite-tts` và giọng `Kore` cho TTS; `LLM_MAX_OUTPUT_TOKENS` mặc định 1000. Có thể đổi bằng `LLM_MODEL`, `STT_MODEL`, `TTS_MODEL`, `TTS_VOICE` trong `.env`.
+   `compose.prod.yaml` tự đặt `LLM_PROVIDER`, `STT_PROVIDER`, `TTS_PROVIDER` = `gemini` và truyền `GEMINI_API_KEY` vào container `api`. Thiếu khóa thì Compose dừng trước khi thay container, thay vì âm thầm dùng provider giả. Model mặc định production là `gemini-3.5-flash-lite` cho LLM/STT (model dòng 2.5 chỉ mở cho project đã dùng trước đó), `gemini-3.8-flash-lite-tts` và giọng `Kore` cho TTS; `LLM_MAX_OUTPUT_TOKENS` mặc định 1000. Có thể đổi bằng `LLM_MODEL`, `STT_MODEL`, `TTS_MODEL`, `TTS_VOICE` trong `.env`. **Nếu `.env` đã đặt `LLM_MODEL` hoặc `STT_MODEL` cho dòng 2.5, đổi sang `gemini-3.5-flash-lite` hoặc xóa dòng đó**; giá trị trong `.env` thắng mặc định trong Compose. Khóa AI Studio mới có thể bắt đầu bằng `AQ.`; đây là auth key hợp lệ.
 
    Trước khi deploy, xác nhận điều khoản dữ liệu của Google cho gói đang dùng. Bật Gemini trên PRD sẽ gửi âm thanh/văn bản thật tới Google; nếu chưa xác minh, chỉ dùng tài khoản/dữ liệu giả.
 

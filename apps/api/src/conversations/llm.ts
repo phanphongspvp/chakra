@@ -11,7 +11,8 @@ function integer(env: NodeJS.ProcessEnv, name: string, fallback: number, min: nu
 export function llmConfig(env: NodeJS.ProcessEnv = process.env) {
   const provider = env.LLM_PROVIDER || 'fake';
   if (provider !== 'fake' && provider !== 'gemini') throw new Error('LLM_PROVIDER phải là fake hoặc gemini.');
-  const model = env.LLM_MODEL || 'gemini-2.5-flash-lite';
+  // Dòng 2.5 chỉ mở cho project đã dùng trước đó; project mới dùng 3.5 Flash-Lite.
+  const model = env.LLM_MODEL || 'gemini-3.5-flash-lite';
   if (!/^[a-z0-9][a-z0-9.-]{0,63}$/.test(model)) throw new Error('LLM_MODEL không hợp lệ.');
   const apiKey = env.GEMINI_API_KEY ?? '';
   if (provider === 'gemini' && !apiKey) throw new Error('Thiếu GEMINI_API_KEY khi LLM_PROVIDER=gemini.');

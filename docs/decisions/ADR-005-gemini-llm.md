@@ -4,7 +4,7 @@
 
 ## Phương án
 
-- **Nhà cung cấp:** Gemini `gemini-2.5-flash-lite` qua REST `generateContent`, gọi bằng `fetch` (không thêm SDK) trong `apps/api/src/conversations/gemini-provider.ts`. Giao diện `ConversationProvider` giữ nhà cung cấp tách biệt; thêm adapter OpenAI sau này không cần sửa nghiệp vụ. Bản giả lập vẫn là mặc định (`LLM_PROVIDER=fake`) và là thứ duy nhất CI/kiểm thử dùng.
+- **Nhà cung cấp:** Gemini `gemini-3.5-flash-lite` qua REST `generateContent`, gọi bằng `fetch` (không thêm SDK) trong `apps/api/src/conversations/gemini-provider.ts`. Ban đầu dùng 2.5 Flash-Lite; từ CHAKRA-29 chuyển sang 3.5 Flash-Lite vì dòng 2.5 chỉ mở cho project đã dùng trước đó. Giao diện `ConversationProvider` giữ nhà cung cấp tách biệt; thêm adapter OpenAI sau này không cần sửa nghiệp vụ. Bản giả lập vẫn là mặc định (`LLM_PROVIDER=fake`) và là thứ duy nhất CI/kiểm thử dùng.
 - **Khóa:** `GEMINI_API_KEY` chỉ là biến môi trường của backend (`.env` đã bị Git bỏ qua; trên VPS ở `/opt/chakra/.env`). Khóa đi qua header `x-goog-api-key`, không nằm trong URL, thông báo lỗi hay log. Web không nhập mã nhà cung cấp. Backend không khởi động nếu `LLM_PROVIDER=gemini` mà thiếu khóa.
 - **Chỉ dẫn:** trả lời 1–2 câu ngắn (dưới 30 từ) bằng từ thông dụng cho người học A1–A2, hỏi tiếp một câu dễ, không sửa lỗi của người học trong hội thoại.
 - **Ngữ cảnh:** các lượt `replied` của đúng buổi (đã kiểm tra chủ sở hữu), lấy từ mới nhất lùi về tối đa `LLM_CONTEXT_TURNS`, dừng khi vượt `LLM_MAX_INPUT_TOKENS`. Lượt `failed`/`unknown` không đưa vào.
@@ -13,7 +13,7 @@
 
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `LLM_MODEL` | `gemini-2.5-flash-lite` | Mã model |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | Mã model |
 | `LLM_TIMEOUT_MS` | 15000 | Hết giờ mỗi lần gọi; không thử lại |
 | `LLM_MAX_INPUT_TOKENS` | 1500 (tối thiểu 900) | Ngân sách đầu vào (chỉ dẫn + ngữ cảnh + tin mới) |
 | `LLM_MAX_OUTPUT_TOKENS` | 150 | Giới hạn đầu ra gửi cho nhà cung cấp |
@@ -52,4 +52,4 @@ Mỗi lần nhà cung cấp không trả kết quả dùng được, backend ghi
 - **Quyền riêng tư gói miễn phí chưa được xác minh.** Cần đọc điều khoản dữ liệu của Google cho gói miễn phí (dữ liệu đầu vào có thể được dùng để cải thiện sản phẩm) trước khi dùng dữ liệu thật. Cho đến khi #13 và điều kiện này được đáp ứng, chỉ nhập nội dung luyện tập giả.
 - Gói miễn phí có thể thay đổi giới hạn hoặc điều khoản; adapter được giữ nhỏ để thay thế.
 - Ước lượng token là xấp xỉ; mức dùng thực tế có thể khác.
-- Từ CHAKRA-29 (31/10/2026), `compose.prod.yaml` truyền `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` (đọc từ `.env` trên VPS) vào container API; thiếu khóa thì Compose dừng trước khi thay container. Production mặc định `LLM_MODEL=gemini-2.5-flash` và `LLM_MAX_OUTPUT_TOKENS=1000` vì `gemini-2.5-flash-lite` bị 404 với khóa mới. Khóa vẫn không nằm trong repo, ảnh Docker hay gói web.
+- Từ CHAKRA-29 (31/10/2026), `compose.prod.yaml` truyền `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` (đọc từ `.env` trên VPS) vào container API; thiếu khóa thì Compose dừng trước khi thay container. Production mặc định `LLM_MODEL=gemini-3.5-flash-lite` và `LLM_MAX_OUTPUT_TOKENS=1000`; dòng 2.5 chỉ mở cho project đã dùng trước đó nên không dùng cho khóa mới. Khóa vẫn không nằm trong repo, ảnh Docker hay gói web.
