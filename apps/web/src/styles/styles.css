@@ -388,27 +388,26 @@ a {
   background: var(--color-surface-container-low);
 }
 
-/* Mục đang mở cần nổi bật hơn màu chữ, vì mục Luyện tập luôn có ô icon nền đậm. */
 .nav-item.is-active {
-  background: var(--color-secondary-fixed);
-  color: var(--color-on-secondary-fixed);
+  color: var(--color-primary);
 }
 
 .nav-icon {
   display: grid;
   place-items: center;
-}
-
-.nav-item-primary .nav-icon {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: var(--radius);
-  background: var(--color-primary-container);
-  color: var(--color-on-primary);
 }
 
-.nav-item-primary.is-active .nav-icon {
+/* Ô icon nền đậm là dấu hiệu mục đang mở; Luyện tập không tự nổi bật khi chưa mở. */
+.nav-item-primary .nav-icon {
+  color: var(--color-primary);
+}
+
+.nav-item.is-active .nav-icon {
   background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .nav-label {
@@ -1127,7 +1126,7 @@ select:disabled {
     font-size: 0.625rem;
   }
 
-  .nav-item-primary .nav-icon {
+  .nav-icon {
     width: 2.25rem;
     height: 2.25rem;
   }
