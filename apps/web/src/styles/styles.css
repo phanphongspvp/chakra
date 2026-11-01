@@ -388,8 +388,10 @@ a {
   background: var(--color-surface-container-low);
 }
 
+/* Mục đang mở cần nổi bật hơn màu chữ, vì mục Luyện tập luôn có ô icon nền đậm. */
 .nav-item.is-active {
-  color: var(--color-primary);
+  background: var(--color-secondary-fixed);
+  color: var(--color-on-secondary-fixed);
 }
 
 .nav-icon {
