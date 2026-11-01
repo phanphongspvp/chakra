@@ -36,4 +36,14 @@ export default [
       }],
     },
   },
+  {
+    // Giới hạn độ dài file và độ phức tạp cho mã nguồn (CHAKRA-46).
+    // Bỏ qua file kiểm thử và thư mục hỗ trợ kiểm thử để không ép tách test.
+    files: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.ts', '**/*.test.tsx', '**/src/test/**'],
+    rules: {
+      complexity: ['error', 15],
+      'max-lines': ['error', { max: 500, skipBlankLines: true, skipComments: true }],
+    },
+  },
 ];

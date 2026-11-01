@@ -4,8 +4,11 @@ import {
   ConversationRequestError, createConversation, listConversations, readConversation, sendConversationAudio, sendConversationTurn,
   speakConversationTurn,
 } from '../lib/conversations';
-import { MAX_AUDIO_SECONDS, RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from '../lib/audio-recorder';
-import { HistoryIcon, MicIcon, PlayIcon, RetryIcon, StopIcon, TrashIcon } from '../components/icons';
+import { RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from '../lib/audio-recorder';
+import { ConversationComposer } from '../components/ConversationComposer';
+import { ConversationTranscript } from '../components/ConversationTranscript';
+import { PracticeHeader } from '../components/PracticeHeader';
+import { VoiceRecorder } from '../components/VoiceRecorder';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
 
@@ -24,13 +27,42 @@ const SPEECH_ERRORS: Record<number, TranslationKey> = {
   502: 'speechError.provider',
 };
 
+// Mã lỗi khi gửi âm thanh: thông điệp hiển thị và có giữ bản ghi để gửi lại hay không.
+const AUDIO_FAILURES: Record<number, { error: TranslationKey; retry: boolean }> = {
+  400: { error: 'conversationError.audioInvalid', retry: false },
+  409: { error: 'conversationError.audioDuplicate', retry: false },
+  413: { error: 'conversationError.audioTooLarge', retry: false },
+  415: { error: 'conversationError.audioInvalid', retry: false },
+  422: { error: 'conversationError.audioNotRecognized', retry: false },
+  429: { error: 'conversationError.audioQuota', retry: true },
+  502: { error: 'conversationError.audioProviderUnknown', retry: false },
+  // 503 xảy ra trước khi có bản chép lời (file tạm, cơ sở dữ liệu, hủy khi chờ); gửi lại cùng lượt không tính phí trùng.
+  503: { error: 'conversationError.audioBusy', retry: true },
+};
+
+const AUDIO_RESULTS: Record<string, TranslationKey | null> = {
+  replied: null,
+  unknown: 'conversationError.audioUnknown',
+  transcribed: 'conversationError.transcribed',
+};
+
+/** Thêm lượt trả về vào đúng buổi đang mở; buổi khác thì giữ nguyên. */
+function withTurn(current: Conversation | null, sessionId: string, result: Turn): Conversation | null {
+  if (!current || current.id !== sessionId) return current;
+  const exists = current.turns.some((item) => item.turnId === result.turnId);
+  return {
+    ...current,
+    turns: exists ? current.turns.map((item) => item.turnId === result.turnId ? result : item) : [...current.turns, result],
+  };
+}
+
 type ConversationPanelProps = {
   /** Mở đúng buổi được chọn từ Lịch sử; để trống thì mở buổi gần nhất. */
   initialConversationId?: string | null;
 };
 
 export function ConversationPanel({ initialConversationId = null }: ConversationPanelProps) {
-  const { t, formatDate } = useI18n();
+  const { t } = useI18n();
   const [sessions, setSessions] = useState<ConversationSummary[]>([]);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [input, setInput] = useState('');
@@ -120,6 +152,31 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
     }
   }
 
+  function createNew() {
+    void operate(async (signal) => {
+      const created = await createConversation(signal);
+      if (!signal.aborted) {
+        setSessions([created, ...sessions]); setConversation({ ...created, turns: [] }); setInput('');
+        setPendingAudio(null); setAudioError(null);
+      }
+    });
+  }
+
+  function reload() {
+    setPending(null); setInput(''); setPendingAudio(null); setAudioError(null); setAttempt((value) => value + 1);
+  }
+
+  function openSession(id: string) {
+    void operate(async (signal) => {
+      const value = await readConversation(id, signal);
+      if (!signal.aborted) { setConversation(value); setInput(''); setPendingAudio(null); setAudioError(null); }
+    });
+  }
+
+  function prepareRetry(turn: Turn) {
+    setPending({ turnId: turn.turnId, input: turn.input }); setInput(turn.input);
+  }
+
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!conversation || !input.trim() || recording || pendingAudio) return;
@@ -128,9 +185,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
       setPending(turn);
       const result = await sendConversationTurn(conversation.id, turn, signal);
       if (signal.aborted) return;
-      setConversation({ ...conversation, turns: conversation.turns.some((item) => item.turnId === result.turnId)
-        ? conversation.turns.map((item) => item.turnId === result.turnId ? result : item)
-        : [...conversation.turns, result] });
+      setConversation((current) => withTurn(current, conversation.id, result));
       if (result.status === 'replied') { setPending(null); setInput(''); }
       else if (result.status === 'unknown') {
         // Không gửi lại cùng ID: có thể lần trước đã được xử lý và tính phí. Giữ nội dung để gửi như tin mới.
@@ -165,6 +220,14 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
     }
   }
 
+  function stopRecording() {
+    recording?.stop();
+  }
+
+  function cancelRecording() {
+    recording?.cancel(); setRecording(null); setSeconds(0); setAudioError('practice.recordingCanceled');
+  }
+
   async function uploadAudio(blob: Blob, turnId: string, seconds: number) {
     if (!conversation) return;
     const sessionId = conversation.id;
@@ -176,57 +239,33 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
     try {
       const result = await sendConversationAudio(sessionId, turnId, blob, seconds, upload.signal);
       if (upload.signal.aborted) return;
-      setConversation((current) => current && current.id === sessionId ? {
-        ...current,
-        turns: current.turns.some((item) => item.turnId === result.turnId)
-          ? current.turns.map((item) => item.turnId === result.turnId ? result : item)
-          : [...current.turns, result],
-      } : current);
+      setConversation((current) => withTurn(current, sessionId, result));
       setPendingAudio(null);
-      if (result.status === 'replied') setMessageKey(null);
-      else if (result.status === 'unknown') setMessageKey('conversationError.audioUnknown');
-      else if (result.status === 'transcribed') setMessageKey('conversationError.transcribed');
-      else setMessageKey('conversationError.audioNoAnswer');
+      const audioKey = AUDIO_RESULTS[result.status];
+      setMessageKey(audioKey === undefined ? 'conversationError.audioNoAnswer' : audioKey);
     } catch (error) {
       if (upload.signal.aborted) return;
-      if (error instanceof ConversationRequestError) {
-        if (error.status === 401) {
-          setConversation(null); setSessions([]); setPending(null); setInput(''); setPendingAudio(null);
-          setMessageKey('auth.sessionExpired');
-        } else if (error.status === 413) {
-          setAudioError('conversationError.audioTooLarge');
-          setPendingAudio(null);
-        } else if (error.status === 415 || error.status === 400) {
-          setAudioError('conversationError.audioInvalid');
-          setPendingAudio(null);
-        } else if (error.status === 422) {
-          setAudioError('conversationError.audioNotRecognized');
-          setPendingAudio(null);
-        } else if (error.status === 409) {
-          setAudioError('conversationError.audioDuplicate');
-          setPendingAudio(null);
-        } else if (error.status === 429) {
-          setAudioError('conversationError.audioQuota');
-          setPendingAudio({ turnId, blob, seconds });
-        } else if (error.status === 503) {
-          // 503 xảy ra trước khi có bản chép lời (file tạm, cơ sở dữ liệu, hủy khi chờ); gửi lại cùng lượt không tính phí trùng.
-          setAudioError('conversationError.audioBusy');
-          setPendingAudio({ turnId, blob, seconds });
-        } else if (error.status === 502) {
-          setAudioError('conversationError.audioProviderUnknown');
-          setPendingAudio(null);
-        } else {
-          setAudioError('conversationError.audioFailed');
-          setPendingAudio({ turnId, blob, seconds });
-        }
+      if (error instanceof ConversationRequestError && error.status === 401) {
+        setConversation(null); setSessions([]); setPending(null); setInput(''); setPendingAudio(null);
+        setMessageKey('auth.sessionExpired');
       } else {
-        setAudioError('conversationError.audioFailed');
-        setPendingAudio({ turnId, blob, seconds });
+        const failure = error instanceof ConversationRequestError ? AUDIO_FAILURES[error.status] : undefined;
+        setAudioError(failure?.error ?? 'conversationError.audioFailed');
+        setPendingAudio(failure?.retry ?? true ? { turnId, blob, seconds } : null);
       }
     } finally {
       audioController.current = null;
       setAudioBusy(false);
     }
+  }
+
+  function resendAudio() {
+    if (!pendingAudio) return;
+    void uploadAudio(pendingAudio.blob, pendingAudio.turnId, pendingAudio.seconds);
+  }
+
+  function discardAudio() {
+    setPendingAudio(null); setAudioError('practice.audioDiscarded');
   }
 
   // Chỉ gọi pause() khi đã gán nguồn: tránh lỗi "not implemented" ở môi trường kiểm thử.
@@ -301,183 +340,40 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
     }
   }
 
+  function handlePlayerError() {
+    if (speech) setSpeechError({ turnId: speech.turnId, key: 'speechError.playFailed' });
+    setSpeech(null);
+  }
+
   function practiceStatus() {
     if (busy) return t('practice.statusBusy');
     if (audioBusy) return t('practice.statusAudioBusy');
     return conversation ? t('practice.statusReady') : t('practice.statusNoSession');
   }
 
-  function renderTurnContent(turn: Turn) {
-    if (turn.status === 'replied') {
-      return (
-        <div className="bubble bubble-ai">
-          <p className="bubble-text">
-            <span className="bubble-label">{t('practice.ai')}</span> <span lang="en">{turn.answer}</span>
-          </p>
-          <div className="speech-controls">
-            <button type="button" className="button button-ghost button-compact" onClick={() => { void playSpeech(turn.turnId); }}
-              disabled={speech?.turnId === turn.turnId && speech.state === 'loading'}>
-              {speech?.turnId === turn.turnId && speech.state === 'playing' ? <StopIcon /> : <PlayIcon />}
-              {speechLabel(turn.turnId)}
-            </button>
-            {speechError?.turnId === turn.turnId && <span className="form-alert" role="alert">{t(speechError.key)}</span>}
-          </div>
-        </div>
-      );
-    }
-
-    if (turn.status === 'unknown') {
-      return <p className="bubble bubble-ai bubble-muted">{t('practice.unknown')}</p>;
-    }
-
-    return (
-      <div className="bubble bubble-ai bubble-muted">
-        <p>{turn.status === 'transcribed' ? t('practice.transcribed') : t('practice.failed')}</p>
-        <button type="button" className="button button-secondary button-compact" disabled={busy || !!pending || audioBusy || !!recording} onClick={() => {
-          setPending({ turnId: turn.turnId, input: turn.input }); setInput(turn.input);
-        }}>
-          <RetryIcon />
-          {t('practice.prepareRetry')}
-        </button>
-      </div>
-    );
-  }
-
   const failed = conversation?.turns.find((turn) => turn.status === 'failed' || turn.status === 'transcribed');
   const textDisabled = busy || !!pending || !!failed || !!recording || audioBusy || !!pendingAudio;
+  const submitDisabled = busy || audioBusy || !!recording || !!pendingAudio;
   return (
     <section className="practice" aria-labelledby="conversation-title">
-      <div className="practice-head">
-        <div>
-          <p className="eyebrow">{t('practice.eyebrow')}</p>
-          <h1 id="conversation-title">{t('practice.title')}</h1>
-        </div>
-        <div className="practice-actions">
-          <button type="button" className="button button-primary button-compact" disabled={busy || !!pending || !!recording || audioBusy} onClick={() => {
-            void operate(async (signal) => {
-              const created = await createConversation(signal);
-              if (!signal.aborted) {
-                setSessions([created, ...sessions]); setConversation({ ...created, turns: [] }); setInput('');
-                setPendingAudio(null); setAudioError(null);
-              }
-            });
-          }}>
-            <MicIcon />
-            {t('practice.new')}
-          </button>
-          <button type="button" className="button button-ghost button-compact" disabled={busy || !!recording || audioBusy} onClick={() => {
-            setPending(null); setInput(''); setPendingAudio(null); setAudioError(null); setAttempt((value) => value + 1);
-          }}>
-            {t('practice.reload')}
-          </button>
-        </div>
-      </div>
-
-      <p className="practice-note">{t('practice.note')}</p>
-
-      {sessions.length > 0 && (
-        <label className="session-select">
-          <span>{t('practice.sessionLabel')}</span>
-          <span className="select-wrap">
-            <HistoryIcon className="select-icon" />
-            <select aria-label={t('practice.sessionLabel')} value={conversation?.id ?? ''} disabled={busy || !!pending || !!recording || audioBusy} onChange={(event) => {
-              const id = event.target.value;
-              void operate(async (signal) => {
-                const value = await readConversation(id, signal);
-                if (!signal.aborted) { setConversation(value); setInput(''); setPendingAudio(null); setAudioError(null); }
-              });
-            }}>
-              {sessions.map((session, index) => <option key={session.id} value={session.id}>
-                {t('practice.sessionOption', { number: sessions.length - index, date: formatDate(session.createdAt) })}
-              </option>)}
-            </select>
-          </span>
-        </label>
-      )}
-
-      <p className="practice-status" role="status" aria-live="polite">
-        {practiceStatus()}
-      </p>
+      <PracticeHeader sessions={sessions} conversation={conversation} status={practiceStatus()} busy={busy}
+        audioBusy={audioBusy} pending={!!pending} recording={!!recording}
+        onCreate={createNew} onReload={reload} onOpenSession={openSession} />
 
       {conversation && (
         <>
-          <div className="transcript-card">
-            {conversation.turns.length === 0 ? (
-              <div className="transcript-empty">
-                <MicIcon className="empty-icon" />
-                <p>{t('practice.emptyTranscript')}</p>
-              </div>
-            ) : (
-              <ol className="conversation-turns" aria-label={t('practice.transcriptLabel')}>
-                {conversation.turns.map((turn) => <li key={turn.turnId} className="turn">
-                  <p className="bubble bubble-user">
-                    <span className="bubble-label">{t('practice.you')}</span> <span lang="en">{turn.input}</span>
-                  </p>
-                  {renderTurnContent(turn)}
-                </li>)}
-              </ol>
-            )}
-          </div>
+          <ConversationTranscript turns={conversation.turns} busy={busy} pending={!!pending} audioBusy={audioBusy}
+            recording={!!recording} speech={speech} speechError={speechError} speechLabel={speechLabel}
+            onPlay={(turnId) => { void playSpeech(turnId); }} onPrepareRetry={prepareRetry} />
 
-          <div className="voice-recorder" role="group" aria-label={t('practice.recorderLabel')}>
-            {!recording && !pendingAudio && (
-              <>
-                <button type="button" className="button button-primary record-button" disabled={busy || audioBusy || !!pending}
-                  onClick={() => { void beginRecording(); }}>
-                  <MicIcon />
-                  {t('practice.record')}
-                </button>
-                <span className="meta">{t('practice.maxSeconds', { seconds: MAX_AUDIO_SECONDS })}</span>
-              </>
-            )}
-            {recording && (
-              <>
-                <p role="status" className="recording-state">
-                  {t('practice.recordingProgress', { seconds, max: MAX_AUDIO_SECONDS })}
-                </p>
-                <button type="button" className="button button-primary button-compact" onClick={() => recording.stop()}>
-                  <StopIcon />
-                  {t('practice.stopAndSend')}
-                </button>
-                <button type="button" className="button button-ghost button-compact" onClick={() => {
-                  recording.cancel(); setRecording(null); setSeconds(0); setAudioError('practice.recordingCanceled');
-                }}>
-                  <TrashIcon />
-                  {t('practice.cancelRecording')}
-                </button>
-              </>
-            )}
-            {audioBusy && <p role="status" className="recording-state">{t('practice.uploading')}</p>}
-            {pendingAudio && !audioBusy && (
-              <>
-                <p>{t('practice.pendingAudio')}</p>
-                <button type="button" className="button button-primary button-compact" onClick={() => { void uploadAudio(pendingAudio.blob, pendingAudio.turnId, pendingAudio.seconds); }}>
-                  <RetryIcon />
-                  {t('practice.resendAudio')}
-                </button>
-                <button type="button" className="button button-ghost button-compact" onClick={() => { setPendingAudio(null); setAudioError('practice.audioDiscarded'); }}>
-                  {t('practice.discardAudio')}
-                </button>
-              </>
-            )}
-            {audioError && <p className="form-alert" role="alert">{t(audioError)}</p>}
-          </div>
+          <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
+            audioError={audioError} busy={busy} pending={!!pending} onStart={() => { void beginRecording(); }}
+            onStop={stopRecording} onCancel={cancelRecording} onResend={resendAudio} onDiscard={discardAudio} />
 
-          <form className="composer" onSubmit={send}>
-            <label htmlFor="conversation-input">{t('practice.messageLabel')}</label>
-            <textarea id="conversation-input" required maxLength={2000} rows={2} value={input} lang="en"
-              placeholder={t('practice.messagePlaceholder')}
-              disabled={textDisabled} onChange={(event) => setInput(event.target.value)} />
-            <button className="button button-primary button-wide" type="submit" disabled={busy || audioBusy || !!recording || !!pendingAudio || !input.trim()}>
-              {pending ? t('practice.retryTurn') : t('practice.send')}
-            </button>
-          </form>
+          <ConversationComposer input={input} pending={!!pending} textDisabled={textDisabled} submitDisabled={submitDisabled}
+            onChange={setInput} onSubmit={send} />
 
-          <audio ref={player} hidden onEnded={() => setSpeech(null)}
-            onError={() => {
-              if (speech) setSpeechError({ turnId: speech.turnId, key: 'speechError.playFailed' });
-              setSpeech(null);
-            }} />
+          <audio ref={player} hidden onEnded={() => setSpeech(null)} onError={handlePlayerError} />
         </>
       )}
 

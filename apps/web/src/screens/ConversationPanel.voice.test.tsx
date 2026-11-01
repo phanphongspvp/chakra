@@ -38,6 +38,7 @@ describe('ghi âm trong hội thoại', () => {
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>)['Content-Type']).toBe('audio/webm');
     expect(init.body).toBeInstanceOf(Blob);
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByLabelText(/GOOGLE|GEMINI|API_KEY/i)).toBeNull();
   });
 

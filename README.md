@@ -21,11 +21,14 @@ Tại thư mục gốc của repo:
 
 ```bash
 pnpm install
+pnpm setup:hooks
 cp .env.example .env
 pnpm db:up
 pnpm db:migrate
 pnpm dev
 ```
+
+`pnpm setup:hooks` bật Git hook chung của repo cho bản clone hiện tại (xem [Chặn commit bằng Git hook](#chặn-commit-bằng-git-hook)). Chạy lại lệnh này sau khi clone repo mới; lệnh chỉ đổi cấu hình Git cục bộ, không ảnh hưởng người khác.
 
 `pnpm dev` biên dịch gói dữ liệu dùng chung, sau đó đồng thời chạy trình theo dõi thay đổi của gói này, API và Vite. Nhấn Ctrl+C để dừng.
 
@@ -109,6 +112,7 @@ pnpm build
 ```
 
 - **Lint:** kiểm tra quy tắc viết mã bằng ESLint ở các gói và file cấu hình gốc, gồm quy tắc về hướng nhập mã giữa các phần.
+- **Giới hạn mã nguồn:** với `apps/*/src` và `packages/*/src`, một file không quá **500 dòng** (không tính dòng trống và chú thích) và mỗi hàm không vượt **độ phức tạp 15**. File kiểm thử và thư mục `src/test` được miễn hai giới hạn này.
 - **Typecheck:** kiểm tra kiểu dữ liệu bằng TypeScript ở chế độ chặt, gồm cả mã kiểm thử và cấu hình Vite.
 - **Test:** kiểm thử schema dùng chung, API qua Fastify `inject` và trạng thái kết nối của giao diện với phản hồi giả lập. Không cần mở cổng mạng hay gọi AI thật.
 - **Test tích hợp:** chạy thêm `pnpm test:integration` với PostgreSQL đã chuẩn bị như trên. Lệnh này được CI bắt buộc chạy riêng; bốn lệnh gốc không thay thế kiểm thử tích hợp.
@@ -133,6 +137,15 @@ curl -i http://localhost:5173/api/health
 ```
 
 Kiểm tra trang ở chiều rộng máy tính và điện thoại. Để kiểm tra lỗi/phục hồi: dừng `pnpm dev`, chỉ chạy `pnpm --filter @companion/web dev`, tải lại trang, đăng nhập và mở **Hồ sơ** để xác nhận “API không khả dụng”. Ở cửa sổ dòng lệnh khác, chạy `pnpm --filter @companion/api dev`, bấm “Kiểm tra lại” và xác nhận “API đã kết nối”. Gói chung phải được biên dịch từ lần chạy lệnh gốc trước đó.
+
+## Chặn commit bằng Git hook
+
+`pnpm setup:hooks` đặt `core.hooksPath` trỏ tới `scripts/git-hooks`, nơi có hook `pre-commit` dùng chung cho cả dev và agent. Khi commit, hook chạy ESLint trên đúng các file `.ts`, `.tsx`, `.js`, `.mjs` đang staged; nếu còn lỗi lint, kể cả file quá 500 dòng hoặc hàm có độ phức tạp lớn hơn 15, commit bị dừng và log chỉ rõ file, dòng, quy tắc. Không có file TS/JS nào staged thì hook bỏ qua, nên commit tài liệu không bị chậm.
+
+- Hook lint nội dung file trên đĩa lúc commit. Nếu bạn staged một phần file bằng `git add -p`, phần chưa staged vẫn được kiểm tra.
+- `git commit --no-verify` bỏ qua hook; chỉ dùng khi thật cần, vì CI ở PR sẵn sàng review vẫn chạy `pnpm lint` trên toàn repo.
+- Hook không tự cài khi `pnpm install`; mỗi bản clone chạy `pnpm setup:hooks` một lần. Nếu hook không chạy, kiểm tra `git config core.hooksPath` trả về `scripts/git-hooks` và file `pre-commit` còn quyền thực thi.
+- Kiểm thử hook nằm ở `scripts/git-hooks/pre-commit.test.mjs`, chạy cùng `pnpm test` trong repo tạm nên không đụng lịch sử Git thật.
 
 ## Kiểm tra PR bằng GitHub Actions
 

@@ -17,6 +17,29 @@ type GeminiBody = {
   promptFeedback?: { blockReason?: unknown };
 };
 
+// Lỗi cú pháp JSON nghĩa là phản hồi không hợp lệ; lỗi đọc thân đã được xử lý ở nơi gọi.
+function parseGeminiBody(raw: string): GeminiBody {
+  try {
+    return (JSON.parse(raw) ?? {}) as GeminiBody;
+  } catch {
+    throw new SttError('invalid');
+  }
+}
+
+// Chỉ nhận câu trả lời có finishReason STOP và có lời nói; mọi trường hợp khác là phản hồi không dùng được.
+function readTranscript(body: GeminiBody): string {
+  const candidate = body.candidates?.[0];
+  const finishReason = candidate?.finishReason;
+  if (body.promptFeedback?.blockReason !== undefined || !candidate ||
+      (finishReason !== undefined && finishReason !== 'STOP')) throw new SttError('invalid');
+  const text = (candidate.content?.parts ?? [])
+    .filter((part) => part.thought !== true && typeof part.text === 'string')
+    .map((part) => part.text as string).join('').trim();
+  // Prompt yêu cầu trả rỗng khi không có lời nói rõ ràng.
+  if (!text) throw new SttError('empty');
+  return text;
+}
+
 // Khóa chỉ đi qua header; không đưa vào URL, lỗi hoặc log. Mọi lỗi ném ra đều cố ý không chứa nội dung phản hồi.
 export function geminiSttProvider(config: { apiKey: string; model: string; maxOutputTokens?: number }, fetchImpl: typeof fetch = fetch): SttProvider {
   return {
@@ -47,23 +70,7 @@ export function geminiSttProvider(config: { apiKey: string; model: string; maxOu
       if (response.status >= 400 && response.status < 500) throw new SttError('rejected', response.status);
       if (!response.ok) throw new Error('Nhà cung cấp trả mã trạng thái không mong đợi.');
       // Đọc thân trước: lỗi mạng ở đây là "chưa xác định"; chỉ lỗi cú pháp mới là phản hồi không hợp lệ.
-      const raw = await response.text();
-      let body: GeminiBody;
-      try {
-        body = (JSON.parse(raw) ?? {}) as GeminiBody;
-      } catch {
-        throw new SttError('invalid');
-      }
-      const candidate = body.candidates?.[0];
-      // Bị chặn, không có kết quả, hoặc dừng vì lý do khác STOP (ví dụ MAX_TOKENS làm cụt bản chép lời).
-      if (body.promptFeedback?.blockReason !== undefined || !candidate ||
-          (candidate.finishReason !== undefined && candidate.finishReason !== 'STOP')) throw new SttError('invalid');
-      const text = (candidate.content?.parts ?? [])
-        .filter((part) => part.thought !== true && typeof part.text === 'string')
-        .map((part) => part.text as string).join('').trim();
-      // Prompt yêu cầu trả rỗng khi không có lời nói rõ ràng.
-      if (!text) throw new SttError('empty');
-      return text;
+      return readTranscript(parseGeminiBody(await response.text()));
     },
   };
 }
