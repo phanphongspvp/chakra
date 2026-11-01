@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Git pre-commit dùng chung: chặn commit khi file TS/JS đang staged còn lỗi ESLint.
+# Bật hook một lần cho mỗi bản clone bằng: pnpm setup:hooks
+# Bỏ qua có chủ ý bằng: git commit --no-verify (CI vẫn kiểm tra ở PR sẵn sàng review).
+set -u
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+staged=()
+# Dùng -z để giữ đúng tên file có dấu tiếng Việt hoặc ký tự đặc biệt.
+while IFS= read -r -d '' file; do
+  staged+=("$file")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR -- '*.ts' '*.tsx' '*.js' '*.mjs')
+
+if [ ${#staged[@]} -eq 0 ]; then
+  exit 0
+fi
+
+printf 'Chạy ESLint trên %d file đang staged...\n' "${#staged[@]}"
+if ! pnpm exec eslint --no-warn-ignored "${staged[@]}"; then
+  echo 'Commit bị chặn: sửa lỗi lint ở trên rồi commit lại.' >&2
+  exit 1
+fi

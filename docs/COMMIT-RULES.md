@@ -30,6 +30,17 @@ Commit thuộc ticket bắt đầu bằng đúng mã ticket; không bắt buộc
 
 Ngoài ticket có thể thêm scope (phạm vi) theo dạng `<type>(<scope>): <short description>`, ví dụ `chore(web): update lint config`.
 
+## Kiểm tra trước khi commit
+
+Chạy `pnpm setup:hooks` một lần cho mỗi bản clone để bật hook `pre-commit` dùng chung trong `scripts/git-hooks`. Hook chạy ESLint trên các file `.ts`, `.tsx`, `.js`, `.mjs` đang staged và dừng commit khi còn lỗi lint, gồm hai giới hạn dưới đây cho mã nguồn trong `apps/*/src` và `packages/*/src`:
+
+| Giới hạn | Ngưỡng | Quy tắc ESLint |
+| --- | --- | --- |
+| Số dòng mỗi file | 500 | `max-lines`, không tính dòng trống và dòng chú thích |
+| Độ phức tạp mỗi hàm | 15 | `complexity` |
+
+File kiểm thử (`*.test.ts`, `*.test.tsx`) và thư mục `src/test` không bị hai giới hạn này. Không thêm `eslint-disable` chỉ để lách ngưỡng; hãy tách hàm hoặc tách file. `git commit --no-verify` bỏ qua hook, nhưng CI vẫn chạy `pnpm lint` khi PR sẵn sàng review.
+
 ## Nội dung và người thực hiện
 
 - Tiêu đề và phần mô tả commit, nếu có, dùng tiếng Anh. Giữ nguyên tên kỹ thuật, đường dẫn và định danh.
