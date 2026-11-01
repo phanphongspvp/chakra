@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
 import { BottomNav } from '../components/BottomNav';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -24,6 +24,17 @@ function AppContent() {
   const session = useSession();
   const [screen, setScreen] = useState<Screen>('home');
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const shownScreen = useRef<Screen>(screen);
+
+  // Đổi màn hình bằng state nên trình duyệt không tự chuyển focus như khi mở trang mới.
+  // Đưa focus vào vùng nội dung để bàn phím và trình đọc màn hình bắt đầu từ trang mới.
+  // Bỏ qua lần tải đầu để không cướp focus khi người dùng chưa điều hướng.
+  useEffect(() => {
+    if (shownScreen.current === screen) return;
+    shownScreen.current = screen;
+    mainRef.current?.focus();
+  }, [screen]);
 
   // Đăng xuất hoặc phiên hết hạn: lần đăng nhập sau bắt đầu từ Trang chủ.
   // Bỏ qua lúc đang kiểm tra lại phiên để không đổi màn hình khi quay lại tab.
@@ -63,7 +74,7 @@ function AppContent() {
     <div className="app-shell">
       <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <AppHeader current={screen} username={session.session.user.username} />
-      <main id="main-content" className="app-main" tabIndex={-1}>
+      <main id="main-content" ref={mainRef} className="app-main" tabIndex={-1}>
         {screen === 'home' && (
           <HomeScreen
             username={session.session.user.username}

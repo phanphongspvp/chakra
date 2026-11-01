@@ -65,6 +65,53 @@ describe('khung ứng dụng', () => {
     expect(screen.getByRole('button', { name: 'Kiểm tra lại' })).toBeTruthy();
   });
 
+  it('chuyển focus tới nội dung chính khi đổi trang qua BottomNav', async () => {
+    stubApi();
+    render(<App />);
+    await screen.findByText('Chào, learner_a.');
+    const main = screen.getByRole('main');
+    // Tải trang lần đầu không được cướp focus.
+    expect(document.activeElement).toBe(document.body);
+
+    const historyButton = screen.getByRole('button', { name: 'Lịch sử' });
+    act(() => historyButton.focus());
+    fireEvent.click(historyButton);
+    await screen.findByText('Buổi luyện đã qua');
+
+    await waitFor(() => expect(document.activeElement).toBe(main));
+
+    // Bấm lại mục đang mở thì giữ nguyên focus hiện tại.
+    const activeMain = document.activeElement;
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
+    expect(document.activeElement).toBe(activeMain);
+  });
+
+  it('chuyển focus tới nội dung chính khi mở buổi từ Lịch sử', async () => {
+    stubApi({
+      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z' }],
+      detail: {
+        id: conversationId,
+        createdAt: '2026-10-21T00:00:00.000Z',
+        turns: [{
+          turnId: '00000000-0000-4000-8000-000000000016',
+          input: 'Hello!',
+          status: 'replied',
+          answer: 'Hello! What do you like?',
+        }],
+      },
+    });
+    render(<App />);
+    await screen.findByText('Chào, learner_a.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
+    const openButton = await screen.findByRole('button', { name: 'Mở buổi luyện' });
+    act(() => openButton.focus());
+    fireEvent.click(openButton);
+    await screen.findByText('Hello! What do you like?');
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')));
+  });
+
   it('giữ nguyên màn hình đang mở khi kiểm tra lại phiên', async () => {
     const fetchMock = stubApi();
     render(<App />);
