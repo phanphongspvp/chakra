@@ -16,6 +16,7 @@ describe('Lịch sử luyện tập', () => {
     render(<HistoryScreen onOpenSession={onOpenSession} onStartPractice={vi.fn()} />);
 
     expect(await screen.findByText('2 buổi luyện')).toBeTruthy();
+    expect(screen.getAllByText('Đã lưu')).toHaveLength(2);
     const buttons = screen.getAllByRole('button', { name: 'Mở buổi luyện' });
     expect(buttons).toHaveLength(2);
     fireEvent.click(buttons[1]!);

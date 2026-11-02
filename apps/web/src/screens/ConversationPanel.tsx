@@ -360,24 +360,28 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
         audioBusy={audioBusy} pending={!!pending} recording={!!recording}
         onCreate={createNew} onReload={reload} onOpenSession={openSession} />
 
-      {conversation && (
+      {conversation ? (
         <>
           <ConversationTranscript turns={conversation.turns} busy={busy} pending={!!pending} audioBusy={audioBusy}
             recording={!!recording} speech={speech} speechError={speechError} speechLabel={speechLabel}
             onPlay={(turnId) => { void playSpeech(turnId); }} onPrepareRetry={prepareRetry} />
 
-          <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
-            audioError={audioError} busy={busy} pending={!!pending} onStart={() => { void beginRecording(); }}
-            onStop={stopRecording} onCancel={cancelRecording} onResend={resendAudio} onDiscard={discardAudio} />
+          <div className="practice-dock">
+            {messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>}
 
-          <ConversationComposer input={input} pending={!!pending} textDisabled={textDisabled} submitDisabled={submitDisabled}
-            onChange={setInput} onSubmit={send} />
+            <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
+              audioError={audioError} busy={busy} pending={!!pending} onStart={() => { void beginRecording(); }}
+              onStop={stopRecording} onCancel={cancelRecording} onResend={resendAudio} onDiscard={discardAudio} />
+
+            <ConversationComposer input={input} pending={!!pending} textDisabled={textDisabled} submitDisabled={submitDisabled}
+              onChange={setInput} onSubmit={send} />
+          </div>
 
           <audio ref={player} hidden onEnded={() => setSpeech(null)} onError={handlePlayerError} />
         </>
+      ) : (
+        messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>
       )}
-
-      {messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>}
     </section>
   );
 }

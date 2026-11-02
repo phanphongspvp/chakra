@@ -51,9 +51,10 @@ export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenP
                 <div className="history-card-head">
                   <span className="session-icon" aria-hidden="true"><HistoryIcon /></span>
                   <span className="session-copy">
-                    <span className="session-title">{t('session.number', { number: items.length - index })}</span>
+                    <span className="history-card-title">{t('session.number', { number: items.length - index })}</span>
                     <span className="meta">{formatDate(item.createdAt)}</span>
                   </span>
+                  <span className="pill">{t('history.saved')}</span>
                 </div>
                 <button type="button" className="button button-secondary button-wide" onClick={() => onOpenSession(item.id)}>
                   {t('history.open')}

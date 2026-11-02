@@ -36,4 +36,25 @@ describe('màn hình đăng nhập', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thử đăng xuất lại' }));
     expect(onRetryLogout).toHaveBeenCalledTimes(1);
   });
+
+  it('hiện và ẩn mật khẩu bằng nút có nhãn rõ ràng', () => {
+    setup();
+    const input = screen.getByLabelText('Mật khẩu') as HTMLInputElement;
+    expect(input.type).toBe('password');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+    expect(input.type).toBe('text');
+    expect(screen.getByRole('button', { name: 'Ẩn mật khẩu' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }));
+    expect(input.type).toBe('password');
+  });
+
+  it('chỉ hiển thị hướng dẫn hỗ trợ thật, không có khôi phục mật khẩu tự động', () => {
+    setup();
+
+    expect(screen.getByText('Cần hỗ trợ đăng nhập?')).toBeTruthy();
+    expect(screen.getByText(/Liên hệ chủ hệ thống/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /quên mật khẩu/i })).toBeNull();
+  });
 });

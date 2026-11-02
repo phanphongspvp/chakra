@@ -43,6 +43,18 @@ describe('hội thoại với AI', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
+  it('giữ cụm ghi âm và ô nhập chữ trong khối dính đáy', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] })));
+    render(<ConversationPanel />);
+
+    const recorder = await screen.findByRole('group', { name: 'Ghi âm câu trả lời' });
+    const composer = screen.getByLabelText('Tin nhắn tiếng Anh');
+    const dock = recorder.closest('.practice-dock');
+    expect(dock).not.toBeNull();
+    expect(dock?.contains(composer)).toBe(true);
+  });
+
   it('mở đúng buổi được chọn từ Lịch sử thay vì buổi gần nhất', async () => {
     const older = { id: '00000000-0000-4000-8000-000000000014', createdAt: '2026-10-20T00:00:00.000Z' };
     const fetchMock = vi.fn().mockResolvedValueOnce(response([summary, older]))

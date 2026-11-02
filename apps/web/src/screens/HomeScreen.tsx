@@ -21,10 +21,10 @@ export function HomeScreen({ username, onStartPractice, onOpenSession }: HomeScr
       </section>
 
       <section className="hero-card" aria-labelledby="hero-title">
-        <span className="pill pill-on-dark">{t('home.heroPill')}</span>
+        <span className="pill">{t('home.heroPill')}</span>
         <h2 id="hero-title">{t('home.heroTitle')}</h2>
         <p>{t('home.heroBody')}</p>
-        <button type="button" className="button button-on-dark button-wide" onClick={onStartPractice}>
+        <button type="button" className="button button-primary button-wide" onClick={onStartPractice}>
           <MicIcon />
           {t('home.start')}
         </button>

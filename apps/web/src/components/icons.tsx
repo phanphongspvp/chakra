@@ -97,3 +97,40 @@ export function ArrowRightIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+// Biến thể đặc dùng cho mục đang mở ở thanh điều hướng dưới.
+export function HomeIconFilled({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 3 3 10.6V21h6.2v-5.4h5.6V21H21V10.6z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function MicIconFilled({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="8.9" y="2.6" width="6.2" height="10.6" rx="3.1" fill="currentColor" stroke="none" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
+      <path d="M12 18v3M9 21h6" />
+    </svg>
+  );
+}
+
+export function HistoryIconFilled({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="8.6" fill="currentColor" stroke="none" />
+      <path d="M12 7.4V12l3.2 1.9" stroke="var(--color-surface)" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function UserIconFilled({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="8.2" r="3.9" fill="currentColor" stroke="none" />
+      <path d="M4.6 20.4a7.4 7.4 0 0 1 14.8 0z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
