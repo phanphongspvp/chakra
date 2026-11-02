@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BottomNav } from './BottomNav';
 
 describe('thanh điều hướng dưới', () => {
-  it('luôn làm nổi bật Luyện tập và đánh dấu đúng mục đang mở', () => {
+  it('đánh dấu đúng mục đang mở và giữ mục Luyện tập riêng', () => {
     render(<BottomNav current="history" onNavigate={vi.fn()} />);
 
     const practice = screen.getByRole('button', { name: 'Luyện tập' });
