@@ -29,6 +29,12 @@ const vi = {
   'login.retryLogout': 'Thử đăng xuất lại',
   'login.note': 'Dùng tài khoản được chủ hệ thống cấp để truy cập. Không có đăng ký công khai.',
   'login.footer': 'Không có khôi phục mật khẩu tự động.',
+  'login.show': 'Hiện',
+  'login.hide': 'Ẩn',
+  'login.showPassword': 'Hiện mật khẩu',
+  'login.hidePassword': 'Ẩn mật khẩu',
+  'login.supportTitle': 'Cần hỗ trợ đăng nhập?',
+  'login.supportBody': 'Liên hệ chủ hệ thống để được cấp lại mật khẩu.',
 
   'auth.connectError': 'Không thể kết nối. Vui lòng thử lại.',
   'auth.sessionExpired': 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
@@ -60,6 +66,7 @@ const vi = {
   'history.start': 'Bắt đầu luyện nói',
   'history.open': 'Mở buổi luyện',
   'history.listLabel': 'Các buổi luyện đã qua',
+  'history.saved': 'Đã lưu',
   'history.countOne': '{count} buổi luyện',
   'history.countMany': '{count} buổi luyện',
 
@@ -188,6 +195,12 @@ const en: Record<TranslationKey, string> = {
   'login.retryLogout': 'Try signing out again',
   'login.note': 'Use the account issued by the system owner. There is no public registration.',
   'login.footer': 'There is no automatic password recovery.',
+  'login.show': 'Show',
+  'login.hide': 'Hide',
+  'login.showPassword': 'Show password',
+  'login.hidePassword': 'Hide password',
+  'login.supportTitle': 'Need help signing in?',
+  'login.supportBody': 'Contact the system owner to reset your password.',
 
   'auth.connectError': 'Could not connect. Please try again.',
   'auth.sessionExpired': 'Your session has expired. Please sign in again.',
@@ -219,6 +232,7 @@ const en: Record<TranslationKey, string> = {
   'history.start': 'Start speaking',
   'history.open': 'Open session',
   'history.listLabel': 'Past practice sessions',
+  'history.saved': 'Saved',
   'history.countOne': '{count} practice session',
   'history.countMany': '{count} practice sessions',
 

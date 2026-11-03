@@ -15,6 +15,7 @@ describe('Trang chủ', () => {
     expect(screen.getByText('Chào, learner_a.')).toBeTruthy();
     expect(await screen.findByText('1 buổi')).toBeTruthy();
     expect(screen.queryByText(/streak|XP|CEFR|mục tiêu 15|điểm phát âm/i)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Bắt đầu luyện nói' }).className).toContain('button-primary');
 
     fireEvent.click(screen.getByRole('button', { name: 'Mở' }));
     expect(onOpenSession).toHaveBeenCalledWith(conversationId);
