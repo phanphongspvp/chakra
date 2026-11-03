@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 1. Kiểm tra `git status --short --branch`, `git remote -v`, `gh repo view --json nameWithOwner,defaultBranchRef`. Repo phải là `phanphongspvp/chakra` và remote push tương ứng. Dùng `gh auth status` để kiểm tra quyền, không in token. Repo khác thì dừng thao tác GitHub và báo người dùng.
 2. Lấy nhánh gốc từ `defaultBranchRef.name`; kiểm tra nhánh hiện tại, `gh pr list --repo phanphongspvp/chakra --state open --json number,headRefName,baseRefName,isDraft,url` và lịch sử issue/nhánh liên quan. Chỉ dùng PR khớp issue, nhánh và phạm vi; không dựa riêng tên gần giống. Tiếp tục nhánh/PR phù hợp nếu có; nhiều ứng viên chưa rõ thì hỏi. PR đã gộp/đóng không được tự mở lại hoặc tạo trùng.
-3. Khi cần nhánh mới, fetch nhánh gốc và kiểm tra chênh lệch với trạng thái trên máy. Dùng quy ước nhánh trong hướng dẫn chọn issue. Không tạo nhánh mang theo commit không liên quan. Nếu có thay đổi của người dùng hoặc nhánh gốc khác biệt, giữ nguyên dữ liệu; dùng worktree riêng hoặc báo điểm xung đột. Không tự stash, reset hay ghi đè.
+3. Khi cần nhánh mới, fetch nhánh gốc và kiểm tra chênh lệch với trạng thái trên máy. Dùng quy ước nhánh trong hướng dẫn chọn issue. Không tạo nhánh mang theo commit không liên quan. Nếu có thay đổi của người dùng hoặc nhánh gốc khác biệt, giữ nguyên dữ liệu; dùng worktree riêng hoặc báo điểm xung đột. Worktree riêng: `git worktree add ../chakra-<mã-issue> -b <nhánh> <nhánh-gốc>`, chạy kiểm chứng trong worktree và không xóa worktree khi còn thay đổi chưa bàn giao. Không tự stash, reset hay ghi đè.
 
 ## Bàn giao sau kiểm chứng và review
 

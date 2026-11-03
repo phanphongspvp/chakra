@@ -5,7 +5,7 @@
 ## Bắt đầu và giữ phạm vi công việc
 
 - Chọn issue GitHub theo yêu cầu người dùng và [hướng dẫn](docs/issues/README.md); xác định quyền triển khai, phụ thuộc và điểm dừng. Giữ issue hiện tại qua các lần tiếp tục; không tự chọn việc tiếp theo.
-- Triển khai issue: dùng [chakra-deliver-issue](.agents/skills/chakra-deliver-issue/SKILL.md). Sửa lỗi: dùng [chakra-fix-bug](.agents/skills/chakra-fix-bug/SKILL.md). Hai luồng dùng chung [chakra-verify-change](.agents/skills/chakra-verify-change/SKILL.md) và [chakra-github-delivery](.agents/skills/chakra-github-delivery/SKILL.md).
+- Triển khai issue: dùng [chakra-deliver-issue](.agents/skills/chakra-deliver-issue/SKILL.md). Yêu cầu còn mơ hồ về mục tiêu/phạm vi: chốt trước bằng [chakra-shape-issue](.agents/skills/chakra-shape-issue/SKILL.md). Sửa lỗi: dùng [chakra-fix-bug](.agents/skills/chakra-fix-bug/SKILL.md); lỗi chưa rõ nguyên nhân thì dùng [chakra-systematic-debug](.agents/skills/chakra-systematic-debug/SKILL.md). Hai luồng dùng chung [chakra-verify-change](.agents/skills/chakra-verify-change/SKILL.md) và [chakra-github-delivery](.agents/skills/chakra-github-delivery/SKILL.md). Sửa chính quy trình skill: dùng [chakra-writing-skills](.agents/skills/chakra-writing-skills/SKILL.md).
 - Mặc định một agent thực hiện. Review bằng công cụ đã có trong phiên; không thêm hệ thống review hoặc bắt buộc agent phụ.
 - GitHub issue là nơi lưu yêu cầu, trạng thái và kết quả công việc. Không tạo bản issue, báo cáo tiến độ hoặc bản nháp PR bằng Markdown cục bộ. Tài liệu sản phẩm/kiến trúc và hướng dẫn dùng lại vẫn được quản lý trong repo.
 - Trong quá trình làm, chỉ cập nhật issue/PR khi người dùng yêu cầu; giữ ghi chú kiểm chứng trong ngữ cảnh phiên và trao đổi tiến độ qua chat.

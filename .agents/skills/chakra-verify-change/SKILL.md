@@ -16,4 +16,4 @@ allowed-tools: Bash(pnpm lint), Bash(pnpm typecheck), Bash(pnpm test), Bash(pnpm
 
 **Đầu ra:** bảng lệnh/kết quả, số kiểm thử, bằng chứng AC, phần chưa kiểm chứng và kết luận có thể chuyển sang review hay đang bị chặn. Review của AI và kiểm chứng không phải phê duyệt của người dùng.
 
-**Khi lỗi:** phân biệt lỗi mã và lỗi môi trường; giữ nguyên trích dẫn lỗi cần đối chiếu, giải thích tiếng Việt và che bí mật. Sửa phần trong phạm vi, chạy lại kiểm tra bị ảnh hưởng; không ghi đạt nếu chưa chạy hoặc bỏ qua lệnh bắt buộc. Chỉ chuyển bước khi không còn lỗi ngăn nghiệm thu.
+**Khi lỗi:** phân biệt lỗi mã và lỗi môi trường; giữ nguyên trích dẫn lỗi cần đối chiếu, giải thích tiếng Việt và che bí mật. Sửa phần trong phạm vi, chạy lại kiểm tra bị ảnh hưởng; lỗi chưa rõ nguyên nhân thì dùng [chakra-systematic-debug](../chakra-systematic-debug/SKILL.md). Không ghi đạt nếu chưa chạy hoặc bỏ qua lệnh bắt buộc. Chỉ chuyển bước khi không còn lỗi ngăn nghiệm thu.

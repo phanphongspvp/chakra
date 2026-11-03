@@ -30,6 +30,13 @@ test('phát hiện skill bị thiếu', () => {
   assert.ok(checkWorkflow(fixture).some((error) => error.includes('chakra-fix-bug/SKILL.md: thiếu file')));
 });
 
+test('phát hiện skill mới chưa khai báo', () => {
+  const dir = resolve(fixture, '.agents/skills/chakra-new-skill');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(resolve(dir, 'SKILL.md'), '---\nname: chakra-new-skill\ndescription: Thử skill mới.\n---\n\nNội dung.\n');
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('chưa khai báo trong skillNames')));
+});
+
 test('phát hiện khai báo tên skill không khớp thư mục', () => {
   const path = resolve(fixture, '.agents/skills/chakra-deliver-issue/SKILL.md');
   writeFileSync(path, readFileSync(path, 'utf8').replace('name: chakra-deliver-issue', 'name: wrong-name'));

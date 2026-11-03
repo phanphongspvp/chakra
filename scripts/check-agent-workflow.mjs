@@ -5,7 +5,16 @@ import { dirname, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-export const skillNames = ['chakra-deliver-issue', 'chakra-fix-bug', 'chakra-verify-change', 'chakra-github-delivery', 'chakra-code-review'];
+export const skillNames = [
+  'chakra-shape-issue',
+  'chakra-deliver-issue',
+  'chakra-fix-bug',
+  'chakra-systematic-debug',
+  'chakra-verify-change',
+  'chakra-github-delivery',
+  'chakra-code-review',
+  'chakra-writing-skills',
+];
 
 export function checkWorkflow(root) {
   const errors = [];
@@ -47,6 +56,15 @@ export function checkWorkflow(root) {
       if (!['install', 'run', 'exec'].includes(match[1]) && !scripts.has(match[1])) {
         errors.push(`${file}: script gốc không tồn tại: ${match[1]}`);
       }
+    }
+  }
+
+  // Mọi thư mục skill phải được khai báo để kiểm tra lệnh OpenCode và tài liệu tương ứng.
+  const declared = new Set(skillNames);
+  for (const entry of readdirSync(resolve(root, '.agents/skills'), { withFileTypes: true })) {
+    if (!entry.isDirectory() || !existsSync(resolve(root, '.agents/skills', entry.name, 'SKILL.md'))) continue;
+    if (!declared.has(entry.name)) {
+      errors.push(`.agents/skills/${entry.name}: skill chưa khai báo trong skillNames (scripts/check-agent-workflow.mjs).`);
     }
   }
 
@@ -105,7 +123,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.error(errors.join('\n'));
       process.exitCode = 1;
     } else {
-      console.log('Đạt: khai báo 5 skill, liên kết file, tên script, symlink skill, lệnh OpenCode và cấu hình khớp giữa Claude/OpenCode.');
+      console.log(`Đạt: khai báo ${skillNames.length} skill, liên kết file, tên script, symlink skill, lệnh OpenCode và cấu hình khớp giữa Claude/OpenCode.`);
     }
   } catch (error) {
     console.error(`Không kiểm tra được quy trình: ${error.message}`);
