@@ -16,6 +16,13 @@ export const skillNames = [
   'chakra-writing-skills',
 ];
 
+// Các hướng dẫn từng bị bỏ sót trong thực tế; giữ lại để lần sửa skill sau không vô tình xóa.
+const requiredGuidance = {
+  'chakra-deliver-issue': ['hành vi đã gộp', 'Dấu hiệu dừng'],
+  'chakra-github-delivery': ['Nhận feedback review', 'Xác minh feedback'],
+  'chakra-verify-change': ['320/390/1280', 'bảo mật/quyền riêng tư', 'Dấu hiệu dừng'],
+};
+
 export function checkWorkflow(root) {
   const errors = [];
   const files = [
@@ -39,6 +46,11 @@ export function checkWorkflow(root) {
       const description = header?.match(/^description: (.+)$/m)?.[1];
       if (name !== file.split('/').at(-2) || !description?.trim() || description.length > 1024) {
         errors.push(`${file}: name/description không hợp lệ; dùng giá trị một dòng, name khớp thư mục.`);
+      }
+      for (const phrase of requiredGuidance[file.split('/').at(-2)] ?? []) {
+        if (!content.includes(phrase)) {
+          errors.push(`${file}: thiếu hướng dẫn bắt buộc "${phrase}".`);
+        }
       }
     }
 
@@ -123,7 +135,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.error(errors.join('\n'));
       process.exitCode = 1;
     } else {
-      console.log(`Đạt: khai báo ${skillNames.length} skill, liên kết file, tên script, symlink skill, lệnh OpenCode và cấu hình khớp giữa Claude/OpenCode.`);
+      console.log(`Đạt: khai báo ${skillNames.length} skill, hướng dẫn bắt buộc, liên kết file, tên script, symlink skill, lệnh OpenCode và cấu hình khớp giữa Claude/OpenCode.`);
     }
   } catch (error) {
     console.error(`Không kiểm tra được quy trình: ${error.message}`);

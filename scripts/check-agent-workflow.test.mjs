@@ -54,6 +54,12 @@ test('phát hiện tên script đã lỗi thời', () => {
   assert.ok(checkWorkflow(fixture).some((error) => error.includes('script gốc không tồn tại: obsolete-check')));
 });
 
+test('phát hiện skill mất hướng dẫn bắt buộc', () => {
+  const path = resolve(fixture, '.agents/skills/chakra-verify-change/SKILL.md');
+  writeFileSync(path, readFileSync(path, 'utf8').replace('**Dấu hiệu dừng:**', '**Ghi chú:**'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('thiếu hướng dẫn bắt buộc')));
+});
+
 test('phát hiện skill thiếu lệnh OpenCode', () => {
   rmSync(resolve(fixture, '.opencode/commands/chakra-verify-change.md'));
   assert.ok(checkWorkflow(fixture).some((error) => error.includes('chakra-verify-change.md: thiếu lệnh OpenCode')));

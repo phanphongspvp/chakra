@@ -1,6 +1,6 @@
 ---
 name: chakra-github-delivery
-description: Chuẩn bị nhánh và bàn giao thay đổi của AI Speaking Companion bằng Git/GitHub CLI; commit, push và tạo hoặc cập nhật PR nháp khi đã được cho phép, hoặc chạy thử không ghi bên ngoài.
+description: Chuẩn bị nhánh và bàn giao thay đổi của AI Speaking Companion bằng Git/GitHub CLI; commit, push, tạo hoặc cập nhật PR nháp khi đã được cho phép, xử lý feedback review hoặc chạy thử không ghi bên ngoài.
 argument-hint: "[mã issue]"
 disable-model-invocation: true
 ---
@@ -23,6 +23,17 @@ disable-model-invocation: true
 7. Push nhánh công việc bằng `git push -u origin <nhánh>`, không push nhánh gốc hoặc force-push. Kiểm tra PR phù hợp lần nữa trước khi tạo để tránh trùng. PR chỉ cần tóm tắt và liên kết issue theo [mẫu PR](../../../.github/pull_request_template.md); truyền nội dung trực tiếp qua stdin với `--body-file -` bằng heredoc có dấu nháy, không tạo file Markdown nháp hay ghép nội dung chưa tin cậy vào shell.
 8. Nếu chưa có PR, dùng `gh pr create --draft --repo phanphongspvp/chakra --base <nhánh-gốc> --head <nhánh> --title <tiêu-đề> --body-file -`. Nếu đã có PR nháp phù hợp, push và `gh pr edit <số> --repo phanphongspvp/chakra --body-file -`; PR đang mở để review thì hỏi trước khi đổi trạng thái sang nháp. Không tự chuyển sang sẵn sàng review, gộp hoặc đóng issue.
 9. Bước cuối: cập nhật issue theo AGENTS.md bằng `gh issue edit <số> --repo phanphongspvp/chakra --body-file -` hoặc cập nhật bình luận bàn giao; nếu chưa có, dùng `gh issue comment <số> --repo phanphongspvp/chakra --body-file -`. Giữ yêu cầu gốc, đọc lại kết quả trên GitHub, rồi mới bàn giao URL/commit và yêu cầu người dùng review. Nếu chỉ bàn giao trên máy hoặc còn trở ngại, cũng ghi đúng kết quả đó lên issue.
+
+## Nhận feedback review
+
+Khi người dùng hoặc PR trả feedback:
+
+1. Đọc hết trước khi sửa; nhắc lại yêu cầu bằng lời của mình, không phản hồi kiểu đồng ý cho có.
+2. Xác minh feedback với code/PR đã gộp, AC và bằng chứng hiện có. Feedback mâu thuẫn quyết định đã gộp hoặc chưa rõ thì hỏi nguồn đúng trước khi sửa; người dùng quyết định sản phẩm nhưng agent vẫn phải nêu tác động và mâu thuẫn kỹ thuật.
+3. Sửa từng mục, chạy lại kiểm chứng liên quan; nếu có quyền, push cùng nhánh. Không tạo commit rác hoặc mở rộng phạm vi.
+4. Ghi kết quả xử lý vào issue/PR ở bước bàn giao cuối.
+
+**Dấu hiệu dừng:** “feedback nói vậy”, “sửa cho xong” hoặc bỏ qua mâu thuẫn với code/PR đã gộp chỉ để làm hài lòng người review.
 
 **Đầu ra:** issue đã cập nhật kết quả cuối, nhánh/commit/URL PR thực tế nếu có và trạng thái chờ review; chạy thử chỉ trả kế hoạch qua chat. Không tạo issue khác hoặc bình luận ngoài phạm vi được yêu cầu.
 
