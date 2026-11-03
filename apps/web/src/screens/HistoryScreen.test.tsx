@@ -9,8 +9,8 @@ const json = (value: unknown) => new Response(JSON.stringify(value));
 describe('Lịch sử luyện tập', () => {
   it('liệt kê buổi luyện thật và mở đúng buổi được chọn', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([
-      { id: first, createdAt: '2026-10-21T00:00:00.000Z', topic: 'ordering-coffee' },
-      { id: second, createdAt: '2026-10-20T00:00:00.000Z', topic: null },
+      { id: first, createdAt: '2026-10-21T00:00:00.000Z', topic: 'ordering-coffee', topicTitle: 'Ordering coffee' },
+      { id: second, createdAt: '2026-10-20T00:00:00.000Z', topic: null, topicTitle: null },
     ])));
     const onOpenSession = vi.fn();
     render(<HistoryScreen onOpenSession={onOpenSession} onStartPractice={vi.fn()} />);

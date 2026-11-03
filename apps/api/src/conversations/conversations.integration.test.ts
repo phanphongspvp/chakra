@@ -120,8 +120,9 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     const chosen = topics[3];
     const id = await create(chosen.id);
     expect((await read(id)).topic).toBe(chosen.id);
+    expect((await read(id)).topicTitle).toBe(chosen.title);
     const listed = await app.inject({ url: '/conversations', headers: headers() });
-    expect(conversationSummarySchema.parse(listed.json()[0]).topic).toBe(chosen.id);
+    expect(conversationSummarySchema.parse(listed.json()[0]).topicTitle).toBe(chosen.title);
 
     expect((await send(id, randomUUID(), 'Hello!')).statusCode).toBe(200);
     expect(reply).toHaveBeenCalledTimes(1);
@@ -138,10 +139,17 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
       `INSERT INTO conversations (user_id) SELECT user_id FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
     const id = legacy.rows[0]!.id;
     expect((await read(id)).topic).toBeNull();
+    expect((await read(id)).topicTitle).toBeNull();
     expect((await send(id)).statusCode).toBe(200);
     expect(reply).toHaveBeenCalled();
     // Ràng buộc database chặn cả dữ liệu ghi trực tiếp, không chỉ validation HTTP.
     await expect(database.query("UPDATE conversations SET topic = 'Bad Topic' WHERE id = $1", [id])).rejects.toThrow();
+    await expect(database.query("UPDATE conversations SET topic_title = 'No topic' WHERE id = $1", [id])).rejects.toThrow();
+
+    // Buổi có chủ đề đã bị bỏ khỏi danh sách hiện tại vẫn giữ tiêu đề đã lưu.
+    const retired = await database.query<{ id: string }>(
+      `INSERT INTO conversations (user_id, topic, topic_title) SELECT user_id, 'retired-topic', 'Retired topic' FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
+    expect((await read(retired.rows[0]!.id)).topicTitle).toBe('Retired topic');
   });
 
   it('kiểm tra hợp đồng trước khi gọi AI và chuẩn hóa khoảng trắng', async () => {

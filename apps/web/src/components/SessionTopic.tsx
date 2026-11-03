@@ -1,12 +1,18 @@
 import { topicById } from '@companion/shared';
 import { useI18n } from '../i18n/useI18n';
 
+type SessionTopicProps = {
+  topicId: string | null;
+  /** Tiêu đề lưu lúc tạo buổi; dùng khi danh sách chủ đề hiện tại không còn mã này. */
+  topicTitle: string | null;
+};
+
 /**
- * Tên chủ đề của một buổi. Buổi cũ không có chủ đề hoặc chủ đề không còn trong
- * danh sách hiện tại vẫn hiển thị được mà không gây lỗi.
+ * Tên chủ đề của một buổi. Ưu tiên tiêu đề đã lưu để lịch sử vẫn đúng sau khi
+ * danh sách chủ đề đổi; buổi cũ không có chủ đề vẫn hiển thị được.
  */
-export function SessionTopic({ topicId }: { topicId: string | null }) {
+export function SessionTopic({ topicId, topicTitle }: SessionTopicProps) {
   const { t } = useI18n();
-  const topic = topicById(topicId);
-  return <span className="meta" lang={topic ? 'en' : undefined}>{topic?.title ?? t('session.noTopic')}</span>;
+  const title = topicTitle ?? topicById(topicId)?.title;
+  return <span className="meta" lang={title ? 'en' : undefined}>{title ?? t('session.noTopic')}</span>;
 }

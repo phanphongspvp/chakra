@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConversationPanel } from './ConversationPanel';
 
 const id = '00000000-0000-4000-8000-000000000018';
-const summary = { id, createdAt: '2026-10-29T00:00:00.000Z', topic: 'ordering-coffee' };
+const summary = { id, createdAt: '2026-10-29T00:00:00.000Z', topic: 'ordering-coffee', topicTitle: 'Ordering coffee' };
 const answered = {
   turnId: '00000000-0000-4000-8000-000000000019',
   input: 'Hello! I would like to practice speaking English.',

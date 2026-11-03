@@ -30,8 +30,10 @@ export function TodayTopicCard({ topic, state, starting, startFailed, onStart, o
 
       {topic && (
         <>
-          <h2 id="topic-title" lang="en">{topic.title}</h2>
-          <p lang="en">{topic.description}</p>
+          <div className="topic-summary" aria-live="polite">
+            <h2 lang="en">{topic.title}</h2>
+            <p lang="en">{topic.description}</p>
+          </div>
           <div className="hero-actions">
             <button type="button" className="button button-primary" disabled={starting} onClick={onStart}>
               <MicIcon />

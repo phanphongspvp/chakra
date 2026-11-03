@@ -53,7 +53,7 @@ export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenP
                   <span className="session-icon" aria-hidden="true"><HistoryIcon /></span>
                   <span className="session-copy">
                     <span className="history-card-title">{t('session.number', { number: items.length - index })}</span>
-                    <SessionTopic topicId={item.topic} />
+                    <SessionTopic topicId={item.topic} topicTitle={item.topicTitle} />
                     <span className="meta">{formatDate(item.createdAt)}</span>
                   </span>
                   <span className="pill">{t('history.saved')}</span>

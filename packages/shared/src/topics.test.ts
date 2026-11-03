@@ -64,8 +64,11 @@ describe('chủ đề trong hợp đồng buổi học', () => {
   });
 
   it('buổi cũ không có chủ đề vẫn đọc được', () => {
-    expect(conversationSummarySchema.safeParse({ id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-04T00:00:00.000Z', topic: null }).success).toBe(true);
-    expect(conversationSummarySchema.safeParse({ id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-04T00:00:00.000Z', topic: topicIds[0] }).success).toBe(true);
-    expect(conversationSummarySchema.safeParse({ id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-04T00:00:00.000Z', topic: 'Invalid Topic' }).success).toBe(false);
+    expect(conversationSummarySchema.safeParse({ id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-04T00:00:00.000Z', topic: null, topicTitle: null }).success).toBe(true);
+    expect(conversationSummarySchema.safeParse({ id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-04T00:00:00.000Z', topic: topicIds[0], topicTitle: topics[0].title }).success).toBe(true);
+    expect(conversationSummarySchema.safeParse({ id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-04T00:00:00.000Z', topic: 'retired-topic', topicTitle: 'Retired topic' }).success).toBe(true);
+    expect(conversationSummarySchema.safeParse({ id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-04T00:00:00.000Z', topic: 'Invalid Topic', topicTitle: null }).success).toBe(false);
+    expect(conversationSummarySchema.safeParse({ id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-04T00:00:00.000Z', topic: topicIds[0], topicTitle: '' }).success).toBe(false);
+    expect(conversationSummarySchema.safeParse({ id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-04T00:00:00.000Z', topic: topicIds[0] }).success).toBe(false);
   });
 });

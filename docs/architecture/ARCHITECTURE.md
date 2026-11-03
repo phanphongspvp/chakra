@@ -82,7 +82,7 @@ Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mocku
 
 ## Chủ đề hằng ngày — CHAKRA-35
 
-Danh sách chủ đề tĩnh (A1–B1, tiêu đề/mô tả tiếng Anh) nằm trong `packages/shared/src/topics.ts`; không gọi AI để chọn. Backend chọn chủ đề gợi ý ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, trả qua `GET /topics/today`. Buổi học mới lưu mã chủ đề ở cột `conversations.topic` (có thể `NULL` cho dữ liệu cũ); danh sách/chi tiết buổi trả trường `topic`. Mỗi lượt gửi thêm tiêu đề/mô tả chủ đề (cắt độ dài) vào chỉ dẫn hệ thống gửi LLM và tính trong ngân sách `LLM_MAX_INPUT_TOKENS`, không đổi nhà cung cấp AI. Giao diện web hiện chủ đề hôm nay ở Trang chủ, cho đổi chủ đề trước khi bắt đầu, và hiện chủ đề trong Luyện tập/Lịch sử; buổi cũ không có chủ đề hiện “Không có chủ đề”. Chi tiết hợp đồng ở [TEXT-CONVERSATIONS](TEXT-CONVERSATIONS.md).
+Danh sách chủ đề tĩnh (A1–B1, tiêu đề/mô tả tiếng Anh) nằm trong `packages/shared/src/topics.ts`; không gọi AI để chọn. Backend chọn chủ đề gợi ý ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, trả qua `GET /topics/today`. Buổi học mới lưu mã chủ đề ở cột `conversations.topic` và tiêu đề lúc tạo ở `conversations.topic_title` (có thể `NULL` cho dữ liệu cũ); danh sách/chi tiết buổi trả `topic` và `topicTitle`. Mỗi lượt gửi thêm tiêu đề/mô tả chủ đề (cắt độ dài) vào chỉ dẫn hệ thống gửi LLM và tính trong ngân sách `LLM_MAX_INPUT_TOKENS`, không đổi nhà cung cấp AI. Giao diện web hiện chủ đề hôm nay ở Trang chủ, cho đổi chủ đề trước khi bắt đầu, và hiện chủ đề trong Luyện tập/Lịch sử; buổi cũ không có chủ đề hiện “Không có chủ đề”. Chi tiết hợp đồng ở [TEXT-CONVERSATIONS](TEXT-CONVERSATIONS.md).
 
 ## Quy tắc phụ thuộc
 

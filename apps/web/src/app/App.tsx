@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { topicIds } from '@companion/shared';
 import { AppHeader } from '../components/AppHeader';
 import { BottomNav } from '../components/BottomNav';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -100,8 +99,8 @@ function AppContent() {
         {screen === 'practice' && (
           <PracticeScreen
             initialConversationId={conversationId}
-            // Chưa tải được gợi ý hôm nay thì "Buổi mới" dùng chủ đề đầu danh sách thay vì chặn tính năng.
-            newSessionTopicId={topics.topic?.id ?? topicIds[0]}
+            // Chưa có gợi ý hôm nay thì chưa cho tạo buổi mới thay vì tự chọn chủ đề khác.
+            newSessionTopicId={topics.topic?.id ?? null}
           />
         )}
         {screen === 'history' && (

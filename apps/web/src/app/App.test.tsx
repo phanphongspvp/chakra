@@ -11,10 +11,11 @@ const profile = {
 };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 
-type ConversationFixture = { id: string; createdAt: string; topic: string | null };
+type ConversationFixture = { id: string; createdAt: string; topic: string | null; topicTitle: string | null };
 
 function stubApi(options: {
   me?: boolean;
+  topics?: boolean;
   conversations?: ConversationFixture[];
   detail?: unknown;
 } = {}) {
@@ -24,15 +25,17 @@ function stubApi(options: {
     if (url === '/api/auth/me') return options.me === false ? new Response(null, { status: 401 }) : json(profile);
     if (url === '/api/auth/login') return json(profile);
     if (url === '/api/auth/logout') return new Response(null, { status: 204 });
-    if (url === '/api/topics/today') return json({ date: '2026-11-04', topicId: todayTopicId });
+    if (url === '/api/topics/today') {
+      return options.topics === false ? new Response(null, { status: 503 }) : json({ date: '2026-11-04', topicId: todayTopicId });
+    }
     if (url === '/api/conversations') {
       if (init?.method === 'POST') {
-        return json({ id: createdConversationId, createdAt: '2026-11-04T00:00:00.000Z', topic: JSON.parse(String(init.body)).topicId }, 201);
+        return json({ id: createdConversationId, createdAt: '2026-11-04T00:00:00.000Z', topic: JSON.parse(String(init.body)).topicId, topicTitle: 'Travel plans' }, 201);
       }
       return json(conversations);
     }
     if (url.startsWith('/api/conversations/')) {
-      return json(options.detail ?? { id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId, turns: [] });
+      return json(options.detail ?? { id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId, topicTitle: 'Ordering coffee', turns: [] });
     }
     if (url === '/api/health') return json({ status: 'ok' });
     throw new Error(`Unexpected request: ${url}`);
@@ -100,11 +103,12 @@ describe('khung ứng dụng', () => {
 
   it('chuyển focus tới nội dung chính khi mở buổi từ Lịch sử', async () => {
     stubApi({
-      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId }],
+      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId, topicTitle: 'Ordering coffee' }],
       detail: {
         id: conversationId,
         createdAt: '2026-10-21T00:00:00.000Z',
         topic: todayTopicId,
+        topicTitle: 'Ordering coffee',
         turns: [{
           turnId: '00000000-0000-4000-8000-000000000016',
           input: 'Hello!',
@@ -198,11 +202,12 @@ describe('khung ứng dụng', () => {
 
   it('mở đúng buổi cũ từ Lịch sử sang màn hình Luyện tập', async () => {
     stubApi({
-      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId }],
+      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId, topicTitle: 'Ordering coffee' }],
       detail: {
         id: conversationId,
         createdAt: '2026-10-21T00:00:00.000Z',
         topic: todayTopicId,
+        topicTitle: 'Ordering coffee',
         turns: [{
           turnId: '00000000-0000-4000-8000-000000000016',
           input: 'Hello!',
@@ -219,6 +224,17 @@ describe('khung ứng dụng', () => {
 
     expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Luyện tập' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('chặn tạo buổi mới khi chưa tải được chủ đề hôm nay', async () => {
+    stubApi({ topics: false });
+    render(<App />);
+    await screen.findByText('Chào, learner_a.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Luyện tập' }));
+    const start = await screen.findByRole('button', { name: 'Buổi mới' });
+    await waitFor(() => expect(start.hasAttribute('disabled')).toBe(true));
+    expect(screen.getByText(/Chưa có chủ đề hôm nay/)).toBeTruthy();
   });
 
   it('bắt đầu buổi từ Trang chủ với chủ đề đang chọn', async () => {

@@ -112,16 +112,23 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
   }
 
   async function list(userId: string) {
-    const result = await database.query<{ id: string; created_at: Date; topic: string | null }>(
-      'SELECT id, created_at, topic FROM conversations WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]);
-    return result.rows.map((row) => conversationSummarySchema.parse({ id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic }));
+    const result = await database.query<{ id: string; created_at: Date; topic: string | null; topic_title: string | null }>(
+      'SELECT id, created_at, topic, topic_title FROM conversations WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]);
+    return result.rows.map((row) => conversationSummarySchema.parse({
+      id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, topicTitle: row.topic_title,
+    }));
   }
 
   async function create(userId: string, topicId: string) {
-    const result = await database.query<{ id: string; created_at: Date; topic: string | null }>(
-      'INSERT INTO conversations (user_id, topic) VALUES ($1, $2) RETURNING id, created_at, topic', [userId, topicId]);
+    // Danh sách chủ đề là nguồn tiêu đề tại thời điểm tạo; lưu lại để lịch sử không phụ thuộc danh sách sau này.
+    const topicTitle = topicById(topicId)?.title ?? null;
+    const result = await database.query<{ id: string; created_at: Date; topic: string | null; topic_title: string | null }>(
+      'INSERT INTO conversations (user_id, topic, topic_title) VALUES ($1, $2, $3) RETURNING id, created_at, topic, topic_title',
+      [userId, topicId, topicTitle]);
     const row = result.rows[0]!;
-    return conversationSummarySchema.parse({ id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic });
+    return conversationSummarySchema.parse({
+      id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, topicTitle: row.topic_title,
+    });
   }
 
   // Chủ đề gợi ý hôm nay tính từ người dùng và ngày UTC; không gọi AI, không cần lưu trạng thái.
@@ -131,14 +138,16 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
   }
 
   async function read(userId: string, sessionId: string) {
-    const result = await database.query<{ id: string; created_at: Date; topic: string | null; turns: unknown }>(
-      `SELECT c.id, c.created_at, c.topic, COALESCE(
+    const result = await database.query<{ id: string; created_at: Date; topic: string | null; topic_title: string | null; turns: unknown }>(
+      `SELECT c.id, c.created_at, c.topic, c.topic_title, COALESCE(
         (SELECT json_agg(json_build_object('turnId', t.turn_id, 'input', t.input, 'status', t.status, 'answer', t.answer) ORDER BY t.position)
          FROM conversation_turns t WHERE t.session_id = c.id), '[]') AS turns
        FROM conversations c WHERE c.id = $1 AND c.user_id = $2`, [sessionId, userId]);
     const row = result.rows[0];
     if (!row) throw new ConversationError(404);
-    return conversationSchema.parse({ id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, turns: row.turns });
+    return conversationSchema.parse({
+      id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, topicTitle: row.topic_title, turns: row.turns,
+    });
   }
 
   // Gọi nhà cung cấp ngoài mọi giao dịch. Không bao giờ tự thử lại: lỗi không rõ kết quả → 'unknown'.

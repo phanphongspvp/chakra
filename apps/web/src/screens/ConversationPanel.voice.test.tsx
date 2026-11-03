@@ -10,7 +10,7 @@ vi.mock('../lib/audio-recorder', async (importOriginal) => {
 
 const start = vi.mocked(startAudioRecording);
 const id = '00000000-0000-4000-8000-000000000015';
-const summary = { id, createdAt: '2026-10-21T00:00:00.000Z', topic: 'ordering-coffee' };
+const summary = { id, createdAt: '2026-10-21T00:00:00.000Z', topic: 'ordering-coffee', topicTitle: 'Ordering coffee' };
 const answered = { turnId: '00000000-0000-4000-8000-000000000016', input: 'Hello! I would like to practice speaking English.', status: 'replied', answer: 'Hi! Tell me more.' };
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const blob = () => new Blob(['fake-audio'], { type: 'audio/webm' });

@@ -14,7 +14,7 @@ const json = (value: unknown) => new Response(JSON.stringify(value));
 
 describe('Trang chủ', () => {
   it('hiện chủ đề hôm nay, cho đổi chủ đề và bắt đầu buổi với chủ đề đang chọn', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: topic.id }])));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: topic.id, topicTitle: topic.title }])));
     const onStartPractice = vi.fn().mockResolvedValue(undefined);
     const onRotateTopic = vi.fn();
     render(<HomeScreen username="learner_a" topic={topic} topicState="ready" onRotateTopic={onRotateTopic}

@@ -5,7 +5,7 @@ import { ConversationPanel } from './ConversationPanel';
 const id = '00000000-0000-4000-8000-000000000015';
 const turnId = '00000000-0000-4000-8000-000000000016';
 const topicId = 'ordering-coffee';
-const summary = { id, createdAt: '2026-10-21T00:00:00.000Z', topic: topicId };
+const summary = { id, createdAt: '2026-10-21T00:00:00.000Z', topic: topicId, topicTitle: 'Ordering coffee' };
 const turn = { turnId, input: 'Hello!', status: 'replied', answer: 'Hello! What do you like?' };
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const fill = (value = 'Hello!') => fireEvent.change(screen.getByLabelText('Tin nhắn tiếng Anh'), { target: { value } });
@@ -57,7 +57,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('mở đúng buổi được chọn từ Lịch sử thay vì buổi gần nhất', async () => {
-    const older = { id: '00000000-0000-4000-8000-000000000014', createdAt: '2026-10-20T00:00:00.000Z', topic: null };
+    const older = { id: '00000000-0000-4000-8000-000000000014', createdAt: '2026-10-20T00:00:00.000Z', topic: null, topicTitle: null };
     const fetchMock = vi.fn().mockResolvedValueOnce(response([summary, older]))
       .mockResolvedValueOnce(response({ ...older, turns: [{ ...turn, input: 'Old message' }] }))
       .mockResolvedValueOnce(response([summary, older]))
@@ -169,6 +169,17 @@ describe('hội thoại với AI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại hội thoại' }));
     await screen.findByText('Chọn Buổi mới để bắt đầu.');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('không tạo buổi mới khi chưa có chủ đề hôm nay', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response([]));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={null} />);
+
+    expect(await screen.findByText('Chưa có chủ đề hôm nay nên chưa tạo được buổi mới. Hãy mở Trang chủ và thử lại.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Buổi mới' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi mới' }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('unmount hủy request và không hiển thị phản hồi muộn', async () => {

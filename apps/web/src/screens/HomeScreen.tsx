@@ -82,7 +82,7 @@ export function HomeScreen({ username, topic, topicState, onRotateTopic, onReloa
                 <span className="session-icon" aria-hidden="true"><HistoryIcon /></span>
                 <span className="session-copy">
                   <span className="session-title">{t('session.number', { number: items.length - index })}</span>
-                  <SessionTopic topicId={item.topic} />
+                  <SessionTopic topicId={item.topic} topicTitle={item.topicTitle} />
                   <span className="meta">{formatDate(item.createdAt)}</span>
                 </span>
                 <button type="button" className="button button-ghost button-compact" onClick={() => onOpenSession(item.id)}>

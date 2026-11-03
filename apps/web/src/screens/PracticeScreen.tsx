@@ -2,8 +2,8 @@ import { ConversationPanel } from './ConversationPanel';
 
 type PracticeScreenProps = {
   initialConversationId: string | null;
-  /** Chủ đề gợi ý hôm nay, dùng khi người học tạo buổi mới từ màn hình này. */
-  newSessionTopicId: string;
+  /** Chủ đề gợi ý hôm nay; `null` khi chưa tải xong hoặc tải lỗi. */
+  newSessionTopicId: string | null;
 };
 
 export function PracticeScreen({ initialConversationId, newSessionTopicId }: PracticeScreenProps) {

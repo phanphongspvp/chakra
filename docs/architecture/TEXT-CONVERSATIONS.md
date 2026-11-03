@@ -17,16 +17,16 @@ Các đường dẫn bên dưới là đường dẫn backend. Trình duyệt th
 | Phương thức và đường dẫn | Nội dung yêu cầu | Kết quả |
 | --- | --- | --- |
 | `GET /topics/today` | Không có | 200, `{ date, topicId }` — chủ đề gợi ý ổn định theo người dùng và ngày UTC |
-| `POST /conversations` | `{ topicId }` | 201, `{ id, createdAt, topic }` |
-| `GET /conversations` | Không có | 200, danh sách `{ id, createdAt, topic }` của chính người dùng, mới nhất trước |
-| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, topic, turns }` |
+| `POST /conversations` | `{ topicId }` | 201, `{ id, createdAt, topic, topicTitle }` |
+| `GET /conversations` | Không có | 200, danh sách `{ id, createdAt, topic, topicTitle }` của chính người dùng, mới nhất trước |
+| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, topic, topicTitle, turns }` |
 | `POST /conversations/:sessionId/turns` | `{ turnId, input }` | 200, `{ turnId, input, status, answer }` |
 
 `sessionId` và `turnId` là UUID. `input` được cắt khoảng trắng hai đầu, dài 1–2000 ký tự theo schema JavaScript. Mỗi lượt có trạng thái `replied` với câu trả lời không rỗng (tối đa 2000 ký tự), `failed` với `answer: null` (chắc chắn chưa có kết quả), hoặc `unknown` với `answer: null` (không rõ nhà cung cấp đã xử lý/tính phí chưa; gửi lại cùng ID không gọi lại, cần gửi tin mới với ID mới). Lỗi nhà cung cấp giả lập được lưu dưới dạng `failed`; HTTP 200 lúc đó cho biết kết quả lượt đã được lưu, không có nghĩa đã có câu trả lời.
 
 Mã lỗi: 400 khi dữ liệu không hợp lệ; 401 khi thiếu/hết hạn phiên; 403 khi POST không đáp ứng kiểm tra Origin/Content-Type; 404 cho buổi không tồn tại hoặc không thuộc người dùng; 409 khi dùng lại ID lượt với nội dung khác; 429 khi vượt hạn mức sử dụng AI (không lưu lượt). Lỗi hệ thống trả thông báo chung, không trả nội dung lỗi PostgreSQL hoặc nhà cung cấp. Các API dùng `Cache-Control: no-store` theo hook xác thực hiện có.
 
-**Chủ đề:** `topicId` phải là một mã trong danh sách tĩnh `packages/shared/src/topics.ts`; mã lạ hoặc thiếu trường trả 400. `topic` của buổi cũ có thể `null` (dữ liệu trước CHAKRA-35) và vẫn đọc/ghi lượt bình thường. Mỗi lượt gửi thêm chủ đề vào chỉ dẫn hệ thống gửi LLM, cắt tối đa 80 ký tự tiêu đề và 160 ký tự mô tả và tính trong `LLM_MAX_INPUT_TOKENS`; không đổi nhà cung cấp hay hạn mức. Giao diện lấy gợi ý từ `GET /topics/today`, cho đổi sang chủ đề khác trong danh sách tĩnh và gửi mã đã chọn khi tạo buổi.
+**Chủ đề:** `topicId` phải là một mã trong danh sách tĩnh `packages/shared/src/topics.ts`; mã lạ hoặc thiếu trường trả 400. Buổi học lưu mã ở `topic` và lưu tiêu đề tại thời điểm tạo ở `topicTitle` (cột `conversations.topic_title`), nên lịch sử vẫn hiện đúng tên khi danh sách chủ đề đổi. Buổi cũ có thể có `topic`/`topicTitle` là `null` (dữ liệu trước CHAKRA-35) và vẫn đọc/ghi lượt bình thường. Mỗi lượt gửi thêm chủ đề vào chỉ dẫn hệ thống gửi LLM, cắt tối đa 80 ký tự tiêu đề và 160 ký tự mô tả và tính trong `LLM_MAX_INPUT_TOKENS`; không đổi nhà cung cấp hay hạn mức. Giao diện lấy gợi ý từ `GET /topics/today`, cho đổi sang chủ đề khác trong danh sách tĩnh và gửi mã đã chọn khi tạo buổi.
 
 ## Chống trùng, thứ tự và phục hồi
 
