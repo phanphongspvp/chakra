@@ -1,5 +1,6 @@
 import type { Conversation, ConversationSummary } from '@companion/shared';
 import { HistoryIcon, MicIcon } from './icons';
+import { SessionTopic } from './SessionTopic';
 import { useI18n } from '../i18n/useI18n';
 
 type PracticeHeaderProps = {
@@ -10,6 +11,8 @@ type PracticeHeaderProps = {
   audioBusy: boolean;
   pending: boolean;
   recording: boolean;
+  /** Chưa có chủ đề hôm nay thì không tạo được buổi mới. */
+  topicReady: boolean;
   onCreate: () => void;
   onReload: () => void;
   onOpenSession: (id: string) => void;
@@ -17,10 +20,10 @@ type PracticeHeaderProps = {
 
 /** Tiêu đề, nút thao tác buổi học và bộ chọn buổi cũ. */
 export function PracticeHeader({
-  sessions, conversation, status, busy, audioBusy, pending, recording, onCreate, onReload, onOpenSession,
+  sessions, conversation, status, busy, audioBusy, pending, recording, topicReady, onCreate, onReload, onOpenSession,
 }: PracticeHeaderProps) {
   const { t, formatDate } = useI18n();
-  const actionDisabled = busy || pending || recording || audioBusy;
+  const actionDisabled = busy || pending || recording || audioBusy || !topicReady;
   const selectDisabled = busy || pending || recording || audioBusy;
   return (
     <>
@@ -41,6 +44,13 @@ export function PracticeHeader({
       </div>
 
       <p className="practice-note">{t('practice.note')}</p>
+
+      {conversation && (
+        <p className="practice-topic">
+          <span className="eyebrow">{t('practice.topicLabel')}</span>
+          <SessionTopic topicId={conversation.topic} topicTitle={conversation.topicTitle} />
+        </p>
+      )}
 
       {sessions.length > 0 && (
         <label className="session-select">

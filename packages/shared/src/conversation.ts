@@ -1,8 +1,14 @@
 import { z } from 'zod';
+import { topicIdSchema } from './topics.js';
 
 export const conversationIdSchema = z.uuid();
 export const turnIdSchema = z.uuid();
-export const createConversationSchema = z.object({}).strict();
+// Chủ đề đã lưu chỉ cần đúng định dạng, không ép thuộc danh sách hiện tại:
+// buổi cũ vẫn đọc được nếu sau này danh sách chủ đề thay đổi.
+export const conversationTopicSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/).nullable();
+// Tiêu đề lưu kèm lúc tạo buổi để lịch sử vẫn hiện đúng nếu danh sách chủ đề đổi tên hoặc bỏ chủ đề.
+export const conversationTopicTitleSchema = z.string().min(1).max(80).nullable();
+export const createConversationSchema = z.object({ topicId: topicIdSchema }).strict();
 // Body JSON rỗng của các lệnh POST không mang dữ liệu (ví dụ yêu cầu tạo giọng nói).
 export const emptyJsonBodySchema = z.object({}).strict();
 // Ba định dạng MediaRecorder tạo ra trên Chrome/Edge, Firefox và Safari. Backend chỉ nhận đúng các giá trị này.
@@ -15,6 +21,8 @@ export const sendTurnSchema = z.object({
 export const conversationSummarySchema = z.object({
   id: conversationIdSchema,
   createdAt: z.iso.datetime(),
+  topic: conversationTopicSchema,
+  topicTitle: conversationTopicTitleSchema,
 }).strict();
 export const turnSchema = z.discriminatedUnion('status', [
   sendTurnSchema.extend({ status: z.literal('replied'), answer: z.string().min(1).max(2000) }).strict(),

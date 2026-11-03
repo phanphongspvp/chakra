@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { conversationSchema, conversationSummarySchema, turnSchema } from '@companion/shared';
+import { conversationSchema, conversationSummarySchema, topicIds, turnSchema } from '@companion/shared';
 import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
@@ -44,7 +44,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
   const headers = () => ({ origin, 'content-type': 'application/json', cookie: cookieA });
   const webm = (size = 104) => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(Math.max(0, size - 4), 7)]);
   const create = async () => {
-    const response = await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: {} });
+    const response = await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: { topicId: topicIds[0] } });
     expect(response.statusCode).toBe(201);
     return conversationSummarySchema.parse(response.json()).id;
   };

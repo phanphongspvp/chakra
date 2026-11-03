@@ -1,6 +1,8 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
-import { conversationSchema, conversationSummarySchema, turnSchema, type SendTurn } from '@companion/shared';
+import {
+  conversationSchema, conversationSummarySchema, dailyTopicResponseSchema, topicById, dailyTopicId, turnSchema, type SendTurn,
+} from '@companion/shared';
 import { buildContext } from './context.js';
 import { createLlm, type Llm } from './llm.js';
 import { ProviderError } from './provider.js';
@@ -110,36 +112,51 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
   }
 
   async function list(userId: string) {
-    const result = await database.query<{ id: string; created_at: Date }>(
-      'SELECT id, created_at FROM conversations WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]);
-    return result.rows.map((row) => conversationSummarySchema.parse({ id: row.id, createdAt: row.created_at.toISOString() }));
+    const result = await database.query<{ id: string; created_at: Date; topic: string | null; topic_title: string | null }>(
+      'SELECT id, created_at, topic, topic_title FROM conversations WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]);
+    return result.rows.map((row) => conversationSummarySchema.parse({
+      id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, topicTitle: row.topic_title,
+    }));
   }
 
-  async function create(userId: string) {
-    const result = await database.query<{ id: string; created_at: Date }>(
-      'INSERT INTO conversations (user_id) VALUES ($1) RETURNING id, created_at', [userId]);
+  async function create(userId: string, topicId: string) {
+    // Danh sách chủ đề là nguồn tiêu đề tại thời điểm tạo; lưu lại để lịch sử không phụ thuộc danh sách sau này.
+    const topicTitle = topicById(topicId)?.title ?? null;
+    const result = await database.query<{ id: string; created_at: Date; topic: string | null; topic_title: string | null }>(
+      'INSERT INTO conversations (user_id, topic, topic_title) VALUES ($1, $2, $3) RETURNING id, created_at, topic, topic_title',
+      [userId, topicId, topicTitle]);
     const row = result.rows[0]!;
-    return conversationSummarySchema.parse({ id: row.id, createdAt: row.created_at.toISOString() });
+    return conversationSummarySchema.parse({
+      id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, topicTitle: row.topic_title,
+    });
+  }
+
+  // Chủ đề gợi ý hôm nay tính từ người dùng và ngày UTC; không gọi AI, không cần lưu trạng thái.
+  function topicToday(userId: string, now = new Date()) {
+    const date = now.toISOString().slice(0, 10);
+    return dailyTopicResponseSchema.parse({ date, topicId: dailyTopicId(userId, date) });
   }
 
   async function read(userId: string, sessionId: string) {
-    const result = await database.query<{ id: string; created_at: Date; turns: unknown }>(
-      `SELECT c.id, c.created_at, COALESCE(
+    const result = await database.query<{ id: string; created_at: Date; topic: string | null; topic_title: string | null; turns: unknown }>(
+      `SELECT c.id, c.created_at, c.topic, c.topic_title, COALESCE(
         (SELECT json_agg(json_build_object('turnId', t.turn_id, 'input', t.input, 'status', t.status, 'answer', t.answer) ORDER BY t.position)
          FROM conversation_turns t WHERE t.session_id = c.id), '[]') AS turns
        FROM conversations c WHERE c.id = $1 AND c.user_id = $2`, [sessionId, userId]);
     const row = result.rows[0];
     if (!row) throw new ConversationError(404);
-    return conversationSchema.parse({ id: row.id, createdAt: row.created_at.toISOString(), turns: row.turns });
+    return conversationSchema.parse({
+      id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, topicTitle: row.topic_title, turns: row.turns,
+    });
   }
 
   // Gọi nhà cung cấp ngoài mọi giao dịch. Không bao giờ tự thử lại: lỗi không rõ kết quả → 'unknown'.
-  async function callProvider(messages: Parameters<typeof provider.reply>[0], reserved: number): Promise<Outcome> {
+  async function callProvider(messages: Parameters<typeof provider.reply>[0], systemPrompt: string, reserved: number): Promise<Outcome> {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const reply = await Promise.race([
-        provider.reply(messages, controller.signal),
+        provider.reply(messages, controller.signal, systemPrompt),
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => { controller.abort(); reject(new Error('Hết thời gian chờ nhà cung cấp.')); }, config.timeoutMs);
         }),
@@ -166,7 +183,7 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
 
   async function sendLocked(client: PoolClient, userId: string, sessionId: string, request: SendTurn) {
     const prepared = await transact(client, async () => {
-      const owned = await client.query('SELECT id FROM conversations WHERE id = $1 AND user_id = $2', [sessionId, userId]);
+      const owned = await client.query<{ topic: string | null }>('SELECT topic FROM conversations WHERE id = $1 AND user_id = $2', [sessionId, userId]);
       if (!owned.rowCount) throw new ConversationError(404);
       const existing = (await client.query<TurnRow>(
         'SELECT turn_id, input, status, answer FROM conversation_turns WHERE session_id = $1 AND turn_id = $2',
@@ -189,15 +206,15 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
            SELECT input, answer, position FROM conversation_turns
            WHERE session_id = $1 AND status = 'replied' AND turn_id <> $2 ORDER BY position DESC LIMIT $3
          ) recent ORDER BY position`, [sessionId, request.turnId, config.contextTurns]);
-      const context = buildContext(history.rows, request.input, config);
+      const context = buildContext(history.rows, request.input, config, topicById(owned.rows[0]!.topic));
       const reserved = context.inputTokens + config.maxOutputTokens;
       const usageId = await reserveUsage(client, { userId, sessionId, turnId: request.turnId }, reserved, config);
       if (!usageId) throw new ConversationError(429, 'Đã hết hạn mức sử dụng AI. Hãy thử lại sau.');
-      return { messages: context.messages, reserved, usageId };
+      return { messages: context.messages, systemPrompt: context.systemPrompt, reserved, usageId };
     });
     if ('turn' in prepared) return prepared.turn;
 
-    const outcome = await callProvider(prepared.messages, prepared.reserved);
+    const outcome = await callProvider(prepared.messages, prepared.systemPrompt, prepared.reserved);
     const turn = turnSchema.parse({ ...request, status: outcome.status, answer: outcome.status === 'replied' ? outcome.answer : null });
     // Nếu bước này lỗi, giữ chỗ vẫn chưa chốt nên gửi lại sẽ thành 'unknown' thay vì gọi lần hai.
     await transact(client, async () => {
@@ -501,5 +518,5 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
     return { wav: outcome.wav, cached: false };
   }
 
-  return { list, create, read, send, transcribe, speech };
+  return { list, create, read, topicToday, send, transcribe, speech };
 }

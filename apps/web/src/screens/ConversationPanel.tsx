@@ -59,9 +59,11 @@ function withTurn(current: Conversation | null, sessionId: string, result: Turn)
 type ConversationPanelProps = {
   /** Mở đúng buổi được chọn từ Lịch sử; để trống thì mở buổi gần nhất. */
   initialConversationId?: string | null;
+  /** Chủ đề cho buổi tạo mới tại đây; `null` khi chưa có gợi ý hôm nay. */
+  newSessionTopicId: string | null;
 };
 
-export function ConversationPanel({ initialConversationId = null }: ConversationPanelProps) {
+export function ConversationPanel({ initialConversationId = null, newSessionTopicId }: ConversationPanelProps) {
   const { t } = useI18n();
   const [sessions, setSessions] = useState<ConversationSummary[]>([]);
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -153,8 +155,13 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
   }
 
   function createNew() {
+    const topicId = newSessionTopicId;
+    if (!topicId) {
+      setMessageKey('practice.topicUnavailable');
+      return;
+    }
     void operate(async (signal) => {
-      const created = await createConversation(signal);
+      const created = await createConversation(signal, topicId);
       if (!signal.aborted) {
         setSessions([created, ...sessions]); setConversation({ ...created, turns: [] }); setInput('');
         setPendingAudio(null); setAudioError(null);
@@ -348,6 +355,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
   function practiceStatus() {
     if (busy) return t('practice.statusBusy');
     if (audioBusy) return t('practice.statusAudioBusy');
+    if (!newSessionTopicId) return t('practice.topicUnavailable');
     return conversation ? t('practice.statusReady') : t('practice.statusNoSession');
   }
 
@@ -357,7 +365,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
   return (
     <section className="practice" aria-labelledby="conversation-title">
       <PracticeHeader sessions={sessions} conversation={conversation} status={practiceStatus()} busy={busy}
-        audioBusy={audioBusy} pending={!!pending} recording={!!recording}
+        audioBusy={audioBusy} pending={!!pending} recording={!!recording} topicReady={newSessionTopicId !== null}
         onCreate={createNew} onReload={reload} onOpenSession={openSession} />
 
       {conversation ? (
