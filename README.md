@@ -165,6 +165,16 @@ Sau khi chạy migration và đăng nhập bằng tài khoản thử, dùng mụ
 
 Hợp đồng API, cơ chế chống trùng, phục hồi và giới hạn được mô tả trong [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
 
+## Chủ đề hằng ngày (CHAKRA-35)
+
+Sau khi đăng nhập, **Trang chủ** hiện một chủ đề gợi ý trong ngày (tĩnh, không gọi AI). Bấm **Đổi chủ đề** để xem chủ đề khác trong danh sách A1–B1 trước khi bắt đầu; bấm **Bắt đầu buổi** để tạo buổi học gắn với chủ đề đang chọn. Màn hình **Luyện tập** và **Lịch sử** hiện chủ đề của từng buổi. Buổi cũ chưa có chủ đề vẫn mở được và hiện “Không có chủ đề”.
+
+Danh sách chủ đề nằm trong `packages/shared/src/topics.ts` (8 chủ đề, tiêu đề/mô tả tiếng Anh). Chủ đề gợi ý được chọn ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, nên không cần lưu trạng thái và không gọi AI. Chủ đề đã chọn được lưu ở cột `conversations.topic` (migration `apps/api/migrations/1792972800000_daily-topics.sql`); cột này cho phép `NULL` để giữ dữ liệu cũ. Chạy `pnpm db:migrate` sau khi cập nhật.
+
+Backend trả chủ đề gợi ý qua `GET /topics/today`; tạo buổi bằng `POST /conversations` với `{ "topicId": "<mã chủ đề>" }`. Chủ đề được thêm vào chỉ dẫn hệ thống gửi LLM, có cắt độ dài và tính trong ngân sách token đầu vào; không đổi nhà cung cấp AI. Kiểm thử dùng nhà cung cấp giả lập, không gọi dịch vụ có phí. Hợp đồng chi tiết ở [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
+
+Chủ đề là nội dung luyện tiếng Anh nên không đi qua từ điển i18n; nhãn giao diện (“Chủ đề hôm nay”, “Đổi chủ đề”, “Bắt đầu buổi”) có đủ tiếng Việt và tiếng Anh. Gợi ý tăng dần, góp ý cuối buổi và lịch sử/tiến bộ vẫn thuộc issue khác.
+
 ### Dùng Gemini thay bản giả lập (CHAKRA-16)
 
 Mặc định `LLM_PROVIDER=fake`. Để thử Gemini trên máy, đặt `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` trong `.env` (file này không được commit), rồi khởi động lại `pnpm dev`. Model mặc định là `gemini-3.5-flash-lite`. Các model dòng 2.5 (`gemini-2.5-flash`, `gemini-2.5-flash-lite`) chỉ mở cho project đã dùng trước đó và có thể trả 404 với project mới; khi cần đổi, dùng `LLM_MODEL=gemini-3.8-flash` và tăng `LLM_MAX_OUTPUT_TOKENS` nếu câu trả lời bị cụt. Model, giới hạn token, timeout, hạn mức theo ngày, cách tính chi phí và hành vi lỗi nằm trong [ADR-005](docs/decisions/ADR-005-gemini-llm.md). CI và `pnpm test`/`pnpm test:integration` chỉ dùng nhà cung cấp giả lập; gọi Gemini thật cần quyền riêng. Chỉ nhập nội dung luyện tập giả cho đến khi điều khoản dữ liệu gói miễn phí được xác minh.
@@ -210,7 +220,7 @@ Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm d
 
 Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
 
-Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
+Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, thẻ chủ đề, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi, chủ đề hôm nay), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
 
 **Ngôn ngữ UI:** mặc định tiếng Việt và có thể chuyển sang tiếng Anh cho toàn bộ nhãn, hướng dẫn và thông báo; nội dung luyện tập/hội thoại tiếng Anh giữ nguyên theo thiết kế bài học.
 
@@ -219,7 +229,7 @@ Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `sc
 | Hiện tại (trước #41) | Mockup Quiet Fluency | Việc đã làm trong #41 | Tính năng thuộc issue khác |
 | --- | --- | --- | --- |
 | Đăng nhập trong `AccountPanel` | `mockup/login_ai_speaking_companion` | Màn hình đăng nhập riêng, token, lỗi/đang xử lý | Không thêm chức năng mới |
-| Trang chủ gồm intro, health, hội thoại | `mockup/home_dashboard_ai_speaking_companion` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Chủ đề/goal/streak: #35 |
+| Trang chủ gồm intro, health, hội thoại | `mockup/home_dashboard_ai_speaking_companion` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Goal/streak/XP: ngoài phạm vi MVP |
 | `ConversationPanel` một thẻ lớn | `mockup/conversation_practice_ai_speaking_companion` | Bubble người học/AI, ghi âm, phát TTS, lỗi và thử lại | Gợi ý #36; kết thúc/góp ý #37 |
 | Chọn buổi bằng `<select>` | `mockup/conversation_history_ai_speaking_companion` | Màn hình Lịch sử dạng thẻ, trạng thái rỗng thật | Bộ lọc/ghi chú/tiến bộ #38 |
 | Không có điều hướng | Bottom nav bốn mục | State điều hướng, trạng thái active, giữ phiên | PWA #39 |

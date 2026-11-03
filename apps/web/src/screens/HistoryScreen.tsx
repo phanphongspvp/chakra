@@ -1,4 +1,5 @@
 import { ArrowRightIcon, HistoryIcon, MicIcon } from '../components/icons';
+import { SessionTopic } from '../components/SessionTopic';
 import { useConversationList } from '../hooks/useConversationList';
 import { useI18n } from '../i18n/useI18n';
 
@@ -52,6 +53,7 @@ export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenP
                   <span className="session-icon" aria-hidden="true"><HistoryIcon /></span>
                   <span className="session-copy">
                     <span className="history-card-title">{t('session.number', { number: items.length - index })}</span>
+                    <SessionTopic topicId={item.topic} />
                     <span className="meta">{formatDate(item.createdAt)}</span>
                   </span>
                   <span className="pill">{t('history.saved')}</span>

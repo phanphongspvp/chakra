@@ -1,5 +1,4 @@
 import { geminiAllowsTemperature, geminiThinkingConfig } from '../gemini-config.js';
-import { SYSTEM_PROMPT } from './context.js';
 import { ProviderError, type ConversationProvider } from './provider.js';
 
 const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -12,13 +11,13 @@ type GeminiBody = {
 // Khóa chỉ đi qua header; không đưa vào URL, lỗi hoặc log. Mọi lỗi ném ra đều cố ý không chứa nội dung phản hồi.
 export function geminiProvider(config: { apiKey: string; model: string; maxOutputTokens: number }, fetchImpl: typeof fetch = fetch): ConversationProvider {
   return {
-    async reply(messages, signal) {
+    async reply(messages, signal, systemPrompt) {
       const response = await fetchImpl(`${endpoint}/${config.model}:generateContent`, {
         method: 'POST',
         signal,
         headers: { 'content-type': 'application/json', 'x-goog-api-key': config.apiKey },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: messages.map((message) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }] })),
           // 2.5 dùng temperature; dòng 3.x đã bỏ tham số này và dùng thinkingLevel.
           generationConfig: {

@@ -12,10 +12,27 @@ export const estimateTokens = (text: string) => Math.ceil(text.length / 3);
 
 export type HistoryTurn = { input: string; answer: string };
 
+// Nội dung chủ đề do hệ thống chọn, không phải dữ liệu người dùng tự nhập; vẫn cắt để giới hạn token.
+export type TopicContext = { title: string; description: string };
+
+function topicInstruction(topic: TopicContext) {
+  const title = topic.title.trim().slice(0, 80);
+  const description = topic.description.trim().slice(0, 160);
+  if (!title) return '';
+  return `Today's practice topic is "${title}". ${description} Ask one easy follow-up question that stays on this topic.`;
+}
+
+// Chỉ dẫn hệ thống gửi kèm lời gọi LLM; chủ đề là một phần có giới hạn độ dài.
+export function buildSystemPrompt(topic?: TopicContext) {
+  const extra = topic ? topicInstruction(topic) : '';
+  return extra ? `${SYSTEM_PROMPT} ${extra}` : SYSTEM_PROMPT;
+}
+
 // history: các lượt đã trả lời của đúng buổi, cũ → mới. Lấy liên tục từ lượt mới nhất lùi về,
-// dừng khi hết số lượt cho phép hoặc vượt ngân sách token đầu vào.
-export function buildContext(history: HistoryTurn[], input: string, limits: { maxInputTokens: number; contextTurns: number }) {
-  let budget = limits.maxInputTokens - estimateTokens(SYSTEM_PROMPT) - estimateTokens(input);
+// dừng khi hết số lượt cho phép hoặc vượt ngân sách token đầu vào (đã trừ chỉ dẫn và chủ đề).
+export function buildContext(history: HistoryTurn[], input: string, limits: { maxInputTokens: number; contextTurns: number }, topic?: TopicContext) {
+  const systemPrompt = buildSystemPrompt(topic);
+  let budget = limits.maxInputTokens - estimateTokens(systemPrompt) - estimateTokens(input);
   const picked: HistoryTurn[] = [];
   for (const turn of history.slice(Math.max(0, history.length - limits.contextTurns)).reverse()) {
     const cost = estimateTokens(turn.input) + estimateTokens(turn.answer);
@@ -28,6 +45,6 @@ export function buildContext(history: HistoryTurn[], input: string, limits: { ma
     { role: 'assistant' as const, content: turn.answer },
   ]);
   messages.push({ role: 'user', content: input });
-  const inputTokens = estimateTokens(SYSTEM_PROMPT) + messages.reduce((sum, message) => sum + estimateTokens(message.content), 0);
-  return { messages, inputTokens };
+  const inputTokens = estimateTokens(systemPrompt) + messages.reduce((sum, message) => sum + estimateTokens(message.content), 0);
+  return { messages, inputTokens, systemPrompt };
 }

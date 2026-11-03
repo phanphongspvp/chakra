@@ -1,4 +1,4 @@
-# Hội thoại văn bản — CHAKRA-15 (AI giả lập) và CHAKRA-16 (LLM)
+# Hội thoại văn bản — CHAKRA-15 (AI giả lập), CHAKRA-16 (LLM) và CHAKRA-35 (chủ đề)
 
 ## Chạy trên máy
 
@@ -16,14 +16,17 @@ Các đường dẫn bên dưới là đường dẫn backend. Trình duyệt th
 
 | Phương thức và đường dẫn | Nội dung yêu cầu | Kết quả |
 | --- | --- | --- |
-| `POST /conversations` | `{}` | 201, `{ id, createdAt }` |
-| `GET /conversations` | Không có | 200, danh sách `{ id, createdAt }` của chính người dùng, mới nhất trước |
-| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, turns }` |
+| `GET /topics/today` | Không có | 200, `{ date, topicId }` — chủ đề gợi ý ổn định theo người dùng và ngày UTC |
+| `POST /conversations` | `{ topicId }` | 201, `{ id, createdAt, topic }` |
+| `GET /conversations` | Không có | 200, danh sách `{ id, createdAt, topic }` của chính người dùng, mới nhất trước |
+| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, topic, turns }` |
 | `POST /conversations/:sessionId/turns` | `{ turnId, input }` | 200, `{ turnId, input, status, answer }` |
 
 `sessionId` và `turnId` là UUID. `input` được cắt khoảng trắng hai đầu, dài 1–2000 ký tự theo schema JavaScript. Mỗi lượt có trạng thái `replied` với câu trả lời không rỗng (tối đa 2000 ký tự), `failed` với `answer: null` (chắc chắn chưa có kết quả), hoặc `unknown` với `answer: null` (không rõ nhà cung cấp đã xử lý/tính phí chưa; gửi lại cùng ID không gọi lại, cần gửi tin mới với ID mới). Lỗi nhà cung cấp giả lập được lưu dưới dạng `failed`; HTTP 200 lúc đó cho biết kết quả lượt đã được lưu, không có nghĩa đã có câu trả lời.
 
 Mã lỗi: 400 khi dữ liệu không hợp lệ; 401 khi thiếu/hết hạn phiên; 403 khi POST không đáp ứng kiểm tra Origin/Content-Type; 404 cho buổi không tồn tại hoặc không thuộc người dùng; 409 khi dùng lại ID lượt với nội dung khác; 429 khi vượt hạn mức sử dụng AI (không lưu lượt). Lỗi hệ thống trả thông báo chung, không trả nội dung lỗi PostgreSQL hoặc nhà cung cấp. Các API dùng `Cache-Control: no-store` theo hook xác thực hiện có.
+
+**Chủ đề:** `topicId` phải là một mã trong danh sách tĩnh `packages/shared/src/topics.ts`; mã lạ hoặc thiếu trường trả 400. `topic` của buổi cũ có thể `null` (dữ liệu trước CHAKRA-35) và vẫn đọc/ghi lượt bình thường. Mỗi lượt gửi thêm chủ đề vào chỉ dẫn hệ thống gửi LLM, cắt tối đa 80 ký tự tiêu đề và 160 ký tự mô tả và tính trong `LLM_MAX_INPUT_TOKENS`; không đổi nhà cung cấp hay hạn mức. Giao diện lấy gợi ý từ `GET /topics/today`, cho đổi sang chủ đề khác trong danh sách tĩnh và gửi mã đã chọn khi tạo buổi.
 
 ## Chống trùng, thứ tự và phục hồi
 
@@ -40,4 +43,4 @@ Chạy `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Chạy `pnpm te
 
 Bộ kiểm thử hội thoại dùng PostgreSQL thật cho quyền A/B, ba lượt và mở lại app, chống trùng/gửi đồng thời, nội dung xung đột, lỗi/timeout và phục hồi, ràng buộc database và log không chứa dữ liệu riêng tư. Bộ giao diện kiểm tra tạo buổi, ba lượt, tải lại, giữ ID khi lỗi mạng, phục hồi lượt thất bại và xóa nội dung khi phiên bị thu hồi.
 
-Không có AI thật, âm thanh, chủ đề, góp ý cuối buổi, phân trang lịch sử hoặc PWA. Danh sách và nội dung buổi được tải toàn bộ, phù hợp lượng dữ liệu thử nhỏ. (Đã xử lý ở CHAKRA-16: không còn giữ giao dịch trong lúc chờ AI.) Việc tự thử lại bản giả lập là an toàn vì không có phí/tác dụng phụ; điều này không cho phép tự thử lại lời gọi nhà cung cấp thật khi kết quả chưa rõ.
+Từ CHAKRA-35, mỗi buổi mới gắn với một chủ đề tĩnh và chủ đề được gửi trong chỉ dẫn LLM; không có AI thật, âm thanh, góp ý cuối buổi, phân trang lịch sử hoặc PWA. Danh sách và nội dung buổi được tải toàn bộ, phù hợp lượng dữ liệu thử nhỏ. (Đã xử lý ở CHAKRA-16: không còn giữ giao dịch trong lúc chờ AI.) Việc tự thử lại bản giả lập là an toàn vì không có phí/tác dụng phụ; điều này không cho phép tự thử lại lời gọi nhà cung cấp thật khi kết quả chưa rõ.

@@ -59,9 +59,11 @@ function withTurn(current: Conversation | null, sessionId: string, result: Turn)
 type ConversationPanelProps = {
   /** Mở đúng buổi được chọn từ Lịch sử; để trống thì mở buổi gần nhất. */
   initialConversationId?: string | null;
+  /** Chủ đề cho buổi tạo mới tại đây; App truyền chủ đề gợi ý hôm nay. */
+  newSessionTopicId: string;
 };
 
-export function ConversationPanel({ initialConversationId = null }: ConversationPanelProps) {
+export function ConversationPanel({ initialConversationId = null, newSessionTopicId }: ConversationPanelProps) {
   const { t } = useI18n();
   const [sessions, setSessions] = useState<ConversationSummary[]>([]);
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -154,7 +156,7 @@ export function ConversationPanel({ initialConversationId = null }: Conversation
 
   function createNew() {
     void operate(async (signal) => {
-      const created = await createConversation(signal);
+      const created = await createConversation(signal, newSessionTopicId);
       if (!signal.aborted) {
         setSessions([created, ...sessions]); setConversation({ ...created, turns: [] }); setInput('');
         setPendingAudio(null); setAudioError(null);

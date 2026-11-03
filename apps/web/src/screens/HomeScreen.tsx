@@ -1,16 +1,39 @@
-import { ArrowRightIcon, HistoryIcon, MicIcon } from '../components/icons';
+import { useState } from 'react';
+import type { Topic } from '@companion/shared';
+import { ArrowRightIcon, HistoryIcon } from '../components/icons';
+import { SessionTopic } from '../components/SessionTopic';
+import { TodayTopicCard } from '../components/TodayTopicCard';
 import { useConversationList } from '../hooks/useConversationList';
 import { useI18n } from '../i18n/useI18n';
 
 type HomeScreenProps = {
   username: string;
-  onStartPractice: () => void;
+  topic: Topic | null;
+  topicState: 'loading' | 'ready' | 'error';
+  onRotateTopic: () => void;
+  onReloadTopic: () => void;
+  onStartPractice: (topicId: string) => Promise<void>;
   onOpenSession: (id: string) => void;
 };
 
-export function HomeScreen({ username, onStartPractice, onOpenSession }: HomeScreenProps) {
+export function HomeScreen({ username, topic, topicState, onRotateTopic, onReloadTopic, onStartPractice, onOpenSession }: HomeScreenProps) {
   const { t, formatDate } = useI18n();
   const { items, state, reload } = useConversationList();
+  const [starting, setStarting] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
+
+  async function start() {
+    if (!topic || starting) return;
+    setStarting(true);
+    setStartFailed(false);
+    try {
+      await onStartPractice(topic.id);
+    } catch {
+      setStartFailed(true);
+    } finally {
+      setStarting(false);
+    }
+  }
 
   return (
     <div className="screen">
@@ -20,15 +43,8 @@ export function HomeScreen({ username, onStartPractice, onOpenSession }: HomeScr
         <p className="lede">{t('home.lede')}</p>
       </section>
 
-      <section className="hero-card" aria-labelledby="hero-title">
-        <span className="pill">{t('home.heroPill')}</span>
-        <h2 id="hero-title">{t('home.heroTitle')}</h2>
-        <p>{t('home.heroBody')}</p>
-        <button type="button" className="button button-primary button-wide" onClick={onStartPractice}>
-          <MicIcon />
-          {t('home.start')}
-        </button>
-      </section>
+      <TodayTopicCard topic={topic} state={topicState} starting={starting} startFailed={startFailed}
+        onStart={() => { void start(); }} onChange={onRotateTopic} onReload={onReloadTopic} />
 
       <section className="section" aria-labelledby="recent-title">
         <div className="section-heading">
@@ -53,7 +69,7 @@ export function HomeScreen({ username, onStartPractice, onOpenSession }: HomeScr
           <div className="empty-state">
             <HistoryIcon className="empty-icon" />
             <p>{t('home.empty')}</p>
-            <button type="button" className="button button-secondary" onClick={onStartPractice}>
+            <button type="button" className="button button-secondary" disabled={!topic || starting} onClick={() => { void start(); }}>
               {t('home.emptyAction')}
             </button>
           </div>
@@ -66,6 +82,7 @@ export function HomeScreen({ username, onStartPractice, onOpenSession }: HomeScr
                 <span className="session-icon" aria-hidden="true"><HistoryIcon /></span>
                 <span className="session-copy">
                   <span className="session-title">{t('session.number', { number: items.length - index })}</span>
+                  <SessionTopic topicId={item.topic} />
                   <span className="meta">{formatDate(item.createdAt)}</span>
                 </span>
                 <button type="button" className="button button-ghost button-compact" onClick={() => onOpenSession(item.id)}>

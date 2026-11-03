@@ -1,5 +1,6 @@
 import { z } from 'zod';
 export * from './conversation.js';
+export * from './topics.js';
 
 export const healthResponseSchema = z.object({
   status: z.literal('ok'),

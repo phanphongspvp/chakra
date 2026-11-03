@@ -74,11 +74,15 @@ Repo private trên GitHub Free không bật được branch protection, nên job
 
 `apps/web` dùng một **app shell** (header, vùng nội dung, bottom navigation Trang chủ/Luyện tập/Lịch sử/Hồ sơ) và điều hướng bằng state React, không thêm thư viện router. Phiên đăng nhập nằm trong `useSession` ở cấp app để mọi màn hình dùng chung; tải lại trang quay về Trang chủ, deep link từng màn hình chưa được hỗ trợ.
 
-Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mockup/quiet_fluency/DESIGN.md`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Các tính năng chủ đề, gợi ý, góp ý, chi tiết lịch sử và PWA vẫn thuộc issue riêng.
+Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mockup/quiet_fluency/DESIGN.md`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Các tính năng gợi ý, góp ý, chi tiết lịch sử và PWA vẫn thuộc issue riêng.
 
 ## Song ngữ Anh–Việt — CHAKRA-43
 
 `apps/web` dùng lớp i18n nhẹ trong `src/i18n/`: từ điển `vi`/`en`, provider giữ ngôn ngữ và `useI18n()` cung cấp `t()` cùng `formatDate()`. Mặc định tiếng Việt; lựa chọn lưu ở `localStorage` (`chakra.language`). Không thêm thư viện i18n bên ngoài. Nội dung hội thoại/bài luyện tiếng Anh không đi qua từ điển và được đánh dấu `lang="en"`; API/backend không thay đổi.
+
+## Chủ đề hằng ngày — CHAKRA-35
+
+Danh sách chủ đề tĩnh (A1–B1, tiêu đề/mô tả tiếng Anh) nằm trong `packages/shared/src/topics.ts`; không gọi AI để chọn. Backend chọn chủ đề gợi ý ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, trả qua `GET /topics/today`. Buổi học mới lưu mã chủ đề ở cột `conversations.topic` (có thể `NULL` cho dữ liệu cũ); danh sách/chi tiết buổi trả trường `topic`. Mỗi lượt gửi thêm tiêu đề/mô tả chủ đề (cắt độ dài) vào chỉ dẫn hệ thống gửi LLM và tính trong ngân sách `LLM_MAX_INPUT_TOKENS`, không đổi nhà cung cấp AI. Giao diện web hiện chủ đề hôm nay ở Trang chủ, cho đổi chủ đề trước khi bắt đầu, và hiện chủ đề trong Luyện tập/Lịch sử; buổi cũ không có chủ đề hiện “Không có chủ đề”. Chi tiết hợp đồng ở [TEXT-CONVERSATIONS](TEXT-CONVERSATIONS.md).
 
 ## Quy tắc phụ thuộc
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { topicIds } from '@companion/shared';
 import { AppHeader } from '../components/AppHeader';
 import { BottomNav } from '../components/BottomNav';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -7,6 +8,8 @@ import { LoginScreen } from '../screens/LoginScreen';
 import { PracticeScreen } from '../screens/PracticeScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { useSession } from '../hooks/useSession';
+import { useTopicSuggestion } from '../hooks/useTopicSuggestion';
+import { createConversation } from '../lib/conversations';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { useI18n } from '../i18n/useI18n';
 import type { Screen } from './navigation';
@@ -26,6 +29,7 @@ function AppContent() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
   const shownScreen = useRef<Screen>(screen);
+  const topics = useTopicSuggestion(!session.checking && session.session !== null);
 
   // Đổi màn hình bằng state nên trình duyệt không tự chuyển focus như khi mở trang mới.
   // Đưa focus vào vùng nội dung để bàn phím và trình đọc màn hình bắt đầu từ trang mới.
@@ -70,6 +74,13 @@ function AppContent() {
     setScreen('practice');
   };
 
+  // Bắt đầu buổi mới với chủ đề đang chọn; lỗi được màn hình Trang chủ báo và cho thử lại.
+  const startPractice = async (topicId: string) => {
+    const created = await createConversation(new AbortController().signal, topicId);
+    setConversationId(created.id);
+    setScreen('practice');
+  };
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
@@ -78,11 +89,21 @@ function AppContent() {
         {screen === 'home' && (
           <HomeScreen
             username={session.session.user.username}
-            onStartPractice={() => openPractice(null)}
+            topic={topics.topic}
+            topicState={topics.state}
+            onRotateTopic={topics.rotate}
+            onReloadTopic={topics.reload}
+            onStartPractice={startPractice}
             onOpenSession={openPractice}
           />
         )}
-        {screen === 'practice' && <PracticeScreen initialConversationId={conversationId} />}
+        {screen === 'practice' && (
+          <PracticeScreen
+            initialConversationId={conversationId}
+            // Chưa tải được gợi ý hôm nay thì "Buổi mới" dùng chủ đề đầu danh sách thay vì chặn tính năng.
+            newSessionTopicId={topics.topic?.id ?? topicIds[0]}
+          />
+        )}
         {screen === 'history' && (
           <HistoryScreen
             onOpenSession={openPractice}

@@ -1,5 +1,6 @@
 import type { Conversation, ConversationSummary } from '@companion/shared';
 import { HistoryIcon, MicIcon } from './icons';
+import { SessionTopic } from './SessionTopic';
 import { useI18n } from '../i18n/useI18n';
 
 type PracticeHeaderProps = {
@@ -41,6 +42,13 @@ export function PracticeHeader({
       </div>
 
       <p className="practice-note">{t('practice.note')}</p>
+
+      {conversation && (
+        <p className="practice-topic">
+          <span className="eyebrow">{t('practice.topicLabel')}</span>
+          <SessionTopic topicId={conversation.topic} />
+        </p>
+      )}
 
       {sessions.length > 0 && (
         <label className="session-select">

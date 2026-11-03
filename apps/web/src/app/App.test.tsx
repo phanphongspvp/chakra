@@ -3,25 +3,37 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
 const conversationId = '00000000-0000-4000-8000-000000000015';
+const createdConversationId = '00000000-0000-4000-8000-000000000017';
+const todayTopicId = 'ordering-coffee';
 const profile = {
   user: { id: '00000000-0000-4000-8000-000000000010', username: 'learner_a', createdAt: '2026-10-19T00:00:00.000Z' },
   expiresAt: new Date(Date.now() + 3600000).toISOString(),
 };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 
+type ConversationFixture = { id: string; createdAt: string; topic: string | null };
+
 function stubApi(options: {
   me?: boolean;
-  conversations?: { id: string; createdAt: string }[];
+  conversations?: ConversationFixture[];
   detail?: unknown;
 } = {}) {
   const conversations = options.conversations ?? [];
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === '/api/auth/me') return options.me === false ? new Response(null, { status: 401 }) : json(profile);
     if (url === '/api/auth/login') return json(profile);
     if (url === '/api/auth/logout') return new Response(null, { status: 204 });
-    if (url === '/api/conversations') return json(conversations);
-    if (url.startsWith('/api/conversations/')) return json(options.detail ?? { ...conversations[0], turns: [] });
+    if (url === '/api/topics/today') return json({ date: '2026-11-04', topicId: todayTopicId });
+    if (url === '/api/conversations') {
+      if (init?.method === 'POST') {
+        return json({ id: createdConversationId, createdAt: '2026-11-04T00:00:00.000Z', topic: JSON.parse(String(init.body)).topicId }, 201);
+      }
+      return json(conversations);
+    }
+    if (url.startsWith('/api/conversations/')) {
+      return json(options.detail ?? { id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId, turns: [] });
+    }
     if (url === '/api/health') return json({ status: 'ok' });
     throw new Error(`Unexpected request: ${url}`);
   });
@@ -88,10 +100,11 @@ describe('khung ứng dụng', () => {
 
   it('chuyển focus tới nội dung chính khi mở buổi từ Lịch sử', async () => {
     stubApi({
-      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z' }],
+      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId }],
       detail: {
         id: conversationId,
         createdAt: '2026-10-21T00:00:00.000Z',
+        topic: todayTopicId,
         turns: [{
           turnId: '00000000-0000-4000-8000-000000000016',
           input: 'Hello!',
@@ -185,10 +198,11 @@ describe('khung ứng dụng', () => {
 
   it('mở đúng buổi cũ từ Lịch sử sang màn hình Luyện tập', async () => {
     stubApi({
-      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z' }],
+      conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId }],
       detail: {
         id: conversationId,
         createdAt: '2026-10-21T00:00:00.000Z',
+        topic: todayTopicId,
         turns: [{
           turnId: '00000000-0000-4000-8000-000000000016',
           input: 'Hello!',
@@ -205,5 +219,21 @@ describe('khung ứng dụng', () => {
 
     expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Luyện tập' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('bắt đầu buổi từ Trang chủ với chủ đề đang chọn', async () => {
+    const fetchMock = stubApi();
+    render(<App />);
+    expect(await screen.findByText('Ordering coffee')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi chủ đề' }));
+    expect(await screen.findByText('Travel plans')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu buổi' }));
+    expect(await screen.findByText('Luyện hội thoại')).toBeTruthy();
+
+    const post = fetchMock.mock.calls.find(([url, init]) =>
+      String(url) === '/api/conversations' && (init as RequestInit | undefined)?.method === 'POST');
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: 'travel-plans' });
   });
 });
