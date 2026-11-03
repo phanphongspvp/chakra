@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { conversationSchema, conversationSummarySchema } from '@companion/shared';
+import { conversationSchema, conversationSummarySchema, dailyTopicResponseSchema, topicIds, topics } from '@companion/shared';
 import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
@@ -29,8 +29,8 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
   let logs = '';
   const reply = vi.fn(fakeConversationProvider.reply);
   const headers = () => ({ origin, 'content-type': 'application/json', cookie: cookieA });
-  const create = async () => {
-    const response = await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: {} });
+  const create = async (topicId: string = topicIds[0]) => {
+    const response = await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: { topicId } });
     expect(response.statusCode).toBe(201);
     return conversationSummarySchema.parse(response.json()).id;
   };
@@ -91,7 +91,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
 
   it('từ chối mọi thao tác thiếu phiên và CSRF', async () => {
     const id = await create();
-    for (const url of ['/conversations', `/conversations/${id}`]) {
+    for (const url of ['/conversations', `/conversations/${id}`, '/topics/today']) {
       expect((await app.inject({ url })).statusCode).toBe(401);
     }
     for (const url of ['/conversations', `/conversations/${id}/turns`]) {
@@ -107,6 +107,49 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect((await app.inject({ url: '/conversations', headers: { cookie: cookieB } })).json()).toEqual([]);
     expect((await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: { userId: randomUUID() } })).statusCode).toBe(400);
     expect(reply).not.toHaveBeenCalled();
+  });
+
+  it('chủ đề hôm nay ổn định và buổi học lưu, mở lại đúng chủ đề', async () => {
+    const today = await app.inject({ url: '/topics/today', headers: headers() });
+    expect(today.statusCode).toBe(200);
+    expect(today.headers['cache-control']).toBe('no-store');
+    const first = dailyTopicResponseSchema.parse(today.json());
+    expect(topicIds).toContain(first.topicId);
+    expect(dailyTopicResponseSchema.parse((await app.inject({ url: '/topics/today', headers: headers() })).json())).toEqual(first);
+
+    const chosen = topics[3];
+    const id = await create(chosen.id);
+    expect((await read(id)).topic).toBe(chosen.id);
+    expect((await read(id)).topicTitle).toBe(chosen.title);
+    const listed = await app.inject({ url: '/conversations', headers: headers() });
+    expect(conversationSummarySchema.parse(listed.json()[0]).topicTitle).toBe(chosen.title);
+
+    expect((await send(id, randomUUID(), 'Hello!')).statusCode).toBe(200);
+    expect(reply).toHaveBeenCalledTimes(1);
+    const prompt = reply.mock.calls[0]![2] as string;
+    expect(prompt).toContain(chosen.title);
+    expect(prompt).toContain(chosen.description);
+  });
+
+  it('từ chối mã chủ đề lạ và vẫn mở được buổi cũ không có chủ đề', async () => {
+    expect((await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: {} })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: { topicId: 'missing-topic' } })).statusCode).toBe(400);
+
+    const legacy = await database.query<{ id: string }>(
+      `INSERT INTO conversations (user_id) SELECT user_id FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
+    const id = legacy.rows[0]!.id;
+    expect((await read(id)).topic).toBeNull();
+    expect((await read(id)).topicTitle).toBeNull();
+    expect((await send(id)).statusCode).toBe(200);
+    expect(reply).toHaveBeenCalled();
+    // Ràng buộc database chặn cả dữ liệu ghi trực tiếp, không chỉ validation HTTP.
+    await expect(database.query("UPDATE conversations SET topic = 'Bad Topic' WHERE id = $1", [id])).rejects.toThrow();
+    await expect(database.query("UPDATE conversations SET topic_title = 'No topic' WHERE id = $1", [id])).rejects.toThrow();
+
+    // Buổi có chủ đề đã bị bỏ khỏi danh sách hiện tại vẫn giữ tiêu đề đã lưu.
+    const retired = await database.query<{ id: string }>(
+      `INSERT INTO conversations (user_id, topic, topic_title) SELECT user_id, 'retired-topic', 'Retired topic' FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
+    expect((await read(retired.rows[0]!.id)).topicTitle).toBe('Retired topic');
   });
 
   it('kiểm tra hợp đồng trước khi gọi AI và chuẩn hóa khoảng trắng', async () => {
@@ -156,7 +199,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     let calls = 0;
     let open!: () => void;
     const gate = new Promise<void>((resolve) => { open = resolve; });
-    reply.mockImplementation(async (messages, signal) => { calls++; await gate; return fakeConversationProvider.reply(messages, signal); });
+    reply.mockImplementation(async (messages, signal, systemPrompt) => { calls++; await gate; return fakeConversationProvider.reply(messages, signal, systemPrompt); });
     const pending = sessions.map((id) => Promise.resolve(send(id)));
     await vi.waitFor(() => expect(calls).toBe(3));
     // Pool có 5 kết nối: nếu cả 5 lượt cùng giữ kết nối thì yêu cầu đọc sẽ hết giờ chờ.

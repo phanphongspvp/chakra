@@ -15,9 +15,11 @@ export function registerConversations(app: FastifyInstance, database: Pool, deps
   // Khai báo sau hook xác thực và plugin auth trên cùng app.
   app.after(() => {
     app.get('/conversations', (request) => service.list(request.authenticatedSession!.user.id));
+    app.get('/topics/today', (request) => service.topicToday(request.authenticatedSession!.user.id));
     app.post('/conversations', { bodyLimit: 256 }, async (request, reply) => {
-      if (!createConversationSchema.safeParse(request.body).success) return reply.code(400).send({ message: 'Yêu cầu không hợp lệ.' });
-      return reply.code(201).send(await service.create(request.authenticatedSession!.user.id));
+      const body = createConversationSchema.safeParse(request.body);
+      if (!body.success) return reply.code(400).send({ message: 'Yêu cầu không hợp lệ.' });
+      return reply.code(201).send(await service.create(request.authenticatedSession!.user.id, body.data.topicId));
     });
     app.get<{ Params: { sessionId: string } }>('/conversations/:sessionId', async (request, reply) => {
       const id = conversationIdSchema.safeParse(request.params.sessionId);

@@ -11,7 +11,8 @@ export class ProviderError extends Error {
 }
 
 export interface ConversationProvider {
-  reply(messages: ChatMessage[], signal: AbortSignal): Promise<ProviderReply>;
+  // systemPrompt chứa chỉ dẫn chung và chủ đề của buổi; provider chỉ chuyển tiếp, không tự thêm.
+  reply(messages: ChatMessage[], signal: AbortSignal, systemPrompt: string): Promise<ProviderReply>;
 }
 
 // Chỉ giả lập; không có SDK, khóa hoặc lời gọi mạng tới nhà cung cấp.

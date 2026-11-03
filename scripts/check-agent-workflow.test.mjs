@@ -30,6 +30,13 @@ test('phát hiện skill bị thiếu', () => {
   assert.ok(checkWorkflow(fixture).some((error) => error.includes('chakra-fix-bug/SKILL.md: thiếu file')));
 });
 
+test('phát hiện skill mới chưa khai báo', () => {
+  const dir = resolve(fixture, '.agents/skills/chakra-new-skill');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(resolve(dir, 'SKILL.md'), '---\nname: chakra-new-skill\ndescription: Thử skill mới.\n---\n\nNội dung.\n');
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('chưa khai báo trong skillNames')));
+});
+
 test('phát hiện khai báo tên skill không khớp thư mục', () => {
   const path = resolve(fixture, '.agents/skills/chakra-deliver-issue/SKILL.md');
   writeFileSync(path, readFileSync(path, 'utf8').replace('name: chakra-deliver-issue', 'name: wrong-name'));
@@ -45,6 +52,12 @@ test('phát hiện tên script đã lỗi thời', () => {
   const path = resolve(fixture, 'docs/issues/README.md');
   writeFileSync(path, `${readFileSync(path, 'utf8')}\nChạy \`pnpm obsolete-check\`.\n`);
   assert.ok(checkWorkflow(fixture).some((error) => error.includes('script gốc không tồn tại: obsolete-check')));
+});
+
+test('phát hiện skill mất hướng dẫn bắt buộc', () => {
+  const path = resolve(fixture, '.agents/skills/chakra-verify-change/SKILL.md');
+  writeFileSync(path, readFileSync(path, 'utf8').replace('**Dấu hiệu dừng:**', '**Ghi chú:**'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('thiếu hướng dẫn bắt buộc')));
 });
 
 test('phát hiện skill thiếu lệnh OpenCode', () => {

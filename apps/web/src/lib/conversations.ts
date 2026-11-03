@@ -1,4 +1,6 @@
-import { conversationListSchema, conversationSchema, conversationSummarySchema, turnSchema, type SendTurn } from '@companion/shared';
+import {
+  conversationListSchema, conversationSchema, conversationSummarySchema, dailyTopicResponseSchema, turnSchema, type SendTurn,
+} from '@companion/shared';
 
 export class ConversationRequestError extends Error {
   constructor(public status: number) { super('Không thể kết nối buổi hội thoại.'); }
@@ -16,9 +18,19 @@ async function request(path: string, signal: AbortSignal, body?: object, timeout
 }
 
 export const listConversations = async (signal: AbortSignal) => conversationListSchema.parse(await request('', signal));
-export const createConversation = async (signal: AbortSignal) => conversationSummarySchema.parse(await request('', signal, {}));
+export const createConversation = async (signal: AbortSignal, topicId: string) => conversationSummarySchema.parse(await request('', signal, { topicId }));
 export const readConversation = async (id: string, signal: AbortSignal) => conversationSchema.parse(await request(`/${id}`, signal));
 export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => turnSchema.parse(await request(`/${id}/turns`, signal, body, 20000));
+
+// Chủ đề gợi ý hôm nay do backend chọn ổn định theo ngày và người dùng; trình duyệt không tự chọn.
+export async function fetchTodayTopic(signal: AbortSignal) {
+  const response = await fetch('/api/topics/today', {
+    credentials: 'same-origin', cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(7000)]),
+  });
+  if (!response.ok) throw new ConversationRequestError(response.status);
+  return dailyTopicResponseSchema.parse(await response.json());
+}
 
 // Chờ cả STT (tối đa 20 giây) và LLM (tối đa 15 giây) ở backend.
 export async function sendConversationAudio(id: string, turnId: string, audio: Blob, seconds: number, signal: AbortSignal) {

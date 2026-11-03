@@ -1,5 +1,5 @@
 ---
-description: Chuẩn bị nhánh, commit, push và PR nháp (skill chakra-github-delivery)
+description: Chuẩn bị nhánh, commit, push, PR nháp và xử lý feedback review (skill chakra-github-delivery)
 ---
 Dùng công cụ `skill` để nạp skill `chakra-github-delivery`, rồi thực hiện đúng quy trình trong skill đó.
 

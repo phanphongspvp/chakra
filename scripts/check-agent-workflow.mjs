@@ -5,7 +5,23 @@ import { dirname, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-export const skillNames = ['chakra-deliver-issue', 'chakra-fix-bug', 'chakra-verify-change', 'chakra-github-delivery', 'chakra-code-review'];
+export const skillNames = [
+  'chakra-shape-issue',
+  'chakra-deliver-issue',
+  'chakra-fix-bug',
+  'chakra-systematic-debug',
+  'chakra-verify-change',
+  'chakra-github-delivery',
+  'chakra-code-review',
+  'chakra-writing-skills',
+];
+
+// Các hướng dẫn từng bị bỏ sót trong thực tế; giữ lại để lần sửa skill sau không vô tình xóa.
+const requiredGuidance = {
+  'chakra-deliver-issue': ['hành vi đã gộp', 'Dấu hiệu dừng'],
+  'chakra-github-delivery': ['Nhận feedback review', 'Xác minh feedback'],
+  'chakra-verify-change': ['320/390/1280', 'bảo mật/quyền riêng tư', 'Dấu hiệu dừng'],
+};
 
 export function checkWorkflow(root) {
   const errors = [];
@@ -31,6 +47,11 @@ export function checkWorkflow(root) {
       if (name !== file.split('/').at(-2) || !description?.trim() || description.length > 1024) {
         errors.push(`${file}: name/description không hợp lệ; dùng giá trị một dòng, name khớp thư mục.`);
       }
+      for (const phrase of requiredGuidance[file.split('/').at(-2)] ?? []) {
+        if (!content.includes(phrase)) {
+          errors.push(`${file}: thiếu hướng dẫn bắt buộc "${phrase}".`);
+        }
+      }
     }
 
     // Chỉ kiểm tra liên kết Markdown nội bộ; bỏ khối mã để ví dụ không thành tham chiếu thật.
@@ -47,6 +68,15 @@ export function checkWorkflow(root) {
       if (!['install', 'run', 'exec'].includes(match[1]) && !scripts.has(match[1])) {
         errors.push(`${file}: script gốc không tồn tại: ${match[1]}`);
       }
+    }
+  }
+
+  // Mọi thư mục skill phải được khai báo để kiểm tra lệnh OpenCode và tài liệu tương ứng.
+  const declared = new Set(skillNames);
+  for (const entry of readdirSync(resolve(root, '.agents/skills'), { withFileTypes: true })) {
+    if (!entry.isDirectory() || !existsSync(resolve(root, '.agents/skills', entry.name, 'SKILL.md'))) continue;
+    if (!declared.has(entry.name)) {
+      errors.push(`.agents/skills/${entry.name}: skill chưa khai báo trong skillNames (scripts/check-agent-workflow.mjs).`);
     }
   }
 
@@ -105,7 +135,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.error(errors.join('\n'));
       process.exitCode = 1;
     } else {
-      console.log('Đạt: khai báo 5 skill, liên kết file, tên script, symlink skill, lệnh OpenCode và cấu hình khớp giữa Claude/OpenCode.');
+      console.log(`Đạt: khai báo ${skillNames.length} skill, hướng dẫn bắt buộc, liên kết file, tên script, symlink skill, lệnh OpenCode và cấu hình khớp giữa Claude/OpenCode.`);
     }
   } catch (error) {
     console.error(`Không kiểm tra được quy trình: ${error.message}`);

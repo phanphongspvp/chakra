@@ -1,5 +1,5 @@
 ---
-description: Triển khai issue đã chọn (skill chakra-deliver-issue)
+description: Triển khai issue đã chọn, đối chiếu quyết định đã gộp (skill chakra-deliver-issue)
 ---
 Dùng công cụ `skill` để nạp skill `chakra-deliver-issue`, rồi thực hiện đúng quy trình trong skill đó.
 

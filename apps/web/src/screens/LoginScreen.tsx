@@ -16,6 +16,7 @@ export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogou
   const { t } = useI18n();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,8 +44,16 @@ export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogou
             <input id="username" name="username" autoComplete="username" required minLength={3} maxLength={32}
               value={username} onChange={(event) => setUsername(event.target.value)} disabled={busy} />
             <label htmlFor="password">{t('login.password')}</label>
-            <input id="password" name="password" type="password" autoComplete="current-password" required minLength={15} maxLength={128}
-              value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} />
+            <div className="password-field">
+              <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password"
+                required minLength={15} maxLength={128}
+                value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} />
+              <button type="button" className="password-toggle" aria-pressed={showPassword}
+                aria-label={t(showPassword ? 'login.hidePassword' : 'login.showPassword')}
+                disabled={busy} onClick={() => setShowPassword((value) => !value)}>
+                {t(showPassword ? 'login.hide' : 'login.show')}
+              </button>
+            </div>
             <button className="button button-primary button-wide" type="submit" disabled={busy}>
               {busy ? t('login.submitting') : t('login.submit')}
             </button>
@@ -59,6 +68,11 @@ export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogou
           )}
 
           <p className="meta">{t('login.note')}</p>
+
+          <div className="auth-support">
+            <p className="auth-support-title">{t('login.supportTitle')}</p>
+            <p className="meta">{t('login.supportBody')}</p>
+          </div>
         </section>
       </main>
 

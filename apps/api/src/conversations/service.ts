@@ -1,6 +1,8 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
-import { conversationSchema, conversationSummarySchema, turnSchema, type SendTurn } from '@companion/shared';
+import {
+  conversationSchema, conversationSummarySchema, dailyTopicResponseSchema, topicById, dailyTopicId, turnSchema, type SendTurn,
+} from '@companion/shared';
 import { buildContext } from './context.js';
 import { createLlm, type Llm } from './llm.js';
 import { ProviderError } from './provider.js';
@@ -11,7 +13,7 @@ import { SttError, type AudioMimeType } from '../stt/provider.js';
 import { markSttUsage, reserveSttUsage, sttUsageStatus } from '../stt/usage.js';
 import { createTts, type Tts } from '../tts/tts.js';
 import { TtsError } from '../tts/provider.js';
-import { markTtsUsage, expireTtsUsage, reserveTtsUsage, ttsUsageRow } from '../tts/usage.js';
+import { markTtsUsage, expireTtsUsage, reserveTtsUsage, ttsUsageRow, type TtsUsageRow } from '../tts/usage.js';
 
 export class ConversationError extends Error {
   constructor(public statusCode: number, message = 'Không thể xử lý buổi hội thoại.') { super(message); }
@@ -32,6 +34,35 @@ export function speechText(answer: string, maxChars: number) {
   const cut = text.slice(0, maxChars);
   const boundary = cut.search(/\s+\S*$/);
   return (boundary > 0 ? cut.slice(0, boundary) : cut).trim();
+}
+
+// Chỉ dùng lại file còn hạn: file đã bị dọn hoặc hết hạn thì phải tạo lại.
+function reusableSpeechFile(usage: TtsUsageRow | undefined) {
+  if (usage?.status === 'done' && usage.file_name && usage.expires_at && usage.expires_at.getTime() > Date.now()) {
+    return usage.file_name;
+  }
+  return undefined;
+}
+
+// Giữ chỗ còn mới thì chờ; kết quả chưa xác định thì không gọi lại để tránh tính phí hai lần.
+function assertSpeechUsageIdle(usage: TtsUsageRow | undefined, staleBefore: Date) {
+  if (usage?.status === 'reserved' && usage.reserved_at.getTime() > staleBefore.getTime()) {
+    throw new ConversationError(409, 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.');
+  }
+  if (usage?.status === 'unknown') {
+    throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh cho lượt này chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');
+  }
+}
+
+// Giữ chỗ thất bại: lượt khác vừa giữ chỗ/kết thúc trong lúc chờ khóa, hoặc đã hết hạn mức.
+function throwSpeechReserveFailure(current: TtsUsageRow | undefined): never {
+  if (current?.status === 'reserved' || current?.status === 'done') {
+    throw new ConversationError(409, 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.');
+  }
+  if (current?.status === 'unknown') {
+    throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh cho lượt này chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');
+  }
+  throw new ConversationError(429, 'Đã hết hạn mức tạo giọng nói. Hãy đọc câu trả lời bằng văn bản và thử lại sau.');
 }
 
 // Mỗi lượt gửi/ghi âm giữ một kết nối suốt lúc chờ khóa buổi và chờ nhà cung cấp. Pool chỉ có 5 kết nối nên giới hạn
@@ -81,36 +112,51 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
   }
 
   async function list(userId: string) {
-    const result = await database.query<{ id: string; created_at: Date }>(
-      'SELECT id, created_at FROM conversations WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]);
-    return result.rows.map((row) => conversationSummarySchema.parse({ id: row.id, createdAt: row.created_at.toISOString() }));
+    const result = await database.query<{ id: string; created_at: Date; topic: string | null; topic_title: string | null }>(
+      'SELECT id, created_at, topic, topic_title FROM conversations WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]);
+    return result.rows.map((row) => conversationSummarySchema.parse({
+      id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, topicTitle: row.topic_title,
+    }));
   }
 
-  async function create(userId: string) {
-    const result = await database.query<{ id: string; created_at: Date }>(
-      'INSERT INTO conversations (user_id) VALUES ($1) RETURNING id, created_at', [userId]);
+  async function create(userId: string, topicId: string) {
+    // Danh sách chủ đề là nguồn tiêu đề tại thời điểm tạo; lưu lại để lịch sử không phụ thuộc danh sách sau này.
+    const topicTitle = topicById(topicId)?.title ?? null;
+    const result = await database.query<{ id: string; created_at: Date; topic: string | null; topic_title: string | null }>(
+      'INSERT INTO conversations (user_id, topic, topic_title) VALUES ($1, $2, $3) RETURNING id, created_at, topic, topic_title',
+      [userId, topicId, topicTitle]);
     const row = result.rows[0]!;
-    return conversationSummarySchema.parse({ id: row.id, createdAt: row.created_at.toISOString() });
+    return conversationSummarySchema.parse({
+      id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, topicTitle: row.topic_title,
+    });
+  }
+
+  // Chủ đề gợi ý hôm nay tính từ người dùng và ngày UTC; không gọi AI, không cần lưu trạng thái.
+  function topicToday(userId: string, now = new Date()) {
+    const date = now.toISOString().slice(0, 10);
+    return dailyTopicResponseSchema.parse({ date, topicId: dailyTopicId(userId, date) });
   }
 
   async function read(userId: string, sessionId: string) {
-    const result = await database.query<{ id: string; created_at: Date; turns: unknown }>(
-      `SELECT c.id, c.created_at, COALESCE(
+    const result = await database.query<{ id: string; created_at: Date; topic: string | null; topic_title: string | null; turns: unknown }>(
+      `SELECT c.id, c.created_at, c.topic, c.topic_title, COALESCE(
         (SELECT json_agg(json_build_object('turnId', t.turn_id, 'input', t.input, 'status', t.status, 'answer', t.answer) ORDER BY t.position)
          FROM conversation_turns t WHERE t.session_id = c.id), '[]') AS turns
        FROM conversations c WHERE c.id = $1 AND c.user_id = $2`, [sessionId, userId]);
     const row = result.rows[0];
     if (!row) throw new ConversationError(404);
-    return conversationSchema.parse({ id: row.id, createdAt: row.created_at.toISOString(), turns: row.turns });
+    return conversationSchema.parse({
+      id: row.id, createdAt: row.created_at.toISOString(), topic: row.topic, topicTitle: row.topic_title, turns: row.turns,
+    });
   }
 
   // Gọi nhà cung cấp ngoài mọi giao dịch. Không bao giờ tự thử lại: lỗi không rõ kết quả → 'unknown'.
-  async function callProvider(messages: Parameters<typeof provider.reply>[0], reserved: number): Promise<Outcome> {
+  async function callProvider(messages: Parameters<typeof provider.reply>[0], systemPrompt: string, reserved: number): Promise<Outcome> {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const reply = await Promise.race([
-        provider.reply(messages, controller.signal),
+        provider.reply(messages, controller.signal, systemPrompt),
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => { controller.abort(); reject(new Error('Hết thời gian chờ nhà cung cấp.')); }, config.timeoutMs);
         }),
@@ -137,7 +183,7 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
 
   async function sendLocked(client: PoolClient, userId: string, sessionId: string, request: SendTurn) {
     const prepared = await transact(client, async () => {
-      const owned = await client.query('SELECT id FROM conversations WHERE id = $1 AND user_id = $2', [sessionId, userId]);
+      const owned = await client.query<{ topic: string | null }>('SELECT topic FROM conversations WHERE id = $1 AND user_id = $2', [sessionId, userId]);
       if (!owned.rowCount) throw new ConversationError(404);
       const existing = (await client.query<TurnRow>(
         'SELECT turn_id, input, status, answer FROM conversation_turns WHERE session_id = $1 AND turn_id = $2',
@@ -160,15 +206,15 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
            SELECT input, answer, position FROM conversation_turns
            WHERE session_id = $1 AND status = 'replied' AND turn_id <> $2 ORDER BY position DESC LIMIT $3
          ) recent ORDER BY position`, [sessionId, request.turnId, config.contextTurns]);
-      const context = buildContext(history.rows, request.input, config);
+      const context = buildContext(history.rows, request.input, config, topicById(owned.rows[0]!.topic));
       const reserved = context.inputTokens + config.maxOutputTokens;
       const usageId = await reserveUsage(client, { userId, sessionId, turnId: request.turnId }, reserved, config);
       if (!usageId) throw new ConversationError(429, 'Đã hết hạn mức sử dụng AI. Hãy thử lại sau.');
-      return { messages: context.messages, reserved, usageId };
+      return { messages: context.messages, systemPrompt: context.systemPrompt, reserved, usageId };
     });
     if ('turn' in prepared) return prepared.turn;
 
-    const outcome = await callProvider(prepared.messages, prepared.reserved);
+    const outcome = await callProvider(prepared.messages, prepared.systemPrompt, prepared.reserved);
     const turn = turnSchema.parse({ ...request, status: outcome.status, answer: outcome.status === 'replied' ? outcome.answer : null });
     // Nếu bước này lỗi, giữ chỗ vẫn chưa chốt nên gửi lại sẽ thành 'unknown' thay vì gọi lần hai.
     await transact(client, async () => {
@@ -203,28 +249,54 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
     }
   }
 
+  function validateAudio(audio: Buffer, mimeType: AudioMimeType) {
+    if (audio.length === 0) throw new ConversationError(400, 'Âm thanh rỗng. Hãy ghi âm lại.');
+    if (audio.length > allowedBytes) throw new ConversationError(413, 'Âm thanh quá lớn. Hãy ghi đoạn ngắn hơn.');
+    if (!hasAudioSignature(audio, mimeType)) throw new ConversationError(400, 'Tệp âm thanh không hợp lệ hoặc không khớp định dạng.');
+  }
+
+  // Kiểm tra chủ sở hữu, lượt đã có và giữ chỗ trước khi gọi STT: mọi bước nằm trong một giao dịch ngắn.
+  async function prepareTranscription(client: PoolClient, userId: string, sessionId: string, request: { turnId: string; audio: Buffer }, signal?: AbortSignal) {
+    const owned = await client.query('SELECT id FROM conversations WHERE id = $1 AND user_id = $2', [sessionId, userId]);
+    if (!owned.rowCount) throw new ConversationError(404);
+    const existing = (await client.query<TurnRow>(
+      'SELECT turn_id, input, status, answer FROM conversation_turns WHERE session_id = $1 AND turn_id = $2',
+      [sessionId, request.turnId])).rows[0];
+    if (existing) return { turn: toTurn(existing) };
+
+    // Lượt đã có giữ chỗ nghĩa là lần gọi trước đang chạy hoặc tiến trình đã dừng: không gọi STT lần hai.
+    const usage = await sttUsageStatus(client, sessionId, request.turnId);
+    if (usage && usage !== 'failed') throw new ConversationError(409, 'Lượt ghi âm này đã hoặc đang được xử lý. Hãy ghi một lượt mới.');
+    // Trình duyệt đã ngắt kết nối trong lúc chờ slot/khóa: không giữ chỗ, không gọi STT; gửi lại cùng lượt vẫn được.
+    if (signal?.aborted) throw new ConversationError(503, 'Yêu cầu đã bị hủy. Hãy gửi lại bản ghi.');
+    const reserved = await reserveSttUsage(client, { userId, sessionId, turnId: request.turnId }, request.audio.length, stt.config);
+    if (!reserved) throw new ConversationError(429, 'Đã hết hạn mức nhận dạng giọng nói. Hãy thử lại sau.');
+    return { reserved: true as const };
+  }
+
+  // Ghi nhận lượt lỗi và đổi lỗi của nhà cung cấp thành phản hồi cho người dùng; luôn kết thúc bằng lỗi.
+  async function failTranscription(client: PoolClient, sessionId: string, turnId: string, error: unknown, signal?: AbortSignal): Promise<never> {
+    const aborted = signal?.aborted ?? false;
+    if (error instanceof SttError) {
+      const status = error.kind === 'rejected' ? 'failed' : 'unknown';
+      log.warn({ stt: { reason: error.kind, status: error.status } }, 'Nhà cung cấp nhận dạng giọng nói không trả kết quả dùng được.');
+      await markStt(client, sessionId, turnId, status);
+      // 429 của Gemini là giới hạn tần suất/hạn mức, không phải âm thanh sai; cho thử lại sau và báo đúng loại.
+      if (status === 'failed' && error.status === 429) throw new ConversationError(429, 'Gemini đang giới hạn tần suất nhận dạng. Hãy chờ một phút rồi thử lại.');
+      if (status === 'failed') throw new ConversationError(422, 'Không nhận dạng được âm thanh. Hãy ghi âm lại.');
+      // Đã xử lý (có thể đã tính phí) nhưng không có lời nói: không gọi lại lượt này, báo người dùng ghi lại.
+      if (error.kind === 'empty') throw new ConversationError(422, 'Không nghe thấy lời nói. Hãy ghi âm lại.');
+      throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã xử lý âm thanh chưa. Hãy ghi một lượt mới.');
+    }
+    log.warn({ stt: { reason: error instanceof SttTimeout ? 'timeout' : aborted ? 'cancelled' : 'error' } }, 'Không rõ nhà cung cấp nhận dạng giọng nói đã xử lý chưa.');
+    await markStt(client, sessionId, turnId, 'unknown');
+    throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã xử lý âm thanh chưa. Hãy ghi một lượt mới.');
+  }
+
   async function transcribeLocked(client: PoolClient, userId: string, sessionId: string, request: { turnId: string; audio: Buffer; mimeType: AudioMimeType }, signal?: AbortSignal) {
-    if (request.audio.length === 0) throw new ConversationError(400, 'Âm thanh rỗng. Hãy ghi âm lại.');
-    if (request.audio.length > allowedBytes) throw new ConversationError(413, 'Âm thanh quá lớn. Hãy ghi đoạn ngắn hơn.');
-    if (!hasAudioSignature(request.audio, request.mimeType)) throw new ConversationError(400, 'Tệp âm thanh không hợp lệ hoặc không khớp định dạng.');
+    validateAudio(request.audio, request.mimeType);
 
-    const prepared: { turn: ReturnType<typeof toTurn> } | { reserved: true } = await transact(client, async () => {
-      const owned = await client.query('SELECT id FROM conversations WHERE id = $1 AND user_id = $2', [sessionId, userId]);
-      if (!owned.rowCount) throw new ConversationError(404);
-      const existing = (await client.query<TurnRow>(
-        'SELECT turn_id, input, status, answer FROM conversation_turns WHERE session_id = $1 AND turn_id = $2',
-        [sessionId, request.turnId])).rows[0];
-      if (existing) return { turn: toTurn(existing) };
-
-      // Lượt đã có giữ chỗ nghĩa là lần gọi trước đang chạy hoặc tiến trình đã dừng: không gọi STT lần hai.
-      const usage = await sttUsageStatus(client, sessionId, request.turnId);
-      if (usage && usage !== 'failed') throw new ConversationError(409, 'Lượt ghi âm này đã hoặc đang được xử lý. Hãy ghi một lượt mới.');
-      // Trình duyệt đã ngắt kết nối trong lúc chờ slot/khóa: không giữ chỗ, không gọi STT; gửi lại cùng lượt vẫn được.
-      if (signal?.aborted) throw new ConversationError(503, 'Yêu cầu đã bị hủy. Hãy gửi lại bản ghi.');
-      const reserved = await reserveSttUsage(client, { userId, sessionId, turnId: request.turnId }, request.audio.length, stt.config);
-      if (!reserved) throw new ConversationError(429, 'Đã hết hạn mức nhận dạng giọng nói. Hãy thử lại sau.');
-      return { reserved: true };
-    });
+    const prepared = await transact(client, () => prepareTranscription(client, userId, sessionId, request, signal));
     if ('turn' in prepared) {
       // Đã chép lời nhưng chưa có câu trả lời (tiến trình dừng giữa chừng): chỉ gọi LLM, không gọi lại STT.
       if (prepared.turn.status === 'transcribed') return sendLocked(client, userId, sessionId, { turnId: request.turnId, input: prepared.turn.input });
@@ -243,21 +315,7 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
     try {
       transcript = (await callStt(file, request.mimeType, signal) ?? '').replaceAll('\u0000', '').trim();
     } catch (error) {
-      const aborted = signal?.aborted ?? false;
-      if (error instanceof SttError) {
-        const status = error.kind === 'rejected' ? 'failed' : 'unknown';
-        log.warn({ stt: { reason: error.kind, status: error.status } }, 'Nhà cung cấp nhận dạng giọng nói không trả kết quả dùng được.');
-        await markStt(client, sessionId, request.turnId, status);
-        // 429 của Gemini là giới hạn tần suất/hạn mức, không phải âm thanh sai; cho thử lại sau và báo đúng loại.
-        if (status === 'failed' && error.status === 429) throw new ConversationError(429, 'Gemini đang giới hạn tần suất nhận dạng. Hãy chờ một phút rồi thử lại.');
-        if (status === 'failed') throw new ConversationError(422, 'Không nhận dạng được âm thanh. Hãy ghi âm lại.');
-        // Đã xử lý (có thể đã tính phí) nhưng không có lời nói: không gọi lại lượt này, báo người dùng ghi lại.
-        if (error.kind === 'empty') throw new ConversationError(422, 'Không nghe thấy lời nói. Hãy ghi âm lại.');
-        throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã xử lý âm thanh chưa. Hãy ghi một lượt mới.');
-      }
-      log.warn({ stt: { reason: error instanceof SttTimeout ? 'timeout' : aborted ? 'cancelled' : 'error' } }, 'Không rõ nhà cung cấp nhận dạng giọng nói đã xử lý chưa.');
-      await markStt(client, sessionId, request.turnId, 'unknown');
-      throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã xử lý âm thanh chưa. Hãy ghi một lượt mới.');
+      return failTranscription(client, sessionId, request.turnId, error, signal);
     } finally {
       await stt.tempStore.remove(file);
     }
@@ -385,6 +443,25 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
     })).catch(() => undefined);
   }
 
+  // Kiểm tra lượt và giữ chỗ tạo giọng nói trong một giao dịch ngắn; trả về file còn hạn hoặc nội dung cần đọc.
+  async function prepareSpeech(client: PoolClient, userId: string, sessionId: string, turnId: string, signal: AbortSignal | undefined, staleBefore: Date) {
+    const turn = (await client.query<{ status: string; answer: string | null }>(
+      `SELECT t.status, t.answer FROM conversation_turns t JOIN conversations c ON c.id = t.session_id
+       WHERE t.session_id = $1 AND t.turn_id = $2 AND c.user_id = $3`, [sessionId, turnId, userId])).rows[0];
+    if (!turn) throw new ConversationError(404);
+    if (turn.status !== 'replied' || !turn.answer) throw new ConversationError(409, 'Lượt này chưa có câu trả lời để đọc.');
+    const usage = await ttsUsageRow(client, sessionId, turnId);
+    const fileName = reusableSpeechFile(usage);
+    if (fileName) return { fileName };
+    assertSpeechUsageIdle(usage, staleBefore);
+    // Trình duyệt đã đóng kết nối trước khi giữ chỗ: không phát sinh phí.
+    if (signal?.aborted) throw new ConversationError(503, 'Yêu cầu đã bị hủy. Hãy bấm Phát lại.');
+    const text = speechText(turn.answer, tts.config.maxChars);
+    const reserved = await reserveTtsUsage(client, { userId, sessionId, turnId }, text.length, tts.config, staleBefore);
+    if (!reserved) throwSpeechReserveFailure(await ttsUsageRow(client, sessionId, turnId));
+    return { text };
+  }
+
   // Tạo giọng nói cho câu trả lời đã lưu: không gọi lại STT/LLM, không tạo lượt mới.
   async function speech(userId: string, sessionId: string, turnId: string, signal?: AbortSignal) {
     // Giữ chỗ quá lâu nghĩa là tiến trình đã dừng giữa chừng: cho tạo lại thay vì khóa lượt đọc vĩnh viễn.
@@ -392,40 +469,7 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
     const client = await database.connect();
     let prepared: { fileName: string } | { text: string };
     try {
-      prepared = await transact(client, async () => {
-        const turn = (await client.query<{ status: string; answer: string | null }>(
-          `SELECT t.status, t.answer FROM conversation_turns t JOIN conversations c ON c.id = t.session_id
-           WHERE t.session_id = $1 AND t.turn_id = $2 AND c.user_id = $3`, [sessionId, turnId, userId])).rows[0];
-        if (!turn) throw new ConversationError(404);
-        if (turn.status !== 'replied' || !turn.answer) throw new ConversationError(409, 'Lượt này chưa có câu trả lời để đọc.');
-        const usage = await ttsUsageRow(client, sessionId, turnId);
-        if (usage?.status === 'done' && usage.file_name && usage.expires_at && usage.expires_at.getTime() > Date.now()) {
-          return { fileName: usage.file_name };
-        }
-        if (usage?.status === 'reserved' && usage.reserved_at.getTime() > staleBefore.getTime()) {
-          throw new ConversationError(409, 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.');
-        }
-        // Kết quả trước đó chưa xác định: không gọi lại để tránh tính phí hai lần.
-        if (usage?.status === 'unknown') {
-          throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh cho lượt này chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');
-        }
-        // Trình duyệt đã đóng kết nối trước khi giữ chỗ: không phát sinh phí.
-        if (signal?.aborted) throw new ConversationError(503, 'Yêu cầu đã bị hủy. Hãy bấm Phát lại.');
-        const text = speechText(turn.answer, tts.config.maxChars);
-        const reserved = await reserveTtsUsage(client, { userId, sessionId, turnId }, text.length, tts.config, staleBefore);
-        if (!reserved) {
-          // Lượt khác vừa giữ chỗ/kết thúc trong lúc ta chờ khóa, hoặc đã hết hạn mức.
-          const current = await ttsUsageRow(client, sessionId, turnId);
-          if (current?.status === 'reserved' || current?.status === 'done') {
-            throw new ConversationError(409, 'Đang tạo giọng nói cho lượt này. Hãy chờ một chút rồi bấm Phát lại.');
-          }
-          if (current?.status === 'unknown') {
-            throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh cho lượt này chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');
-          }
-          throw new ConversationError(429, 'Đã hết hạn mức tạo giọng nói. Hãy đọc câu trả lời bằng văn bản và thử lại sau.');
-        }
-        return { text };
-      });
+      prepared = await transact(client, () => prepareSpeech(client, userId, sessionId, turnId, signal, staleBefore));
     } finally {
       client.release();
     }
@@ -474,5 +518,5 @@ export function conversationService(database: Pool, log: FastifyBaseLogger, deps
     return { wav: outcome.wav, cached: false };
   }
 
-  return { list, create, read, send, transcribe, speech };
+  return { list, create, read, topicToday, send, transcribe, speech };
 }

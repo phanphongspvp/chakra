@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
 import { BottomNav } from '../components/BottomNav';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -7,6 +7,8 @@ import { LoginScreen } from '../screens/LoginScreen';
 import { PracticeScreen } from '../screens/PracticeScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { useSession } from '../hooks/useSession';
+import { useTopicSuggestion } from '../hooks/useTopicSuggestion';
+import { createConversation } from '../lib/conversations';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { useI18n } from '../i18n/useI18n';
 import type { Screen } from './navigation';
@@ -24,6 +26,18 @@ function AppContent() {
   const session = useSession();
   const [screen, setScreen] = useState<Screen>('home');
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const shownScreen = useRef<Screen>(screen);
+  const topics = useTopicSuggestion(!session.checking && session.session !== null);
+
+  // Đổi màn hình bằng state nên trình duyệt không tự chuyển focus như khi mở trang mới.
+  // Đưa focus vào vùng nội dung để bàn phím và trình đọc màn hình bắt đầu từ trang mới.
+  // Bỏ qua lần tải đầu để không cướp focus khi người dùng chưa điều hướng.
+  useEffect(() => {
+    if (shownScreen.current === screen) return;
+    shownScreen.current = screen;
+    mainRef.current?.focus();
+  }, [screen]);
 
   // Đăng xuất hoặc phiên hết hạn: lần đăng nhập sau bắt đầu từ Trang chủ.
   // Bỏ qua lúc đang kiểm tra lại phiên để không đổi màn hình khi quay lại tab.
@@ -59,19 +73,36 @@ function AppContent() {
     setScreen('practice');
   };
 
+  // Bắt đầu buổi mới với chủ đề đang chọn; lỗi được màn hình Trang chủ báo và cho thử lại.
+  const startPractice = async (topicId: string) => {
+    const created = await createConversation(new AbortController().signal, topicId);
+    setConversationId(created.id);
+    setScreen('practice');
+  };
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <AppHeader current={screen} username={session.session.user.username} />
-      <main id="main-content" className="app-main" tabIndex={-1}>
+      <main id="main-content" ref={mainRef} className="app-main" tabIndex={-1}>
         {screen === 'home' && (
           <HomeScreen
             username={session.session.user.username}
-            onStartPractice={() => openPractice(null)}
+            topic={topics.topic}
+            topicState={topics.state}
+            onRotateTopic={topics.rotate}
+            onReloadTopic={topics.reload}
+            onStartPractice={startPractice}
             onOpenSession={openPractice}
           />
         )}
-        {screen === 'practice' && <PracticeScreen initialConversationId={conversationId} />}
+        {screen === 'practice' && (
+          <PracticeScreen
+            initialConversationId={conversationId}
+            // Chưa có gợi ý hôm nay thì chưa cho tạo buổi mới thay vì tự chọn chủ đề khác.
+            newSessionTopicId={topics.topic?.id ?? null}
+          />
+        )}
         {screen === 'history' && (
           <HistoryScreen
             onOpenSession={openPractice}

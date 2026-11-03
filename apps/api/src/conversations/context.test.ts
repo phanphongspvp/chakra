@@ -45,4 +45,22 @@ describe('bộ tạo ngữ cảnh', () => {
     expect(estimateTokens('')).toBe(0);
     expect(estimateTokens('abcd')).toBe(2);
   });
+
+  it('chủ đề hôm nay đi vào chỉ dẫn gửi LLM và được tính trong ngân sách token', () => {
+    const topic = { title: 'Ordering coffee', description: 'Practise polite requests and simple choices at a café.' };
+    const value = buildContext([turn(1)], 'Now', limits, topic);
+    expect(value.systemPrompt).toMatch(/A1-A2/);
+    expect(value.systemPrompt).toContain('Ordering coffee');
+    expect(value.systemPrompt).toContain('polite requests');
+    // Chỉ dẫn dài hơn thì ngân sách cho lịch sử ngắn lại nhưng tổng vẫn trong giới hạn.
+    expect(value.inputTokens).toBeGreaterThan(buildContext([turn(1)], 'Now', limits).inputTokens);
+    expect(value.inputTokens).toBeLessThanOrEqual(limits.maxInputTokens);
+    expect(value.messages.at(-1)).toEqual({ role: 'user', content: 'Now' });
+  });
+
+  it('không có chủ đề thì giữ nguyên chỉ dẫn gốc; chỉ dẫn chủ đề được cắt theo giới hạn', () => {
+    expect(buildContext([], 'Now', limits).systemPrompt).toBe(SYSTEM_PROMPT);
+    const long = buildContext([], 'Now', limits, { title: 'a'.repeat(300), description: 'b'.repeat(500) });
+    expect(long.systemPrompt.length).toBeLessThan(SYSTEM_PROMPT.length + 400);
+  });
 });

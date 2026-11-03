@@ -19,12 +19,15 @@ GitHub issue là nơi duy nhất lưu yêu cầu, trạng thái và bằng chứ
 
 ## Cài và dùng skill
 
-Clone repo, cài công cụ theo [README](../../README.md), mở phiên Codex mới tại repo. Năm skill được quản lý phiên bản trong `.agents/skills/`, không cần sao chép vào cấu hình cá nhân. Nếu chưa nhận diện skill mới, mở lại phiên; đọc trực tiếp `SKILL.md` không thay thế bằng chứng tự nhận diện.
+Clone repo, cài công cụ theo [README](../../README.md), mở phiên Codex mới tại repo. Tám skill được quản lý phiên bản trong `.agents/skills/`, không cần sao chép vào cấu hình cá nhân. Nếu chưa nhận diện skill mới, mở lại phiên; đọc trực tiếp `SKILL.md` không thay thế bằng chứng tự nhận diện.
 
-- `$chakra-deliver-issue`: triển khai issue đã chọn, theo điểm dừng người dùng yêu cầu.
+- [`$chakra-shape-issue`](../../.agents/skills/chakra-shape-issue/SKILL.md): làm rõ mục tiêu, phương án và tiêu chí nghiệm thu trước khi triển khai.
+- `$chakra-deliver-issue`: triển khai issue đã chọn, đối chiếu quyết định đã gộp, theo điểm dừng người dùng yêu cầu.
 - `$chakra-fix-bug`: tái hiện, tìm nguyên nhân, sửa và kiểm tra trước/sau.
-- `$chakra-verify-change`: chạy kiểm chứng và chuẩn bị bằng chứng.
-- `$chakra-github-delivery`: chuẩn bị nhánh, bàn giao PR theo quyền đã có và cập nhật issue cuối.
+- [`$chakra-systematic-debug`](../../.agents/skills/chakra-systematic-debug/SKILL.md): tìm nguyên nhân gốc trước khi sửa lỗi, kiểm thử hoặc hành vi bất thường.
+- `$chakra-verify-change`: chạy kiểm chứng, quét bảo mật/quyền riêng tư, checklist UI và chuẩn bị bằng chứng.
+- `$chakra-github-delivery`: chuẩn bị nhánh, bàn giao PR theo quyền đã có, xử lý feedback review và cập nhật issue cuối.
 - [`$chakra-code-review`](../../.agents/skills/chakra-code-review/SKILL.md): review thay đổi Git bằng `ocr delegate` (OCR chọn file và quy tắc, agent tự review); cần CLI `ocr`, không cần cấu hình nhà cung cấp LLM.
+- [`$chakra-writing-skills`](../../.agents/skills/chakra-writing-skills/SKILL.md): viết/sửa skill theo vòng kiểm chứng hành vi.
 
-Chạy `pnpm check:agents` để kiểm tra khai báo năm skill, liên kết file nội bộ, tên script trong hướng dẫn, lệnh OpenCode của từng skill và cấu hình khớp giữa Claude Code/OpenCode (quyền `ask`/`deny`, quy tắc, `cc-safety-net`, hook lint dùng chung). Công cụ hỗ trợ frontmatter một dòng (`name`, `description`), đường dẫn liên kết Markdown và lệnh `pnpm <script>`; không đánh giá hành vi agent, anchor hoặc đích web. Khi chạy thử, đối chiếu tình huống thành công/lỗi từ issue GitHub; bằng chứng cuối cũng lưu ở đó.
+Chạy `pnpm check:agents` để kiểm tra khai báo tám skill, hướng dẫn bắt buộc, liên kết file nội bộ, tên script trong hướng dẫn, lệnh OpenCode của từng skill, skill mới chưa khai báo và cấu hình khớp giữa Claude Code/OpenCode (quyền `ask`/`deny`, quy tắc, `cc-safety-net`, hook lint dùng chung). Công cụ hỗ trợ frontmatter một dòng (`name`, `description`), đường dẫn liên kết Markdown và lệnh `pnpm <script>`; không đánh giá hành vi agent, anchor hoặc đích web. Khi chạy thử, đối chiếu tình huống thành công/lỗi từ issue GitHub; bằng chứng cuối cũng lưu ở đó.

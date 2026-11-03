@@ -21,11 +21,14 @@ Tại thư mục gốc của repo:
 
 ```bash
 pnpm install
+pnpm setup:hooks
 cp .env.example .env
 pnpm db:up
 pnpm db:migrate
 pnpm dev
 ```
+
+`pnpm setup:hooks` bật Git hook chung của repo cho bản clone hiện tại (xem [Chặn commit bằng Git hook](#chặn-commit-bằng-git-hook)). Chạy lại lệnh này sau khi clone repo mới; lệnh chỉ đổi cấu hình Git cục bộ, không ảnh hưởng người khác.
 
 `pnpm dev` biên dịch gói dữ liệu dùng chung, sau đó đồng thời chạy trình theo dõi thay đổi của gói này, API và Vite. Nhấn Ctrl+C để dừng.
 
@@ -109,6 +112,7 @@ pnpm build
 ```
 
 - **Lint:** kiểm tra quy tắc viết mã bằng ESLint ở các gói và file cấu hình gốc, gồm quy tắc về hướng nhập mã giữa các phần.
+- **Giới hạn mã nguồn:** với `apps/*/src` và `packages/*/src`, một file không quá **500 dòng** (không tính dòng trống và chú thích) và mỗi hàm không vượt **độ phức tạp 15**. File kiểm thử và thư mục `src/test` được miễn hai giới hạn này.
 - **Typecheck:** kiểm tra kiểu dữ liệu bằng TypeScript ở chế độ chặt, gồm cả mã kiểm thử và cấu hình Vite.
 - **Test:** kiểm thử schema dùng chung, API qua Fastify `inject` và trạng thái kết nối của giao diện với phản hồi giả lập. Không cần mở cổng mạng hay gọi AI thật.
 - **Test tích hợp:** chạy thêm `pnpm test:integration` với PostgreSQL đã chuẩn bị như trên. Lệnh này được CI bắt buộc chạy riêng; bốn lệnh gốc không thay thế kiểm thử tích hợp.
@@ -134,6 +138,15 @@ curl -i http://localhost:5173/api/health
 
 Kiểm tra trang ở chiều rộng máy tính và điện thoại. Để kiểm tra lỗi/phục hồi: dừng `pnpm dev`, chỉ chạy `pnpm --filter @companion/web dev`, tải lại trang, đăng nhập và mở **Hồ sơ** để xác nhận “API không khả dụng”. Ở cửa sổ dòng lệnh khác, chạy `pnpm --filter @companion/api dev`, bấm “Kiểm tra lại” và xác nhận “API đã kết nối”. Gói chung phải được biên dịch từ lần chạy lệnh gốc trước đó.
 
+## Chặn commit bằng Git hook
+
+`pnpm setup:hooks` đặt `core.hooksPath` trỏ tới `scripts/git-hooks`, nơi có hook `pre-commit` dùng chung cho cả dev và agent. Khi commit, hook chạy ESLint trên đúng các file `.ts`, `.tsx`, `.js`, `.mjs` đang staged; nếu còn lỗi lint, kể cả file quá 500 dòng hoặc hàm có độ phức tạp lớn hơn 15, commit bị dừng và log chỉ rõ file, dòng, quy tắc. Không có file TS/JS nào staged thì hook bỏ qua, nên commit tài liệu không bị chậm.
+
+- Hook lint nội dung file trên đĩa lúc commit. Nếu bạn staged một phần file bằng `git add -p`, phần chưa staged vẫn được kiểm tra.
+- `git commit --no-verify` bỏ qua hook; chỉ dùng khi thật cần, vì CI ở PR sẵn sàng review vẫn chạy `pnpm lint` trên toàn repo.
+- Hook không tự cài khi `pnpm install`; mỗi bản clone chạy `pnpm setup:hooks` một lần. Nếu hook không chạy, kiểm tra `git config core.hooksPath` trả về `scripts/git-hooks` và file `pre-commit` còn quyền thực thi.
+- Kiểm thử hook nằm ở `scripts/git-hooks/pre-commit.test.mjs`, chạy cùng `pnpm test` trong repo tạm nên không đụng lịch sử Git thật.
+
 ## Kiểm tra PR bằng GitHub Actions
 
 [Workflow kiểm tra PR](.github/workflows/ci.yml) chỉ chạy job khi PR vào `main` hoặc `release-prd` sẵn sàng review: khi mở PR thường, mở lại, chuyển từ nháp sang **Ready for review** hoặc cập nhật commit sau đó. Với PR nháp, job được đánh dấu **Skipped**, không cấp runner và không chạy các bước kiểm tra. Job **Quality checks** chạy trên runner Ubuntu 24.04 do GitHub cung cấp, dùng Node.js từ `.node-version` và pnpm từ `packageManager` trong `package.json`. Runner có sẵn `jq`; bước kiểm tra công cụ xác nhận cả ba công cụ trước khi cài phụ thuộc.
@@ -151,6 +164,16 @@ Workflow chỉ báo kết quả kiểm tra; cấu hình bắt buộc Checks trư
 Sau khi chạy migration và đăng nhập bằng tài khoản thử, dùng mục **Luyện hội thoại** để tạo buổi, gửi tin nhắn tiếng Anh và nhận phản hồi giả lập. Tải lại trang để mở buổi gần nhất hoặc chọn buổi cũ; khi gửi lỗi, dùng **Thử lại cùng lượt**. Không cần khóa API, không gọi dịch vụ có phí. Chỉ dùng dữ liệu giả khi sao lưu chưa sẵn sàng.
 
 Hợp đồng API, cơ chế chống trùng, phục hồi và giới hạn được mô tả trong [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
+
+## Chủ đề hằng ngày (CHAKRA-35)
+
+Sau khi đăng nhập, **Trang chủ** hiện một chủ đề gợi ý trong ngày (tĩnh, không gọi AI). Bấm **Đổi chủ đề** để xem chủ đề khác trong danh sách A1–B1 trước khi bắt đầu; bấm **Bắt đầu buổi** để tạo buổi học gắn với chủ đề đang chọn. Màn hình **Luyện tập** và **Lịch sử** hiện chủ đề của từng buổi. Buổi cũ chưa có chủ đề vẫn mở được và hiện “Không có chủ đề”.
+
+Danh sách chủ đề nằm trong `packages/shared/src/topics.ts` (8 chủ đề, tiêu đề/mô tả tiếng Anh). Chủ đề gợi ý được chọn ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, nên không cần lưu trạng thái và không gọi AI. Buổi học lưu mã chủ đề ở cột `conversations.topic` và tiêu đề tại thời điểm tạo ở `conversations.topic_title` (migration `apps/api/migrations/1792972800000_daily-topics.sql` và `1793068800000_daily-topic-title.sql`); hai cột cho phép `NULL` để giữ dữ liệu cũ. Tiêu đề đã lưu giúp lịch sử vẫn đúng khi danh sách chủ đề đổi tên hoặc bỏ chủ đề. Chạy `pnpm db:migrate` sau khi cập nhật.
+
+Backend trả chủ đề gợi ý qua `GET /topics/today`; tạo buổi bằng `POST /conversations` với `{ "topicId": "<mã chủ đề>" }`. Chủ đề được thêm vào chỉ dẫn hệ thống gửi LLM, có cắt độ dài và tính trong ngân sách token đầu vào; không đổi nhà cung cấp AI. Kiểm thử dùng nhà cung cấp giả lập, không gọi dịch vụ có phí. Hợp đồng chi tiết ở [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
+
+Chủ đề là nội dung luyện tiếng Anh nên không đi qua từ điển i18n; nhãn giao diện (“Chủ đề hôm nay”, “Đổi chủ đề”, “Bắt đầu buổi”) có đủ tiếng Việt và tiếng Anh. Gợi ý tăng dần, góp ý cuối buổi và lịch sử/tiến bộ vẫn thuộc issue khác.
 
 ### Dùng Gemini thay bản giả lập (CHAKRA-16)
 
@@ -197,7 +220,7 @@ Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm d
 
 Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
 
-Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
+Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, thẻ chủ đề, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi, chủ đề hôm nay), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
 
 **Ngôn ngữ UI:** mặc định tiếng Việt và có thể chuyển sang tiếng Anh cho toàn bộ nhãn, hướng dẫn và thông báo; nội dung luyện tập/hội thoại tiếng Anh giữ nguyên theo thiết kế bài học.
 
@@ -206,7 +229,7 @@ Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `sc
 | Hiện tại (trước #41) | Mockup Quiet Fluency | Việc đã làm trong #41 | Tính năng thuộc issue khác |
 | --- | --- | --- | --- |
 | Đăng nhập trong `AccountPanel` | `mockup/login_ai_speaking_companion` | Màn hình đăng nhập riêng, token, lỗi/đang xử lý | Không thêm chức năng mới |
-| Trang chủ gồm intro, health, hội thoại | `mockup/home_dashboard_ai_speaking_companion` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Chủ đề/goal/streak: #35 |
+| Trang chủ gồm intro, health, hội thoại | `mockup/home_dashboard_ai_speaking_companion` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Goal/streak/XP: ngoài phạm vi MVP |
 | `ConversationPanel` một thẻ lớn | `mockup/conversation_practice_ai_speaking_companion` | Bubble người học/AI, ghi âm, phát TTS, lỗi và thử lại | Gợi ý #36; kết thúc/góp ý #37 |
 | Chọn buổi bằng `<select>` | `mockup/conversation_history_ai_speaking_companion` | Màn hình Lịch sử dạng thẻ, trạng thái rỗng thật | Bộ lọc/ghi chú/tiến bộ #38 |
 | Không có điều hướng | Bottom nav bốn mục | State điều hướng, trạng thái active, giữ phiên | PWA #39 |
@@ -431,11 +454,11 @@ Hai app nhập `@companion/shared` qua tham chiếu `workspace:*`. Web và API k
 
 ## Quy trình agent trong repo
 
-Đọc [hướng dẫn chọn issue](docs/issues/README.md); công việc được chọn theo yêu cầu người dùng và theo dõi trực tiếp trên GitHub. Năm skill ở `.agents/skills/` hỗ trợ triển khai, sửa lỗi, kiểm chứng, bàn giao GitHub và [review bằng OCR](.agents/skills/chakra-code-review/SKILL.md); mở phiên Codex mới tại repo để nhận diện skill. Ví dụ: “Làm công việc đang được chọn và đã duyệt, đến bước tạo PR nháp”. Yêu cầu này cho phép commit/push/PR nháp trong phạm vi; yêu cầu chỉ triển khai không cho phép commit/push/PR.
+Đọc [hướng dẫn chọn issue](docs/issues/README.md); công việc được chọn theo yêu cầu người dùng và theo dõi trực tiếp trên GitHub. Tám skill ở `.agents/skills/` hỗ trợ định hình issue, triển khai (đối chiếu quyết định đã gộp), sửa lỗi, gỡ lỗi có hệ thống, kiểm chứng bảo mật/UI, bàn giao GitHub và xử lý feedback review, [review bằng OCR](.agents/skills/chakra-code-review/SKILL.md) và [viết/sửa skill](.agents/skills/chakra-writing-skills/SKILL.md); mở phiên Codex mới tại repo để nhận diện skill. Ví dụ: “Làm công việc đang được chọn và đã duyệt, đến bước tạo PR nháp”. Yêu cầu này cho phép commit/push/PR nháp trong phạm vi; yêu cầu chỉ triển khai không cho phép commit/push/PR.
 
 Cần Git, Codex và GitHub CLI (`gh`, đăng nhập bằng `gh auth login`) khi làm việc với GitHub. Lệnh `pnpm check:agents` cần thêm `jq` để đọc tên script theo quy ước repo; trên Ubuntu có thể cài `sudo apt install gh jq`. Không gửi token hoặc cấu hình cá nhân vào repo. Công cụ review của phiên được dùng lại, không bắt buộc cài hệ thống mới. Xem [GitHub #1](https://github.com/phanphongspvp/chakra/issues/1) để biết phạm vi và bằng chứng, [mẫu PR](.github/pull_request_template.md) để bàn giao.
 
-Claude Code và OpenCode dùng chung quy tắc và skill. Lint sau mỗi lần agent sửa file nằm ở `scripts/agent-hooks/lint-file.sh`; Claude gọi qua `.claude/hooks/lint-file.sh`, OpenCode 2.x gọi qua `.opencode/plugins/chakra-lint.js`. Cả hai bật `cc-safety-net` để chặn lệnh phá hủy dữ liệu; OpenCode cần khởi động lại sau khi đổi plugin. Khi thêm quyền `ask`/`deny` hoặc quy tắc trong `.claude/`, cập nhật `opencode.json` tương ứng; `pnpm check:agents` báo chỗ lệch. Hook `Stop` nhắc cập nhật issue hiện chỉ có ở Claude.
+Claude Code và OpenCode dùng chung quy tắc và skill. Lint sau mỗi lần agent sửa file nằm ở `scripts/agent-hooks/lint-file.sh`; Claude gọi qua `.claude/hooks/lint-file.sh`, OpenCode 2.x gọi qua `.opencode/plugins/chakra-lint.js`. Cả hai bật `cc-safety-net` để chặn lệnh phá hủy dữ liệu; OpenCode cần khởi động lại sau khi đổi plugin. Khi thêm quyền `ask`/`deny` hoặc quy tắc trong `.claude/`, cập nhật `opencode.json` tương ứng; `pnpm check:agents` báo chỗ lệch và thiếu hướng dẫn bắt buộc trong skill. Hook `Stop` nhắc cập nhật issue hiện chỉ có ở Claude.
 
 Không tạo bản issue, báo cáo công việc hoặc bản nháp PR bằng Markdown cục bộ. Theo [AGENTS.md](AGENTS.md), bắt buộc cập nhật kết quả lên issue ở bước cuối; trong lúc làm chỉ cập nhật GitHub khi người dùng yêu cầu.
 

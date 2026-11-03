@@ -28,8 +28,8 @@
   /* Typography */
   --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
   --font-body: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --text-display: 2.25rem;
-  --text-headline: 2rem;
+  --text-display: 1.75rem;
+  --text-headline: 1.75rem;
   --text-headline-sm: 1.375rem;
   --text-body-lg: 1.125rem;
   --text-body: 1rem;
@@ -66,7 +66,8 @@
   :root {
     --margin: 2rem;
     --gutter: 1.25rem;
-    --text-display: 2.5rem;
+    --text-display: 2rem;
+    --text-headline: 2rem;
   }
 }
 
@@ -74,7 +75,7 @@
   :root {
     --margin: 3rem;
     --gutter: 1.5rem;
-    --text-display: 3.25rem;
+    --text-display: 2.25rem;
     --text-headline: 2.25rem;
   }
 }
@@ -352,6 +353,7 @@ a {
   bottom: 0;
   left: 0;
   z-index: 30;
+  height: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background: rgba(246, 250, 252, 0.97);
   border-top: var(--border-hairline);
@@ -359,10 +361,12 @@ a {
 
 .app-nav-inner {
   display: flex;
+  align-items: center;
   justify-content: space-around;
+  height: 100%;
   max-width: 34rem;
   margin: 0 auto;
-  padding: var(--space-1) var(--space-2);
+  padding: 0 var(--space-2);
 }
 
 .nav-item {
@@ -395,18 +399,19 @@ a {
 .nav-icon {
   display: grid;
   place-items: center;
-}
-
-.nav-item-primary .nav-icon {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: var(--radius);
-  background: var(--color-primary-container);
-  color: var(--color-on-primary);
 }
 
-.nav-item-primary.is-active .nav-icon {
+/* Ô icon nền đậm là dấu hiệu mục đang mở; Luyện tập không tự nổi bật khi chưa mở. */
+.nav-item-primary .nav-icon {
+  color: var(--color-primary);
+}
+
+.nav-item.is-active .nav-icon {
   background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .nav-label {
@@ -473,15 +478,6 @@ a {
   background: var(--color-surface-container-low);
 }
 
-.button-on-dark {
-  background: var(--color-surface);
-  color: var(--color-primary);
-}
-
-.button-on-dark:hover:enabled {
-  background: var(--color-surface-container);
-}
-
 .button-wide {
   width: 100%;
 }
@@ -500,10 +496,6 @@ a {
 .button:focus-visible,
 .nav-item:focus-visible {
   outline-offset: 3px;
-}
-
-.hero-card .button-on-dark:focus-visible {
-  outline-color: var(--color-surface);
 }
 
 label {
@@ -590,11 +582,6 @@ select:disabled {
   height: 0.9rem;
 }
 
-.pill-on-dark {
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--color-on-primary);
-}
-
 .section {
   display: flex;
   flex-direction: column;
@@ -621,11 +608,10 @@ select:disabled {
   gap: var(--space-3);
   overflow: hidden;
   padding: var(--space-5);
+  border: var(--border-hairline);
   border-radius: var(--radius-lg);
-  background:
-    radial-gradient(circle at 92% 8%, rgba(210, 230, 234, 0.22), transparent 42%),
-    linear-gradient(145deg, var(--color-primary-container), var(--color-primary));
-  color: var(--color-on-primary);
+  background: var(--color-surface-container-lowest);
+  box-shadow: var(--shadow-ambient);
 }
 
 .hero-card h2 {
@@ -634,9 +620,32 @@ select:disabled {
 
 .hero-card p {
   max-width: 38rem;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--color-on-surface-variant);
   font-size: var(--text-body-sm);
   line-height: 1.6;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.topic-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hero-actions .button {
+  flex: 1 1 10rem;
+}
+
+.practice-topic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
 .empty-state {
@@ -743,13 +752,25 @@ select:disabled {
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-3);
+  padding: var(--space-4);
 }
 
 .history-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
+}
+
+.history-card-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+.history-card-head .pill {
+  margin-left: auto;
 }
 
 /* ---------- Đăng nhập ---------- */
@@ -797,7 +818,7 @@ select:disabled {
 }
 
 .auth-card h1 {
-  font-size: clamp(2rem, 8vw, 2.6rem);
+  font-size: clamp(1.75rem, 7vw, 2.6rem);
 }
 
 .auth-subtitle {
@@ -816,6 +837,55 @@ select:disabled {
 
 .auth-form .button {
   margin-top: var(--space-3);
+}
+
+.password-field {
+  position: relative;
+  display: flex;
+}
+
+.password-field input {
+  padding-right: 4.75rem;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-secondary);
+  font-size: var(--text-label);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transform: translateY(-50%);
+}
+
+.password-toggle:hover:enabled {
+  background: var(--color-surface-container-low);
+  color: var(--color-primary);
+}
+
+.auth-support {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: var(--space-3);
+  border: var(--border-hairline);
+  border-radius: var(--radius);
+  background: var(--color-surface-container-low);
+}
+
+.auth-support-title {
+  font-size: var(--text-body-sm);
+  font-weight: 600;
 }
 
 .auth-footer {
@@ -883,6 +953,9 @@ select:disabled {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  width: 100%;
+  max-width: var(--reading-width);
+  margin-inline: auto;
   min-width: 0;
 }
 
@@ -1050,9 +1123,24 @@ select:disabled {
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px dashed var(--color-outline-variant);
+  border: var(--border-hairline);
   border-radius: var(--radius-lg);
   background: var(--color-surface-container-lowest);
+}
+
+/* Cụm ghi âm và nhập chữ dính đáy, luôn nằm trong tầm tay khi mở màn luyện tập. */
+.practice-dock {
+  position: sticky;
+  z-index: 15;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-inline: calc(var(--margin) * -1);
+  padding: var(--space-2) var(--margin) var(--space-3);
+  border-top: var(--border-hairline);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-ambient);
 }
 
 .record-button {
@@ -1125,7 +1213,7 @@ select:disabled {
     font-size: 0.625rem;
   }
 
-  .nav-item-primary .nav-icon {
+  .nav-icon {
     width: 2.25rem;
     height: 2.25rem;
   }
