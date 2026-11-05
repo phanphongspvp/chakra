@@ -262,7 +262,7 @@ Trước khi làm theo mục này, PR của CHAKRA-25 phải đã được gộp
 
 Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu dùng user/đường dẫn khác (ví dụ `phongpv` và `/home/phongpv/chakra`), thay user trong lệnh và đặt `DEPLOY_USER`, `DEPLOY_PATH` tương ứng.
 
-1. Trỏ bản ghi DNS `A` của tên miền về IP VPS. Cài Docker Engine + Docker Compose v2.20 trở lên, `git`, `curl` và `flock`. Bật tường lửa chỉ cho 22, 80, 443: `ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`. Cổng 80 cần mở để Caddy lấy chứng chỉ. VPS 2 GB RAM có thể cần thêm swap và đủ đĩa cho build.
+1. Trỏ bản ghi DNS `A` của tên miền web về IP VPS. Nếu tên miền đi qua Cloudflare proxy, tạo thêm một bản ghi `A` **DNS only** (đám mây xám) cho host SSH, ví dụ `ssh.<tên-miền>`, cũng trỏ về IP VPS; không dùng hostname đang được proxy cho SSH vì Cloudflare không chuyển tiếp cổng 22 (xem [ADR-009](docs/decisions/ADR-009-cloudflare-proxy.md)). Cài Docker Engine + Docker Compose v2.20 trở lên, `git`, `curl` và `flock`. Bật tường lửa chỉ cho 22, 80, 443: `ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`. Khi dùng Cloudflare proxy, giới hạn 80/443 theo dải IP Cloudflare và 22 theo dải IP GitHub Actions nếu cấu hình được. Cổng 80 cần mở để Caddy lấy chứng chỉ. VPS 2 GB RAM có thể cần thêm swap và đủ đĩa cho build.
 2. Tạo nhánh `release-prd` trên GitHub từ `main`. Nếu tạo từ đúng commit mới nhất của `main`, hãy thêm một commit vào `main` sau đó để PR đầu tiên có nội dung; lần chạy đầu tiên khi vừa tạo nhánh có thể đỏ ở job `Verify release source` vì chưa có PR.
 3. Trên VPS, tạo user deploy riêng, cho vào nhóm `docker` (thành viên nhóm `docker` có quyền tương đương root, nên chỉ dùng user này để deploy). Nếu dùng user hiện có như `phongpv`, bỏ qua bước tạo và đặt `DEPLOY_USER` tương ứng:
 
@@ -347,7 +347,7 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
    sudo install -o deploy -g deploy -m 600 chakra-deploy.pub /home/deploy/.ssh/authorized_keys
    ```
 
-8. Ghim host key của VPS, đối chiếu fingerprint với VPS trước khi dùng, rồi thêm secret và biến đường dẫn:
+8. Ghim host key của VPS, đối chiếu fingerprint với VPS trước khi dùng, rồi thêm secret và biến đường dẫn. `DEPLOY_HOST` phải là hostname SSH (bản ghi DNS only), không phải hostname web đang được Cloudflare proxy:
 
    ```bash
    ssh-keyscan -t ed25519 <host> > known_hosts
@@ -382,6 +382,14 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
 Khi nghi ngờ lộ khóa: gỡ public key khỏi `authorized_keys` ngay, cập nhật secret mới, kiểm tra log/phiên SSH bất thường. Không commit private key hoặc đưa vào chat.
 
 **Phát hành:** mở PR từ `main` sang `release-prd`, chờ `Quality checks` đạt rồi gộp. Workflow `Deploy production` xác minh nguồn, chạy lại `Quality checks` trên đúng commit, SSH vào VPS và chạy `infra/scripts/deploy.sh --expect <commit>`; VPS fetch, kiểm tra đúng commit, build, cập nhật container và tự rollback nếu lỗi. Workflow chỉ xanh khi health check trên VPS đạt. Theo dõi bằng `gh run list --repo phanphongspvp/chakra --workflow deploy-production.yml` và xem log của job.
+
+**Khi tên miền đi qua Cloudflare proxy (CHAKRA-55):**
+
+- Giữ proxy (đám mây cam) cho tên miền web. Cloudflare chấm dứt TLS phía người dùng; Caddy vẫn cấp/gia hạn chứng chỉ Let's Encrypt cho đoạn Cloudflare → VPS. Đặt SSL/TLS ở chế độ **Full (strict)** để Cloudflare xác thực chứng chỉ gốc.
+- Tách hostname SSH: bản ghi `A` **DNS only** (đám mây xám) trỏ IP thật của VPS. Dùng hostname đó cho `DEPLOY_HOST` rồi tạo lại `DEPLOY_KNOWN_HOSTS`; Cloudflare không chuyển tiếp cổng 22 nên hostname đang proxy sẽ làm deploy lỗi `Network is unreachable`.
+- `infra/Caddyfile` tin dải IP Cloudflare qua `servers > trusted_proxies`; `compose.prod.yaml` thêm cùng dải đó vào `TRUST_PROXY`. Hai danh sách phải đồng bộ; nguồn dải IP: https://www.cloudflare.com/ips/.
+- 80/443 chỉ nên nhận dải IP Cloudflare; 22 chỉ nhận dải IP GitHub Actions.
+- Theo dõi gia hạn chứng chỉ sau khi bật proxy; nếu ACME bị WAF/bot protection chặn, cho phép đường `/.well-known/acme-challenge`.
 
 **Kiểm tra và quay lại thủ công trên VPS** (đăng nhập bằng user đã cấu hình, ví dụ `deploy`):
 
@@ -424,7 +432,7 @@ Vô hiệu hóa: thay `create ...` bằng `disable learner_a` (bỏ phần `prin
 - Trên VPS: tạo bot qua BotFather, tạo `$DEPLOY_PATH/monitor.env` (`chmod 600`) gồm `TELEGRAM_BOT_TOKEN=...` và `TELEGRAM_CHAT_ID=...`, rồi thêm cron cho user deploy: `*/5 * * * * /opt/chakra/infra/scripts/monitor.sh` (đổi đường dẫn nếu dùng `DEPLOY_PATH` khác). Script báo khi ổ đĩa đầy từ 85% hoặc một container không chạy/không khỏe; tin nhắn không chứa bí mật hay dữ liệu người dùng. Nếu sự cố kéo dài, tin nhắn lặp lại mỗi 5 phút.
 - Log container xoay vòng (3 file × 10 MB mỗi dịch vụ). API đã che cookie/header xác thực; không ghi mật khẩu, token.
 
-**Giới hạn:** một VPS là điểm lỗi duy nhất; build ảnh production ngay trên VPS 2 GB có thể chậm hoặc thiếu RAM, cần theo dõi và có thể thêm swap/ổ đĩa. Ảnh cũ tích lũy trên VPS; chỉ dọn khi còn giữ được bản rollback mong muốn. Sao lưu/khôi phục ngoài phạm vi issue này. Triển khai tự động phụ thuộc kết nối GitHub Actions → VPS và quyền đọc repo của VPS; khi một trong hai hỏng, dùng script trên VPS hoặc sửa quyền rồi chạy lại. API sau Caddy dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose) để giới hạn đăng nhập tính theo IP client thật; không đặt biến này cho môi trường không có proxy tin cậy.
+**Giới hạn:** một VPS là điểm lỗi duy nhất; build ảnh production ngay trên VPS 2 GB có thể chậm hoặc thiếu RAM, cần theo dõi và có thể thêm swap/ổ đĩa. Ảnh cũ tích lũy trên VPS; chỉ dọn khi còn giữ được bản rollback mong muốn. Sao lưu/khôi phục ngoài phạm vi issue này. Triển khai tự động phụ thuộc kết nối GitHub Actions → VPS và quyền đọc repo của VPS; khi một trong hai hỏng, dùng script trên VPS hoặc sửa quyền rồi chạy lại. API sau Caddy dùng `TRUST_PROXY` gồm mạng Docker cố định trong Compose (`172.29.0.0/24`) và dải IP Cloudflare để giới hạn đăng nhập tính theo IP client thật khi Cloudflare đứng trước; không đặt biến này cho môi trường không có proxy tin cậy. Xem [ADR-009](docs/decisions/ADR-009-cloudflare-proxy.md).
 
 ## Cấu trúc repo
 

@@ -4,6 +4,8 @@
 
 **Cập nhật CHAKRA-25:** phần triển khai thủ công qua SSH, nhánh production là `main`, việc publish ảnh khi gộp vào `main` và việc build/pull ảnh production qua GHCR được thay bằng mô hình nhánh `release-prd`, build Docker ngay trên VPS và triển khai tự động trong [ADR-008](ADR-008-automatic-production-deploy.md). File compose production chuyển từ `infra/compose.prod.yaml` sang `compose.prod.yaml` ở gốc repo. Các quyết định còn lại của ADR này vẫn giữ nguyên.
 
+**Cập nhật CHAKRA-55:** tên miền production đi qua Cloudflare proxy. Caddy và API phải tin dải IP Cloudflare để `TRUST_PROXY` vẫn tính giới hạn đăng nhập theo IP người dùng, và hostname SSH phải là bản ghi DNS only thay vì hostname đang được proxy. Chi tiết ở [ADR-009](ADR-009-cloudflare-proxy.md). Câu "Caddy ghi đè `X-Forwarded-For` bằng IP kết nối thật" ở dưới chỉ còn đúng khi không có proxy bên ngoài hoặc khi dải IP của proxy đó nằm trong `trusted_proxies`.
+
 ## Phương án
 
 - **Ảnh container:** hai ảnh, `chakra-api` (Node 24.7.0, chỉ phụ thuộc production, chạy bằng user `node`) và `chakra-web` (Caddy phục vụ web tĩnh đã build, kèm `Caddyfile`). GitHub Actions build khi gộp vào `main` và đẩy lên GHCR với thẻ cố định `sha-<commit>`; không dùng thẻ `latest` để quay lại bản cũ được rõ ràng. VPS RAM 2 GB chỉ `pull`. **(Đã thay thế bởi CHAKRA-25: VPS build ảnh tại chỗ, không dùng GHCR.)**

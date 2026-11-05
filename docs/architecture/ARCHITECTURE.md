@@ -6,8 +6,9 @@
 
 ```mermaid
 flowchart TB
-  User["PWA trên điện thoại/máy tính"] -->|HTTPS| Caddy["Caddy: web tĩnh và chuyển tiếp API"]
-  CI["GitHub Actions: xác minh PR đã gộp"] -->|"SSH; VPS tự fetch và build ảnh"| VPS["VPS: Docker Compose"]
+  User["PWA trên điện thoại/máy tính"] -->|HTTPS| CF["Cloudflare proxy (ADR-009)"]
+  CF -->|HTTPS| Caddy["Caddy: web tĩnh và chuyển tiếp API"]
+  CI["GitHub Actions: xác minh PR đã gộp"] -->|"SSH qua hostname DNS only; VPS tự fetch và build ảnh"| VPS["VPS: Docker Compose"]
   subgraph VPS
     Caddy --> API["API Fastify"]
     API --> DB[("PostgreSQL; mạng Docker nội bộ")]
@@ -29,7 +30,7 @@ ai-speaking-companion/
 │   └── api/                 # Fastify; nghiệp vụ và điều phối AI ở giai đoạn sau
 ├── packages/
 │   └── shared/              # Hợp đồng dữ liệu và schema không gây tác dụng phụ
-├── compose.prod.yaml        # Caddy + API + PostgreSQL trên VPS (CHAKRA-12, ADR-004/008)
+├── compose.prod.yaml        # Caddy + API + PostgreSQL trên VPS (CHAKRA-12, ADR-004/008/009)
 ├── infra/
 │   ├── compose.yaml         # PostgreSQL phát triển
 │   ├── Dockerfile.api, Dockerfile.web, Caddyfile
