@@ -45,7 +45,7 @@ if [ "$1" = "inspect" ]; then
   id="${!#}"
   case "$id" in
     *migrate*) printf '0\n' ;;
-    *caddy*) printf 'running \n' ;;
+    *web*|*cloudflared*) printf 'running \n' ;;
     *) printf 'running healthy\n' ;;
   esac
   exit 0
@@ -58,7 +58,8 @@ case "$*" in
     case "$service" in
       api) printf 'id-api\n' ;;
       postgres) printf 'id-postgres\n' ;;
-      caddy) printf 'id-caddy\n' ;;
+      web) printf 'id-web\n' ;;
+      cloudflared) printf 'id-cloudflared\n' ;;
       *) printf 'id-other\n' ;;
     esac
     exit 0
@@ -123,7 +124,7 @@ setup_repo() {
   local repo="$work/cases/$name/repo"
   mkdir -p "$repo/infra/scripts"
   cp "$deploy_source" "$repo/infra/scripts/deploy.sh"
-  printf 'DOMAIN=app.example.test\nPOSTGRES_PASSWORD=test-only\n' > "$repo/.env"
+  printf 'DOMAIN=app.example.test\nPOSTGRES_PASSWORD=test-only\nCLOUDFLARE_TUNNEL_TOKEN=test-only\n' > "$repo/.env"
   cp "$repo_source/compose.prod.yaml" "$repo/compose.prod.yaml"
   if [ -n "$previous" ]; then
     printf '%s\n' "$previous" > "$repo/.image-tag"
@@ -241,13 +242,26 @@ expect_compose_line "LLM_MODEL defaults to 3.5 Flash-Lite" "LLM_MODEL: \${LLM_MO
 expect_compose_line "STT_MODEL defaults to 3.5 Flash-Lite" "STT_MODEL: \${STT_MODEL:-gemini-3.5-flash-lite}"
 expect_compose_line "LLM token budget covers Flash reasoning" "LLM_MAX_OUTPUT_TOKENS: \${LLM_MAX_OUTPUT_TOKENS:-1000}"
 
+# 0b. The tunnel compose must keep the web server internal and require the tunnel token.
+if grep -Fq 'CLOUDFLARE_TUNNEL_TOKEN:?set in .env' "$compose_file"; then
+  pass "compose.prod.yaml requires CLOUDFLARE_TUNNEL_TOKEN"
+else
+  fail "compose.prod.yaml must require CLOUDFLARE_TUNNEL_TOKEN"
+fi
+if grep -qE '^  web:$' "$compose_file" && grep -qE '^  cloudflared:$' "$compose_file"; then
+  pass "compose.prod.yaml defines web and cloudflared"
+else
+  fail "compose.prod.yaml must define web and cloudflared"
+fi
+
 # 1. Successful first deployment without a previous tag.
 repo="$(setup_repo success-first)"
 dir="$(run_case success-first "$repo" --)"
 expect_exit "success-first" "$dir" 0
 expect_out "success-first" "$dir" "No previous local images available for rollback"
 expect_out "success-first" "$dir" "deployed: sha-abcdef123456"
-expect_log "success-first" "$dir" "build api caddy"
+expect_log "success-first" "$dir" "build api web"
+expect_log "success-first" "$dir" "http://app.example.test:8080/api/health"
 expect_log "success-first" "$dir" "tag=sha-abcdef123456"
 expect_tag "success-first" "$repo" "sha-abcdef123456"
 if [ -f "$repo/.deployed-compose.yaml" ]; then
@@ -261,7 +275,7 @@ repo="$(setup_repo compose-old)"
 dir="$(run_case compose-old "$repo" FAKE_COMPOSE_VERSION=2.19.0 --)"
 expect_exit "compose-old" "$dir" 2
 expect_out "compose-old" "$dir" "Docker Compose 2.20 or newer is required"
-expect_log_absent "compose-old" "$dir" "build api caddy"
+expect_log_absent "compose-old" "$dir" "build api web"
 
 # 2. Successful deployment with a previous working tag.
 repo="$(setup_repo success-previous sha-111111111111)"
@@ -281,7 +295,7 @@ repo="$(setup_repo expect-mismatch)"
 dir="$(run_case expect-mismatch "$repo" -- --expect 1111111111111111111111111111111111111111)"
 expect_exit "expect-mismatch" "$dir" 1
 expect_out "expect-mismatch" "$dir" "not the verified commit"
-expect_log_absent "expect-mismatch" "$dir" "build api caddy"
+expect_log_absent "expect-mismatch" "$dir" "build api web"
 if [ ! -f "$repo/.image-tag" ]; then
   pass "expect-mismatch leaves .image-tag absent"
 else
@@ -293,7 +307,7 @@ repo="$(setup_repo build-failure sha-111111111111)"
 dir="$(run_case build-failure "$repo" FAKE_BUILD_STATUS=1 --)"
 expect_exit "build-failure" "$dir" 1
 expect_out "build-failure" "$dir" "Docker build failed"
-expect_log "build-failure" "$dir" "build api caddy"
+expect_log "build-failure" "$dir" "build api web"
 expect_log_absent "build-failure" "$dir" "up -d"
 expect_tag "build-failure" "$repo" "sha-111111111111"
 
@@ -353,41 +367,41 @@ repo="$(setup_repo concurrent)"
 dir="$(run_case concurrent "$repo" FAKE_LOCK_STATUS=1 --)"
 expect_exit "concurrent" "$dir" 3
 expect_out "concurrent" "$dir" "another deployment is already running"
-expect_log_absent "concurrent" "$dir" "build api caddy"
+expect_log_absent "concurrent" "$dir" "build api web"
 
 # 9. Dirty tracked tree is refused safely.
 repo="$(setup_repo dirty)"
 dir="$(run_case dirty "$repo" FAKE_GIT_DIRTY=" M README.md" --)"
 expect_exit "dirty" "$dir" 2
 expect_out "dirty" "$dir" "tracked changes exist"
-expect_log_absent "dirty" "$dir" "build api caddy"
+expect_log_absent "dirty" "$dir" "build api web"
 
 # 10. Wrong branch is refused.
 repo="$(setup_repo wrong-branch)"
 dir="$(run_case wrong-branch "$repo" FAKE_BRANCH=main --)"
 expect_exit "wrong-branch" "$dir" 2
 expect_out "wrong-branch" "$dir" "must run on release-prd"
-expect_log_absent "wrong-branch" "$dir" "build api caddy"
+expect_log_absent "wrong-branch" "$dir" "build api web"
 
 # 11. git fetch and merge failures stop before building.
 repo="$(setup_repo fetch-failure)"
 dir="$(run_case fetch-failure "$repo" FAKE_FETCH_STATUS=1 --)"
 expect_exit "fetch-failure" "$dir" 1
 expect_out "fetch-failure" "$dir" "git fetch failed"
-expect_log_absent "fetch-failure" "$dir" "build api caddy"
+expect_log_absent "fetch-failure" "$dir" "build api web"
 
 repo="$(setup_repo merge-failure)"
 dir="$(run_case merge-failure "$repo" FAKE_MERGE_STATUS=1 --)"
 expect_exit "merge-failure" "$dir" 1
 expect_out "merge-failure" "$dir" "cannot be fast-forwarded"
-expect_log_absent "merge-failure" "$dir" "build api caddy"
+expect_log_absent "merge-failure" "$dir" "build api web"
 
 # 12. Manual rollback does not fetch or build and updates .image-tag only on success.
 repo="$(setup_repo manual-rollback sha-222222222222)"
 dir="$(run_case manual-rollback "$repo" -- --rollback sha-222222222222)"
 expect_exit "manual-rollback" "$dir" 0
 expect_out "manual-rollback" "$dir" "rolled back: sha-222222222222"
-expect_log_absent "manual-rollback" "$dir" "build api caddy"
+expect_log_absent "manual-rollback" "$dir" "build api web"
 expect_log "manual-rollback" "$dir" "tag=sha-222222222222"
 expect_tag "manual-rollback" "$repo" "sha-222222222222"
 

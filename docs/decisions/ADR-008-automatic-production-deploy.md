@@ -2,6 +2,8 @@
 
 **Trạng thái:** Đề xuất cho CHAKRA-25. Ngày 31/10/2026 người dùng chấp nhận **guard + quality** thay branch protection và dùng user `phongpv`; đã deploy thật và diễn tập rollback. Chờ review cuối để đóng issue. Thay thế phần dùng GHCR, phần build ảnh trên GitHub Actions và phần triển khai thủ công trong [ADR-004](ADR-004-vps-deployment.md).
 
+**Cập nhật CHAKRA-57:** service web đổi từ `caddy` sang `web` (nginx + Cloudflare Tunnel); build `api web`; health check qua loopback 8080; volume Caddy không còn dùng. Chi tiết ở [ADR-010](ADR-010-cloudflare-tunnel.md).
+
 ## Bối cảnh
 
 ADR-004 chọn quy trình: gộp vào `main` → GitHub Actions build ảnh → đẩy GHCR → người dùng SSH vào VPS chạy `deploy.sh <thẻ>`. Quy trình đó đã chạy được ở CHAKRA-12/CHAKRA-19 nhưng vẫn phải deploy tay.
@@ -61,7 +63,7 @@ Repo là private trên GitHub Free nên không bật được branch protection/
 
 - `compose.prod.yaml` nằm ở gốc repo để đường dẫn `$DEPLOY_PATH/compose.prod.yaml` đúng với workflow.
 - Build context là gốc repo; Dockerfile thật là `infra/Dockerfile.api` và `infra/Dockerfile.web`.
-- Không dùng `docker compose down -v`; volume `chakra_postgres-data` và `chakra_caddy-data` được giữ nguyên.
+- Không dùng `docker compose down -v`; volume `chakra_postgres-data` được giữ nguyên. Volume `chakra_caddy-data` không còn dùng sau CHAKRA-57 và có thể xóa tay khi ổn định.
 - File `.env`, `monitor.env`, `.image-tag` và khóa lock không bị Git theo dõi; script không `reset --hard`, không `clean`, không xóa dữ liệu người dùng.
 
 ### Git và thay đổi chưa commit
@@ -74,19 +76,19 @@ Repo là private trên GitHub Free nên không bật được branch protection/
 ### Build và cập nhật container
 
 - Compose đặt `image: chakra-api:${IMAGE_TAG}` và `image: chakra-web:${IMAGE_TAG}` với `build:` trỏ tới hai Dockerfile thật; `pull_policy: never` để không kéo ảnh production từ registry.
-- Script chạy `docker compose build api caddy` trước khi thay container; build lỗi thì container đang chạy không bị đổi.
-- Sau khi build, `docker compose up -d --remove-orphans --wait` áp dụng migration và cập nhật API/Caddy. PostgreSQL không bị tạo lại nếu cấu hình không đổi.
+- Script chạy `docker compose build api web` trước khi thay container; build lỗi thì container đang chạy không bị đổi.
+- Sau khi build, `docker compose up -d --remove-orphans --wait` áp dụng migration và cập nhật API/nginx/cloudflared. PostgreSQL không bị tạo lại nếu cấu hình không đổi.
 - Ảnh cũ vẫn còn trên máy với thẻ `sha-...` để quay lại; không tự xóa ảnh.
 
 ### Health check
 
 Deployment chỉ thành công khi đồng thời đạt:
 
-- container `postgres` và `api` ở trạng thái `running healthy`, `caddy` đang chạy, container migration thoát mã 0;
-- `https://<DOMAIN>/api/health` trả 200;
-- `https://<DOMAIN>/api/auth/me` trả 401 khi không có cookie.
+- container `postgres` và `api` ở trạng thái `running healthy`, `web` và `cloudflared` đang chạy, container migration thoát mã 0;
+- `http://<DOMAIN>:8080/api/health` trả 200;
+- `http://<DOMAIN>:8080/api/auth/me` trả 401 khi không có cookie.
 
-Health check chạy trên VPS, dùng `--resolve <DOMAIN>:443:127.0.0.1` để kiểm tra Caddy tại chỗ.
+Health check chạy trên VPS, dùng `--resolve <DOMAIN>:8080:127.0.0.1` để kiểm tra nginx qua cổng loopback.
 
 ### Quay lại
 
@@ -95,6 +97,7 @@ Health check chạy trên VPS, dùng `--resolve <DOMAIN>:443:127.0.0.1` để ki
 - Nếu rollback đạt health check: ghi `.image-tag` về thẻ cũ, báo deployment thất bại nhưng rollback thành công, workflow đỏ.
 - Nếu không có ảnh cũ, ảnh cũ bị thiếu hoặc rollback không đạt health check: báo cần can thiệp tay và không ghi nhận deploy thành công.
 - Quay lại thủ công: `./infra/scripts/deploy.sh --rollback <sha-...>` (dùng compose hiện tại, không fetch/build).
+- Lần chuyển từ Caddy sang tunnel: compose cũ không có service `web`, nên rollback áp lại Caddy nhưng health check không đạt và script báo can thiệp tay; phải đổi DNS về `A` và kiểm tra bằng tay.
 
 ### Chống chạy chồng
 

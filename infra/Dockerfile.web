@@ -1,4 +1,4 @@
-# Static PWA plus Caddy in one image; built on the VPS during production deployment (CHAKRA-25).
+# Static PWA served by nginx behind Cloudflare Tunnel; built on the VPS during production deployment (CHAKRA-25/CHAKRA-57).
 FROM node:24.7.0-bookworm-slim AS build
 WORKDIR /repo
 RUN corepack enable
@@ -7,6 +7,6 @@ RUN pnpm install --frozen-lockfile \
  && pnpm --filter @companion/shared build \
  && pnpm --filter @companion/web build
 
-FROM caddy:2.11.7-alpine
-COPY infra/Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /repo/apps/web/dist /srv
+FROM nginx:1.30.6-alpine
+COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /repo/apps/web/dist /usr/share/nginx/html

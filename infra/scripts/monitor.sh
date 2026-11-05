@@ -12,7 +12,7 @@ problems=()
 used="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
 [ "$used" -lt 85 ] || problems+=("Disk is ${used}% full")
 
-for service in postgres api caddy; do
+for service in postgres api web cloudflared; do
   state="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "chakra-${service}-1" 2>/dev/null || echo missing)"
   case "$state" in
     "running healthy"|"running ") ;;

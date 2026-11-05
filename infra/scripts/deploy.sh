@@ -5,7 +5,7 @@
 #   ./infra/scripts/deploy.sh --rollback TAG  # redeploy a local image tag
 #
 # Production images are built locally on the VPS. No registry is used.
-# PostgreSQL and Caddy volumes are preserved; this script never runs `down -v`.
+# PostgreSQL volume is preserved; this script never runs `down -v`.
 set -euo pipefail
 
 for cmd in docker git curl flock; do
@@ -119,7 +119,7 @@ container_state() {
   [ -n "$id" ] || return 1
   state="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)"
   case "$service" in
-    caddy) [ "$state" = "running " ] || [ "$state" = "running" ] ;;
+    web|cloudflared) [ "$state" = "running " ] || [ "$state" = "running" ] ;;
     *) [ "$state" = "running healthy" ] ;;
   esac
 }
@@ -133,17 +133,21 @@ migration_ok() {
 }
 
 containers_healthy() {
-  container_state postgres && container_state api && container_state caddy && migration_ok
+  container_state postgres || return 1
+  container_state api || return 1
+  container_state web || return 1
+  container_state cloudflared || return 1
+  migration_ok
 }
 
 http_checks() {
   local health me
-  health="$(curl -sS --noproxy '*' --resolve "${domain}:443:127.0.0.1" \
+  health="$(curl -sS --noproxy '*' --resolve "${domain}:8080:127.0.0.1" \
     -o /dev/null -w '%{http_code}' --max-time 10 \
-    "https://${domain}/api/health" 2>/dev/null || true)"
-  me="$(curl -sS --noproxy '*' --resolve "${domain}:443:127.0.0.1" \
+    "http://${domain}:8080/api/health" 2>/dev/null || true)"
+  me="$(curl -sS --noproxy '*' --resolve "${domain}:8080:127.0.0.1" \
     -o /dev/null -w '%{http_code}' --max-time 10 \
-    "https://${domain}/api/auth/me" 2>/dev/null || true)"
+    "http://${domain}:8080/api/auth/me" 2>/dev/null || true)"
   [ "$health" = "200" ] && [ "$me" = "401" ]
 }
 
@@ -285,7 +289,7 @@ else
 fi
 
 echo "Deploying $target_commit as $target_tag"
-if ! IMAGE_TAG="$target_tag" docker compose --env-file .env -f compose.prod.yaml build api caddy; then
+if ! IMAGE_TAG="$target_tag" docker compose --env-file .env -f compose.prod.yaml build api web; then
   echo "Docker build failed; running containers were not changed" >&2
   exit 1
 fi

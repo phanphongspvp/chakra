@@ -12,7 +12,7 @@ Chỉ dùng dữ liệu giả khi điều kiện sao lưu trước lần dùng d
 
 ## Hợp đồng API
 
-Các đường dẫn bên dưới là đường dẫn backend. Trình duyệt thêm tiền tố `/api` khi gọi qua Vite/Caddy. Tất cả đều cần cookie phiên hợp lệ. POST cần `Origin` đúng `APP_ORIGIN` và `Content-Type: application/json`; dữ liệu đầu vào được kiểm tra bằng schema Zod trong `packages/shared`.
+Các đường dẫn bên dưới là đường dẫn backend. Trình duyệt thêm tiền tố `/api` khi gọi qua Vite/nginx. Tất cả đều cần cookie phiên hợp lệ. POST cần `Origin` đúng `APP_ORIGIN` và `Content-Type: application/json`; dữ liệu đầu vào được kiểm tra bằng schema Zod trong `packages/shared`.
 
 | Phương thức và đường dẫn | Nội dung yêu cầu | Kết quả |
 | --- | --- | --- |

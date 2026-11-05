@@ -49,8 +49,12 @@ services:
     environment:
       DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
       APP_ORIGIN: https://${DOMAIN:?set in .env}
-      # Only Caddy (same Docker network) can reach the API, so trust its X-Forwarded-For.
-      TRUST_PROXY: 172.29.0.0/24
+      # Only nginx (same Docker network) reaches the API. nginx sets X-Forwarded-For
+      # from CF-Connecting-IP, so the chain is "<client IP>, <nginx container IP>".
+      # Trusting the Docker subnet lets Fastify walk back to the real client IP. No
+      # web port is published, so a request cannot reach the API directly and a forged
+      # header cannot be used to dodge the login limit.
+      TRUST_PROXY: '172.29.0.0/24'
       # Production uses the real AI providers. A missing key aborts Compose
       # instead of silently falling back to fake STT/LLM/TTS.
       LLM_PROVIDER: gemini
@@ -74,22 +78,33 @@ services:
     logging: *logging
     networks: [internal]
 
-  caddy:
+  web:
     image: chakra-web:${IMAGE_TAG:?set IMAGE_TAG}
     build:
       context: .
       dockerfile: infra/Dockerfile.web
     pull_policy: never
     restart: unless-stopped
-    environment:
-      DOMAIN: ${DOMAIN}
+    # Loopback-only port for the deploy health check; public traffic arrives through
+    # the Cloudflare Tunnel. Nothing is published to the internet.
     ports:
-      - '80:80'
-      - '443:443'
-    volumes:
-      - caddy-data:/data
+      - '127.0.0.1:8080:80'
     depends_on:
       api: { condition: service_healthy }
+    logging: *logging
+    networks: [internal]
+
+  # Outbound-only tunnel: the VPS opens no web port to the internet. The tunnel and its
+  # public hostname are configured in Cloudflare Zero Trust; this container only runs the
+  # connector with the token from .env.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    restart: unless-stopped
+    command: ['tunnel', '--no-autoupdate', 'run']
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set in .env}
+    depends_on:
+      web: { condition: service_started }
     logging: *logging
     networks: [internal]
 
@@ -101,4 +116,3 @@ networks:
 
 volumes:
   postgres-data:
-  caddy-data:

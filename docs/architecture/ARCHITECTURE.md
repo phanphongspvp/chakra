@@ -6,10 +6,11 @@
 
 ```mermaid
 flowchart TB
-  User["PWA trên điện thoại/máy tính"] -->|HTTPS| Caddy["Caddy: web tĩnh và chuyển tiếp API"]
-  CI["GitHub Actions: xác minh PR đã gộp"] -->|"SSH; VPS tự fetch và build ảnh"| VPS["VPS: Docker Compose"]
+  User["PWA trên điện thoại/máy tính"] -->|HTTPS| CF["Cloudflare Tunnel (ADR-010)"]
+  CI["GitHub Actions: xác minh PR đã gộp"] -->|"SSH qua hostname DNS only; VPS tự fetch và build ảnh"| VPS["VPS: Docker Compose"]
   subgraph VPS
-    Caddy --> API["API Fastify"]
+    CF -->|"kết nối ra ngoài"| Web["nginx: web tĩnh và chuyển tiếp API"]
+    Web --> API["API Fastify"]
     API --> DB[("PostgreSQL; mạng Docker nội bộ")]
   end
   API -->|"khóa bí mật chỉ ở máy chủ"| STT["API nhận dạng giọng nói"]
@@ -29,10 +30,10 @@ ai-speaking-companion/
 │   └── api/                 # Fastify; nghiệp vụ và điều phối AI ở giai đoạn sau
 ├── packages/
 │   └── shared/              # Hợp đồng dữ liệu và schema không gây tác dụng phụ
-├── compose.prod.yaml        # Caddy + API + PostgreSQL trên VPS (CHAKRA-12, ADR-004/008)
+├── compose.prod.yaml        # nginx + cloudflared + API + PostgreSQL trên VPS (CHAKRA-12/57, ADR-004/008/010)
 ├── infra/
 │   ├── compose.yaml         # PostgreSQL phát triển
-│   ├── Dockerfile.api, Dockerfile.web, Caddyfile
+│   ├── Dockerfile.api, Dockerfile.web, nginx.conf
 │   └── scripts/             # deploy.sh, monitor.sh; script sao lưu ở CHAKRA-13
 ├── docs/
 │   ├── product/

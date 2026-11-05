@@ -98,7 +98,7 @@ Trên web thêm tiền tố `/api`. Mọi API còn lại mặc định yêu cầ
 
 Phiên hết hạn tuyệt đối sau 8 giờ, token ngẫu nhiên chỉ giữ trong cookie `HttpOnly`, `SameSite=Strict`, Path `/`; PostgreSQL chỉ lưu SHA-256 của token. HTTPS thêm `Secure` và dùng tên `__Host-chakra-session`, localhost HTTP dùng `chakra-session`. Đăng nhập thay token cũ của trình duyệt, đăng xuất thu hồi phía máy chủ. Không lưu token hoặc hồ sơ vào localStorage; tất cả phản hồi API có `Cache-Control: no-store`. Giao diện xóa dữ liệu khi tới hạn và kiểm tra lại phiên khi quay lại tab. Nếu đăng xuất lỗi mạng, giao diện báo chưa thu hồi và cho thử lại.
 
-Mật khẩu được băm Argon2id; không ghi mật khẩu, cookie hoặc token vào log. Giới hạn đăng nhập hiện lưu trong RAM của một API, mất khi khởi động lại; chưa tin header proxy. Trước khi triển khai Caddy cần xác định proxy tin cậy để địa chỉ IP đúng, không tự bật tin mọi header chuyển tiếp. Các API tài nguyên tương lai vẫn phải kiểm tra chủ sở hữu tại truy vấn, kèm kiểm thử A/B.
+Mật khẩu được băm Argon2id; không ghi mật khẩu, cookie hoặc token vào log. Giới hạn đăng nhập hiện lưu trong RAM của một API, mất khi khởi động lại; chưa tin header proxy. Trước khi triển khai nginx cần xác định proxy tin cậy để địa chỉ IP đúng, không tự bật tin mọi header chuyển tiếp. Các API tài nguyên tương lai vẫn phải kiểm tra chủ sở hữu tại truy vấn, kèm kiểm thử A/B.
 
 ## Kiểm tra chất lượng
 
@@ -252,7 +252,7 @@ Kiểm thử i18n nằm ở `apps/web/src/i18n/i18n.test.tsx`, gồm mặc đị
 
 ## Triển khai lên VPS (CHAKRA-12, CHAKRA-25)
 
-Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. `main` là nhánh phát triển; `release-prd` là nhánh production. GitHub Actions chỉ xác minh commit đến từ PR đã gộp rồi SSH vào VPS; **VPS tự fetch mã nguồn, build ảnh Docker tại chỗ** bằng `compose.prod.yaml`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không dùng GHCR cho production. Chi tiết quyết định ở [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu/khôi phục ngoài phạm vi issue này.
+Một VPS chạy Docker Compose: nginx (web tĩnh, chuyển tiếp `/api`), `cloudflared` (Cloudflare Tunnel), API Fastify và PostgreSQL. Không mở cổng web ra Internet; `cloudflared` mở kết nối ra ngoài tới Cloudflare. API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. `main` là nhánh phát triển; `release-prd` là nhánh production. GitHub Actions chỉ xác minh commit đến từ PR đã gộp rồi SSH vào VPS; **VPS tự fetch mã nguồn, build ảnh Docker tại chỗ** bằng `compose.prod.yaml`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không dùng GHCR cho production. Chi tiết quyết định ở [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu/khôi phục ngoài phạm vi issue này.
 
 Thư mục production là một git checkout đầy đủ, mặc định tại `/opt/chakra`. Có thể dùng vị trí khác bằng biến repository `DEPLOY_PATH`, ví dụ `/home/phongpv/chakra`; workflow và script đều nhận đường dẫn tuyệt đối. Các tệp `.env`, `monitor.env`, `.image-tag`, `.deployed-compose.yaml` và `.deploy.lock` không được commit.
 
@@ -262,7 +262,7 @@ Trước khi làm theo mục này, PR của CHAKRA-25 phải đã được gộp
 
 Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu dùng user/đường dẫn khác (ví dụ `phongpv` và `/home/phongpv/chakra`), thay user trong lệnh và đặt `DEPLOY_USER`, `DEPLOY_PATH` tương ứng.
 
-1. Trỏ bản ghi DNS `A` của tên miền về IP VPS. Cài Docker Engine + Docker Compose v2.20 trở lên, `git`, `curl` và `flock`. Bật tường lửa chỉ cho 22, 80, 443: `ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`. Cổng 80 cần mở để Caddy lấy chứng chỉ. VPS 2 GB RAM có thể cần thêm swap và đủ đĩa cho build.
+1. Tạo Cloudflare Tunnel cho web (xem mục Cloudflare Tunnel bên dưới) và bản ghi `A` **DNS only** (đám mây xám) cho host SSH trỏ về IP VPS; không dùng hostname đang được proxy cho SSH. Cài Docker Engine + Docker Compose v2.20 trở lên, `git`, `curl` và `flock`. Bật tường lửa chỉ cho 22: `ufw allow 22/tcp && ufw enable`; tunnel dùng kết nối ra ngoài nên không cần mở 80/443. VPS 2 GB RAM có thể cần thêm swap và đủ đĩa cho build.
 2. Tạo nhánh `release-prd` trên GitHub từ `main`. Nếu tạo từ đúng commit mới nhất của `main`, hãy thêm một commit vào `main` sau đó để PR đầu tiên có nội dung; lần chạy đầu tiên khi vừa tạo nhánh có thể đỏ ở job `Verify release source` vì chưa có PR.
 3. Trên VPS, tạo user deploy riêng, cho vào nhóm `docker` (thành viên nhóm `docker` có quyền tương đương root, nên chỉ dùng user này để deploy). Nếu dùng user hiện có như `phongpv`, bỏ qua bước tạo và đặt `DEPLOY_USER` tương ứng:
 
@@ -327,6 +327,7 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
    DOMAIN=app.example.com
    POSTGRES_PASSWORD=<chuỗi ngẫu nhiên dài, tạo bằng openssl rand -hex 24>
    GEMINI_API_KEY=<khóa Gemini thật, không commit và không gửi qua chat>
+   CLOUDFLARE_TUNNEL_TOKEN=<token Cloudflare Tunnel; xem mục bên dưới>
    ```
 
    `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Không cần `GHCR_OWNER`.
@@ -359,6 +360,14 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
    ```
 
 9. Bảo vệ nguồn phát hành: repo hiện là private trên GitHub Free nên không bật được branch protection/ruleset. Workflow chỉ deploy commit đến từ PR đã gộp từ `main` vào `release-prd` và chặn `workflow_dispatch` sai nhánh/sai commit; push trực tiếp vẫn ghi được lên nhánh nhưng không deploy. Workflow deploy còn chạy lại `Quality checks` trên đúng commit trước khi SSH, nên merge một PR lỗi CI vẫn không thể deploy. Nếu nâng GitHub Pro, bật thêm bảo vệ nhánh với required check `Quality checks`.
+
+**Cloudflare Tunnel (CHAKRA-57):**
+
+1. Trong Cloudflare Zero Trust → Networks → Tunnels, tạo tunnel mới và chọn connector Docker. Sao chép token vào `CLOUDFLARE_TUNNEL_TOKEN` của `.env` (bước 6); không đưa token vào Git hay chat.
+2. Trong tab Public Hostname của tunnel, thêm `app.<tên-miền>` với service `http://web:80`. Cloudflare tạo bản ghi CNAME (đang proxy) thay cho bản ghi `A` cũ của hostname web.
+3. Đặt SSL/TLS mode **Full** (không dùng Full strict vì VPS không còn chứng chỉ gốc). Không mở cổng 80/443 trên VPS; `cloudflared` chỉ mở kết nối ra ngoài (QUIC 7844, fallback 443).
+4. Khi deploy, `docker compose` chạy thêm container `cloudflared`; container `web` chỉ publish loopback `127.0.0.1:8080` cho health check. Kiểm tra tunnel ở trạng thái **Healthy** trong dashboard và `curl -fsS https://<DOMAIN>/api/health`.
+5. Rollback đầu tiên từ tunnel về Caddy: script áp lại compose cũ và bật lại Caddy, nhưng không kiểm tra được health vì compose cũ không có service `web`, nên báo cần can thiệp tay. Bản ghi DNS vẫn là CNAME tới tunnel nên web công khai chưa hoạt động; phải đổi DNS về bản ghi `A` trỏ IP VPS bằng tay. Các lần rollback sau (tunnel → tunnel) không gặp vấn đề này.
 
 **Quyết định đã chấp nhận cho MVP (31/10/2026):**
 
@@ -403,7 +412,7 @@ IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yam
 
 Kết quả mong đợi: ba provider là `gemini`, `GEMINI_API_KEY=set`, và log TTS có `"provider":"gemini"`. Sau đó gửi một lượt mới: bản chép lời phải khớp nội dung đã nói và bấm **Phát** phải nghe câu trả lời bằng giọng nói. Nếu log vẫn là `"provider":"fake"`, container chưa được tạo lại hoặc `.env` thiếu khóa; chạy `IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml up -d --wait` rồi kiểm tra lại.
 
-Script từ chối chạy khi đang không ở nhánh `release-prd`, khi có thay đổi tracked chưa commit, hoặc khi một lần deploy khác đang giữ khóa. Workflow truyền `--expect <sha>` để script chỉ deploy đúng commit đã xác minh; nếu `release-prd` đã di chuyển, script dừng trước khi build. Script không tự `reset`, `clean`, không chạy `docker compose down -v` và không xóa volume PostgreSQL/Caddy. Migration chỉ đi tiến; quay lại ảnh cũ không hoàn tác migration, nên migration mới phải tương thích ngược với bản trước một lần phát hành.
+Script từ chối chạy khi đang không ở nhánh `release-prd`, khi có thay đổi tracked chưa commit, hoặc khi một lần deploy khác đang giữ khóa. Workflow truyền `--expect <sha>` để script chỉ deploy đúng commit đã xác minh; nếu `release-prd` đã di chuyển, script dừng trước khi build. Script không tự `reset`, `clean`, không chạy `docker compose down -v` và không xóa volume PostgreSQL. Với lần chuyển từ Caddy sang tunnel, rollback tự động áp lại compose Caddy nhưng không kiểm tra được health (compose cũ không có service `web`) và không khôi phục bản ghi DNS; cần đổi DNS về `A` và kiểm tra bằng tay. Migration chỉ đi tiến; quay lại ảnh cũ không hoàn tác migration, nên migration mới phải tương thích ngược với bản trước một lần phát hành.
 
 **Lần deploy đầu tiên:** chưa có ảnh local cũ nên chưa có rollback tự động; các lần deploy sau dùng `.image-tag` và `.deployed-compose.yaml` để quay lại.
 
@@ -424,7 +433,7 @@ Vô hiệu hóa: thay `create ...` bằng `disable learner_a` (bỏ phần `prin
 - Trên VPS: tạo bot qua BotFather, tạo `$DEPLOY_PATH/monitor.env` (`chmod 600`) gồm `TELEGRAM_BOT_TOKEN=...` và `TELEGRAM_CHAT_ID=...`, rồi thêm cron cho user deploy: `*/5 * * * * /opt/chakra/infra/scripts/monitor.sh` (đổi đường dẫn nếu dùng `DEPLOY_PATH` khác). Script báo khi ổ đĩa đầy từ 85% hoặc một container không chạy/không khỏe; tin nhắn không chứa bí mật hay dữ liệu người dùng. Nếu sự cố kéo dài, tin nhắn lặp lại mỗi 5 phút.
 - Log container xoay vòng (3 file × 10 MB mỗi dịch vụ). API đã che cookie/header xác thực; không ghi mật khẩu, token.
 
-**Giới hạn:** một VPS là điểm lỗi duy nhất; build ảnh production ngay trên VPS 2 GB có thể chậm hoặc thiếu RAM, cần theo dõi và có thể thêm swap/ổ đĩa. Ảnh cũ tích lũy trên VPS; chỉ dọn khi còn giữ được bản rollback mong muốn. Sao lưu/khôi phục ngoài phạm vi issue này. Triển khai tự động phụ thuộc kết nối GitHub Actions → VPS và quyền đọc repo của VPS; khi một trong hai hỏng, dùng script trên VPS hoặc sửa quyền rồi chạy lại. API sau Caddy dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose) để giới hạn đăng nhập tính theo IP client thật; không đặt biến này cho môi trường không có proxy tin cậy.
+**Giới hạn:** một VPS là điểm lỗi duy nhất; build ảnh production ngay trên VPS 2 GB có thể chậm hoặc thiếu RAM, cần theo dõi và có thể thêm swap/ổ đĩa. Ảnh cũ tích lũy trên VPS; chỉ dọn khi còn giữ được bản rollback mong muốn. Sao lưu/khôi phục ngoài phạm vi issue này. Triển khai tự động phụ thuộc kết nối GitHub Actions → VPS và quyền đọc repo của VPS; khi một trong hai hỏng, dùng script trên VPS hoặc sửa quyền rồi chạy lại. API sau nginx dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose); nginx lấy IP người dùng từ `CF-Connecting-IP` do Cloudflare gắn để giới hạn đăng nhập tính theo IP client thật. Không đặt biến này cho môi trường không có proxy tin cậy. Web phụ thuộc Cloudflare Tunnel: tunnel hoặc container `cloudflared` dừng thì không còn đường vào.
 
 ## Cấu trúc repo
 

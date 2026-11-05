@@ -18,7 +18,7 @@ Chỉ nhập nội dung luyện tập giả cho tới khi điều khoản dữ l
 
 ## Hợp đồng API
 
-Đường dẫn dưới đây là backend; trình duyệt thêm tiền tố `/api` qua Vite/Caddy.
+Đường dẫn dưới đây là backend; trình duyệt thêm tiền tố `/api` qua Vite/nginx.
 
 | Phương thức và đường dẫn | Yêu cầu | Kết quả |
 | --- | --- | --- |
