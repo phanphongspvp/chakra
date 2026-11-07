@@ -139,7 +139,9 @@ container_state() {
   [ -n "$id" ] || return 1
   state="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)"
   case "$service" in
-    caddy) [ "$state" = "running " ] || [ "$state" = "running" ] ;;
+    # Ảnh Caddy mới có HEALTHCHECK nên trạng thái có thể là "running healthy";
+    # ảnh cũ không có healthcheck nên chỉ là "running". Cả hai đều hợp lệ.
+    caddy) [[ "$state" == "running" || "$state" == "running " || "$state" == "running healthy" ]] ;;
     *) [ "$state" = "running healthy" ] ;;
   esac
 }

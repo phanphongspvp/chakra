@@ -49,7 +49,7 @@ if [ "$1" = "inspect" ]; then
   id="${!#}"
   case "$id" in
     *migrate*) printf '0\n' ;;
-    *caddy*) printf 'running \n' ;;
+    *caddy*) printf '%s\n' "${FAKE_CADDY_STATE:-running healthy}" ;;
     *) printf 'running healthy\n' ;;
   esac
   exit 0
@@ -295,6 +295,12 @@ dir="$(run_case success-previous "$repo" --)"
 expect_exit "success-previous" "$dir" 0
 expect_out "success-previous" "$dir" "Previous local image tag: sha-111111111111"
 expect_tag "success-previous" "$repo" "sha-abcdef123456"
+
+# 2c. Caddy cũ không có healthcheck (chỉ "running") vẫn qua bước kiểm tra.
+repo="$(setup_repo caddy-legacy-running)"
+dir="$(run_case caddy-legacy-running "$repo" FAKE_CADDY_STATE='running ' --)"
+expect_exit "caddy-legacy-running" "$dir" 0
+expect_out "caddy-legacy-running" "$dir" "deployed: sha-abcdef123456"
 
 # 2b. --expect accepts the commit that is actually checked out.
 repo="$(setup_repo expect-match)"
