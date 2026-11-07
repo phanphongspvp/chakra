@@ -154,7 +154,6 @@ jobs:
           pnpm --filter @companion/shared build
           pnpm --filter @companion/web build
           test -f apps/web/dist/_headers
-          test -f apps/web/dist/_redirects
 
       - name: Deploy to Cloudflare Pages
         env:
@@ -167,6 +166,8 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?set the CLOUDFLARE_API_TOKEN secret}"
           : "${CLOUDFLARE_ACCOUNT_ID:?set the CLOUDFLARE_ACCOUNT_ID secret}"
           : "${CLOUDFLARE_PAGES_PROJECT:?set the CLOUDFLARE_PAGES_PROJECT variable}"
-          pnpm dlx wrangler@4.158.0 pages deploy apps/web/dist \
+          # wrangler is pinned in the root devDependencies and pnpm-lock.yaml so the
+          # deploy runs an exact, integrity-checked version instead of fetching at runtime.
+          pnpm exec wrangler pages deploy apps/web/dist \
             --project-name "$CLOUDFLARE_PAGES_PROJECT" \
             --branch release-prd

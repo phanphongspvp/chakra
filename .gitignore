@@ -18,3 +18,6 @@ artifacts/
 monitor.env
 # Cloudflare Origin CA files mounted into Caddy on the VPS.
 infra/caddy/origin/
+
+# Wrangler local state (Pages emulator).
+.wrangler/

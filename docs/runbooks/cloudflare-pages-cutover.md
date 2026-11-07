@@ -17,7 +17,8 @@ Hướng dẫn cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59
 1. Merge PR và tạo release `main` → `release-prd`.
 2. Workflow chạy `deploy` (API) xong mới chạy `deploy-web`.
 3. Mở `https://<project>.pages.dev`:
-   - Trang và asset tải được.
+   - Trang và asset tải được; deep link (ví dụ `/sessions`) trả `index.html`, không 404.
+   - `curl -sI` thấy `strict-transport-security`, `x-content-type-options`, CSP report-only; asset `/assets/*` có cache `immutable`.
    - Đăng nhập sẽ **không** hoạt động vì CORS chỉ cho `https://app.fanfong.cloud`; chỉ kiểm tra tải trang/asset ở bước này.
 
 ## 2. Gắn custom domain và chuyển DNS
@@ -29,11 +30,12 @@ Hướng dẫn cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59
 ## 3. Kiểm tra
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' https://app.fanfong.cloud/
-curl -fsS https://app.fanfong.cloud/api/health
+curl -sS -o /dev/null -w 'web=%{http_code} %{content_type}\n' https://app.fanfong.cloud/
+curl -sS -o /dev/null -w 'api=%{http_code} %{content_type}\n' https://api.fanfong.cloud/api/health
 ```
 
-- Web trả 200 từ Pages; `/api/health` vẫn đi qua Cloudflare tới Caddy/API.
+- Mong đợi `web=200 text/html` và `api=200 application/json`. Deep link (ví dụ `/sessions`) trả `index.html` nhờ SPA fallback mặc định của Pages, không cần `_redirects`.
+- `app.fanfong.cloud/api/*` **không** còn đi tới Caddy/API: Pages trả `index.html` với 200, nên `curl -f` vào đó sẽ "đạt" mà không kiểm tra được API.
 - Đăng nhập, tạo buổi, lịch sử, ghi âm, phát giọng nói trên điện thoại thật.
 - Kiểm tra header bảo mật (`strict-transport-security`, CSP report-only) và cache asset.
 
@@ -55,7 +57,8 @@ Sau khi ổn định:
 
 ## Cache, WAF và header
 
-- Pages: `apps/web/public/_headers` đặt HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, CSP report-only và cache cho `/assets/*`.
+- Pages: `apps/web/public/_headers` đặt HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, CSP report-only và cache cho `/assets/*`. HTML dùng mặc định của Pages (`max-age=0, must-revalidate`), không khai báo riêng.
+- CSP report-only chưa có endpoint nhận báo cáo: xem vi phạm trong console trình duyệt (trên điện thoại cần remote debugging), thêm `report-to` khi có nơi thu thập.
 - API: bypass cache cho `api.fanfong.cloud` (API đã trả `no-store`); thêm Cache Rule/`Cache-Control` nếu cần.
 - Cloudflare WAF: bật managed rules; rate limit cho `/api/auth/login` (ví dụ 20–30 request/phút/IP) và kiểm tra không chặn upload audio 5 MB.
 - Cookie phiên vẫn là `__Host-`, `Secure`, `SameSite=Strict`; `app` và `api` cùng site nên vẫn gửi được.
