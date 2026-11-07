@@ -254,11 +254,11 @@ Kiểm thử i18n nằm ở `apps/web/src/i18n/i18n.test.tsx`, gồm mặc đị
 
 ## Triển khai lên VPS (CHAKRA-12, CHAKRA-25)
 
-> **Định hướng đã duyệt (CHAKRA-59):** hướng chuyển sang Cloudflare Pages + Supabase + Prisma đã được chấp nhận ở [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1–2 đã deploy production: API dùng Prisma, database Supabase (bắt đầu trống). Giai đoạn 3 (Cloudflare Pages) đang triển khai; web hiện vẫn do Caddy phục vụ trên VPS.
+> **Định hướng đã duyệt (CHAKRA-59):** hướng chuyển sang Cloudflare Pages + Supabase + Prisma đã được chấp nhận ở [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1–2 đã deploy production: API dùng Prisma, database Supabase (bắt đầu trống). Giai đoạn 3 đã chuyển web tĩnh sang Cloudflare Pages; Caddy trên VPS chỉ còn reverse proxy API.
 
 Khi build web cho origin khác API (Cloudflare Pages), đặt `VITE_API_BASE_URL=https://api.<domain>/api`; API đã bật CORS cho đúng `APP_ORIGIN`. Để trống thì web gọi `/api` cùng origin như hiện tại. Quy trình chuyển web sang Pages và rollback ở [runbook Cloudflare Pages](docs/runbooks/cloudflare-pages-cutover.md).
 
-Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. `main` là nhánh phát triển; `release-prd` là nhánh production. GitHub Actions chỉ xác minh commit đến từ PR đã gộp rồi SSH vào VPS; **VPS tự fetch mã nguồn, build ảnh Docker tại chỗ** bằng `compose.prod.yaml`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không dùng GHCR cho production. Chi tiết quyết định ở [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu/khôi phục ngoài phạm vi issue này.
+Một VPS chạy Docker Compose: Caddy (reverse proxy API), API Fastify; web tĩnh do Cloudflare Pages phục vụ, dữ liệu ở Supabase managed. Container PostgreSQL nội bộ vẫn chạy tạm để rollback cho tới khi bỏ service `postgres`. Chỉ Caddy mở cổng 80/443; API chỉ nằm trong mạng Docker nội bộ và kết nối Supabase bằng TLS. `main` là nhánh phát triển; `release-prd` là nhánh production. GitHub Actions xác minh commit đến từ PR đã gộp, SSH vào VPS để build ảnh API/Caddy tại chỗ, đồng thời build và deploy web lên Cloudflare Pages; nếu deploy VPS lỗi, script tự quay lại ảnh/compose trước. Không dùng GHCR cho production. Chi tiết quyết định ở [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md) và [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md); phần còn lại của mô hình VPS ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md).
 
 Thư mục production là một git checkout đầy đủ, mặc định tại `/opt/chakra`. Có thể dùng vị trí khác bằng biến repository `DEPLOY_PATH`, ví dụ `/home/phongpv/chakra`; workflow và script đều nhận đường dẫn tuyệt đối. Các tệp `.env`, `monitor.env`, `.image-tag`, `.deployed-compose.yaml` và `.deploy.lock` không được commit.
 
@@ -268,7 +268,7 @@ Trước khi làm theo mục này, PR của CHAKRA-25 phải đã được gộp
 
 Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu dùng user/đường dẫn khác (ví dụ `phongpv` và `/home/phongpv/chakra`), thay user trong lệnh và đặt `DEPLOY_USER`, `DEPLOY_PATH` tương ứng.
 
-1. Trỏ bản ghi DNS `A` của tên miền về IP VPS. Cài Docker Engine + Docker Compose v2.20 trở lên, `git`, `curl` và `flock`. Bật tường lửa chỉ cho 22, 80, 443: `ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable`. Cổng 80 cần mở để Caddy lấy chứng chỉ. VPS 2 GB RAM có thể cần thêm swap và đủ đĩa cho build.
+1. Trỏ bản ghi DNS `A` của `API_DOMAIN` về IP VPS (proxied qua Cloudflare). Cài Docker Engine + Docker Compose v2.20 trở lên, `git`, `curl` và `flock`. Bật tường lửa cho 22 (SSH) và 443 (Cloudflare); chỉ cần mở 80 nếu muốn chuyển hướng HTTP. VPS 2 GB RAM có thể cần thêm swap và đủ đĩa cho build.
 2. Tạo nhánh `release-prd` trên GitHub từ `main`. Nếu tạo từ đúng commit mới nhất của `main`, hãy thêm một commit vào `main` sau đó để PR đầu tiên có nội dung; lần chạy đầu tiên khi vừa tạo nhánh có thể đỏ ở job `Verify release source` vì chưa có PR.
 3. Trên VPS, tạo user deploy riêng, cho vào nhóm `docker` (thành viên nhóm `docker` có quyền tương đương root, nên chỉ dùng user này để deploy). Nếu dùng user hiện có như `phongpv`, bỏ qua bước tạo và đặt `DEPLOY_USER` tương ứng:
 
@@ -343,7 +343,7 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
 
    `compose.prod.yaml` đọc `DATABASE_URL`/`DIRECT_URL` từ môi trường. Đặt hai biến này thì `api` và `migrate` dùng Supabase; bỏ trống thì vẫn dùng PostgreSQL nội bộ như trước.
 
-   `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Không cần `GHCR_OWNER`.
+   `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Sau 3c, `DOMAIN` chỉ còn dùng cho `APP_ORIGIN` (CORS); compose vẫn truyền nó sang container Caddy để ảnh trước 3c rollback được. Không cần `GHCR_OWNER`.
 
    `compose.prod.yaml` tự đặt `LLM_PROVIDER`, `STT_PROVIDER`, `TTS_PROVIDER` = `gemini` và truyền `GEMINI_API_KEY` vào container `api`. Thiếu khóa thì Compose dừng trước khi thay container, thay vì âm thầm dùng provider giả. Model mặc định production là `gemini-3.5-flash-lite` cho LLM/STT (model dòng 2.5 chỉ mở cho project đã dùng trước đó), `gemini-3.8-flash-lite-tts` và giọng `Kore` cho TTS; `LLM_MAX_OUTPUT_TOKENS` mặc định 1000. Có thể đổi bằng `LLM_MODEL`, `STT_MODEL`, `TTS_MODEL`, `TTS_VOICE` trong `.env`. **Nếu `.env` đã đặt `LLM_MODEL` hoặc `STT_MODEL` cho dòng 2.5, đổi sang `gemini-3.5-flash-lite` hoặc xóa dòng đó**; giá trị trong `.env` thắng mặc định trong Compose. Khóa AI Studio mới có thể bắt đầu bằng `AQ.`; đây là auth key hợp lệ.
 
@@ -407,8 +407,8 @@ cd "$DEPLOY_PATH"
 ./infra/scripts/deploy.sh --rollback sha-xxxxxxxxxxxx
 IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml ps
 cat .image-tag
-curl -fsS https://<DOMAIN>/api/health
-curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/auth/me   # phải là 401
+curl -fsS https://<API_DOMAIN>/api/health
+curl -s -o /dev/null -w '%{http_code}\n' https://<API_DOMAIN>/api/auth/me   # phải là 401
 # Kiểm tra provider thật mà không in khóa:
 IMAGE_TAG="$(cat .image-tag)" docker compose --env-file .env -f compose.prod.yaml exec -T api sh -c \
   'echo "LLM=$LLM_PROVIDER STT=$STT_PROVIDER TTS=$TTS_PROVIDER"; [ -n "$GEMINI_API_KEY" ] && echo "GEMINI_API_KEY=set"'
@@ -434,7 +434,7 @@ Vô hiệu hóa: thay `create ...` bằng `disable learner_a` (bỏ phần `prin
 
 **Giám sát và cảnh báo:**
 
-- Bên ngoài: tạo monitor HTTPS trên UptimeRobot cho `https://<DOMAIN>/api/health` (chu kỳ 5 phút) và gắn thông báo Telegram.
+- Bên ngoài: tạo monitor HTTPS trên UptimeRobot cho `https://<API_DOMAIN>/api/health` (chu kỳ 5 phút) và gắn thông báo Telegram.
 - Trên VPS: tạo bot qua BotFather, tạo `$DEPLOY_PATH/monitor.env` (`chmod 600`) gồm `TELEGRAM_BOT_TOKEN=...` và `TELEGRAM_CHAT_ID=...`, rồi thêm cron cho user deploy: `*/5 * * * * /opt/chakra/infra/scripts/monitor.sh` (đổi đường dẫn nếu dùng `DEPLOY_PATH` khác). Script báo khi ổ đĩa đầy từ 85% hoặc một container không chạy/không khỏe; tin nhắn không chứa bí mật hay dữ liệu người dùng. Nếu sự cố kéo dài, tin nhắn lặp lại mỗi 5 phút.
 - Log container xoay vòng (3 file × 10 MB mỗi dịch vụ). API đã che cookie/header xác thực; không ghi mật khẩu, token.
 
