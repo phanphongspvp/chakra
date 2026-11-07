@@ -1,131 +1,174 @@
 import { randomUUID } from 'node:crypto';
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildApp } from '../app.js';
 import { databaseUrl, openDatabase } from './database.js';
-import { migrate, migrationsDirectory } from './migrate.js';
+import { acquireSessionLock, releaseSessionLock } from './session-locks.js';
 import { createUser, findUserById } from './users.js';
+import {
+  BASELINE_MIGRATION, applyLegacyMigrations, createAdminPool, isolatedUrl, migratePrisma, resolveBaseline,
+} from '../test-database.js';
 
-// Chỉ tạo/xóa database có tên ngẫu nhiên của lần chạy này; không dọn database đầu vào.
-const testUrl = new URL(databaseUrl(process.env.TEST_DATABASE_URL));
-if (!testUrl.pathname.endsWith('_test')) {
-  throw new Error('TEST_DATABASE_URL phải trỏ tới database có hậu tố _test.');
-}
-const databaseName = `chakra_test_${randomUUID().replaceAll('-', '')}`;
-const isolatedUrl = new URL(testUrl);
-isolatedUrl.pathname = `/${databaseName}`;
+const base = new URL(databaseUrl(process.env.TEST_DATABASE_URL));
+if (!base.pathname.endsWith('_test')) throw new Error('TEST_DATABASE_URL phải có hậu tố _test.');
+const emptyName = `chakra_prisma_empty_${randomUUID().replaceAll('-', '')}`;
+const upgradeName = `chakra_prisma_upgrade_${randomUUID().replaceAll('-', '')}`;
+const emptyUrl = isolatedUrl(base.href, emptyName).href;
+const upgradeUrl = isolatedUrl(base.href, upgradeName).href;
 
-describe('PostgreSQL thật và migration', () => {
+const tableNames = [
+  'auth_sessions', 'conversation_turns', 'conversations', 'llm_usage',
+  'session_locks', 'stt_usage', 'tts_usage', 'user_accounts', 'users',
+];
+
+describe('Prisma baseline trên PostgreSQL thật', () => {
   let admin: Pool;
-  let database: Pool;
-  let directory: string;
-  let created = false;
+  let emptySql: Pool;
+  let upgradeSql: Pool;
+  let emptyDatabase: Awaited<ReturnType<typeof openDatabase>>;
+  let upgradeDatabase: Awaited<ReturnType<typeof openDatabase>>;
+  let emptyCreated = false;
+  let upgradeCreated = false;
 
   beforeAll(async () => {
-    admin = await openDatabase(testUrl.href);
-    await admin.query(`CREATE DATABASE "${databaseName}"`);
-    created = true;
-    directory = await mkdtemp(join(tmpdir(), 'chakra-migrations-'));
-    await cp(migrationsDirectory, directory, { recursive: true,
-      filter: (source) => !source.endsWith('.sql') || source.endsWith('1792368000000_create-users.sql'),
-    });
-    const applied = await migrate(isolatedUrl.href, directory);
-    expect(applied).toHaveLength(1);
-    database = await openDatabase(isolatedUrl.href);
-    const existingUser = await createUser(database);
-    await cp(join(migrationsDirectory, '1792400000000_private-login.sql'), join(directory, '1792400000000_private-login.sql'));
-    expect(await migrate(isolatedUrl.href, directory)).toHaveLength(1);
-    expect(await findUserById(database, existingUser.id)).toEqual(existingUser);
-  }, 15000);
+    admin = createAdminPool(base.href);
+    await admin.query(`CREATE DATABASE "${emptyName}"`);
+    emptyCreated = true;
+    await admin.query(`CREATE DATABASE "${upgradeName}"`);
+    upgradeCreated = true;
+    migratePrisma(emptyUrl);
+    emptyDatabase = await openDatabase(emptyUrl);
+    emptySql = createAdminPool(emptyUrl);
+
+    upgradeSql = createAdminPool(upgradeUrl);
+    await applyLegacyMigrations(upgradeSql);
+    await upgradeSql.query('CREATE TABLE pgmigrations (id serial PRIMARY KEY, name varchar(255) NOT NULL, run_on timestamp NOT NULL)');
+    await upgradeSql.query("INSERT INTO pgmigrations (name, run_on) VALUES ('1793068800000_daily-topic-title', CURRENT_TIMESTAMP)");
+    await upgradeSql.query(`
+      INSERT INTO users (id, created_at, updated_at) VALUES
+        ('00000000-0000-4000-8000-000000000001', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+      INSERT INTO user_accounts (user_id, username, password_hash, active) VALUES
+        ('00000000-0000-4000-8000-000000000001', 'phase1_existing', 'test-hash', true);
+      INSERT INTO conversations (id, user_id, topic, topic_title) VALUES
+        ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'daily-routine', 'Daily routine');
+      INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES
+        ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 'Hello', 'replied', 'Hi');
+      INSERT INTO llm_usage (user_id, session_id, turn_id, reserved_tokens, used_tokens) VALUES
+        ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 10, 5);
+      INSERT INTO stt_usage (session_id, turn_id, user_id, status, bytes) VALUES
+        ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 'done', 100);
+      INSERT INTO tts_usage (session_id, turn_id, user_id, status, characters, file_name, expires_at) VALUES
+        ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 'done', 10, 'phase1.wav', '2027-01-01T00:00:00Z');
+    `);
+    resolveBaseline(upgradeUrl);
+    migratePrisma(upgradeUrl);
+    upgradeDatabase = await openDatabase(upgradeUrl);
+  }, 30000);
 
   afterAll(async () => {
-    await database?.end();
+    await emptyDatabase?.$disconnect();
+    await upgradeDatabase?.$disconnect();
+    await emptySql?.end();
+    await upgradeSql?.end();
     try {
-      if (created) await admin.query(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+      if (emptyCreated) await admin.query(`DROP DATABASE "${emptyName}" WITH (FORCE)`);
+      if (upgradeCreated) await admin.query(`DROP DATABASE "${upgradeName}" WITH (FORCE)`);
     } finally {
       await admin?.end();
-      if (directory) await rm(directory, { recursive: true, force: true });
     }
   });
 
-  it('lưu người dùng có UUID và thời điểm, đọc lại theo id, trả null khi không tồn tại', async () => {
-    const user = await createUser(database);
-    expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(user.createdAt).toBeInstanceOf(Date);
-    expect(user.updatedAt).toEqual(user.createdAt);
-    expect(await findUserById(database, user.id)).toEqual(user);
-    expect(await findUserById(database, randomUUID())).toBeNull();
+  it('database trống nhận đủ bảng, lịch sử Prisma và session_locks', async () => {
+    const rows = await emptySql.query<{ table_name: string }>(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
+    expect(rows.rows.map((row) => row.table_name)).toEqual(expect.arrayContaining(tableNames));
+    const history = await emptySql.query<{ n: number }>('SELECT count(*)::int AS n FROM "_prisma_migrations"');
+    expect(history.rows[0]!.n).toBe(2);
   });
 
-  it('PostgreSQL cưỡng chế khóa chính, NOT NULL, kiểu UUID và thứ tự thời điểm', async () => {
-    const user = await createUser(database);
-    await expect(database.query('INSERT INTO users (id) VALUES ($1)', [user.id]))
+  it('giữ CHECK constraint, partial index và identity của schema cũ', async () => {
+    const indexes = await emptySql.query<{ indexdef: string }>(
+      "SELECT indexdef FROM pg_indexes WHERE indexname = 'llm_usage_open_idx'");
+    expect(indexes.rows[0]!.indexdef).toContain('WHERE');
+    const identity = await emptySql.query<{ table_name: string; column_name: string }>(
+      `SELECT table_name, column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND is_identity = 'YES' ORDER BY table_name, column_name`);
+    expect(identity.rows).toEqual([
+      { table_name: 'conversation_turns', column_name: 'position' },
+      { table_name: 'llm_usage', column_name: 'id' },
+    ]);
+    const checks = await emptySql.query<{ conname: string }>(
+      `SELECT conname FROM pg_constraint WHERE contype = 'c'
+       AND conname IN ('users_timestamps_order', 'conversation_turns_status_check', 'tts_usage_check') ORDER BY conname`);
+    expect(checks.rows.map((row) => row.conname)).toEqual([
+      'conversation_turns_status_check', 'tts_usage_check', 'users_timestamps_order',
+    ]);
+  });
+
+  it('Prisma Client tạo/đọc người dùng và database cưỡng chế ràng buộc cũ', async () => {
+    const user = await createUser(emptyDatabase);
+    expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await findUserById(emptyDatabase, user.id)).toEqual(user);
+    await expect(emptySql.query('INSERT INTO users (id) VALUES ($1)', [user.id]))
       .rejects.toMatchObject({ code: '23505' });
-    await expect(database.query('INSERT INTO users (created_at) VALUES (NULL)'))
-      .rejects.toMatchObject({ code: '23502' });
-    await expect(database.query("INSERT INTO users (id) VALUES ('invalid')"))
+    await expect(emptySql.query("INSERT INTO users (id) VALUES ('invalid')"))
       .rejects.toMatchObject({ code: '22P02' });
-    await expect(database.query("UPDATE users SET updated_at = created_at - interval '1 second' WHERE id = $1", [user.id]))
+    await expect(emptySql.query("INSERT INTO user_accounts (user_id, username, password_hash) VALUES ($1, 'Bad Name', 'x')", [user.id]))
       .rejects.toMatchObject({ code: '23514' });
   });
 
-  it('chạy lại migration không đổi dữ liệu hoặc lịch sử đã áp dụng', async () => {
-    const users = await database.query('SELECT * FROM users ORDER BY id');
-    const history = await database.query('SELECT * FROM pgmigrations ORDER BY id');
-    expect(await migrate(isolatedUrl.href, directory)).toHaveLength(0);
-    expect((await database.query('SELECT * FROM users ORDER BY id')).rows).toEqual(users.rows);
-    expect((await database.query('SELECT * FROM pgmigrations ORDER BY id')).rows).toEqual(history.rows);
+  it('chạy lại migrate deploy không đổi dữ liệu hoặc lịch sử', async () => {
+    migratePrisma(emptyUrl);
+    const users = await emptySql.query('SELECT * FROM users ORDER BY id');
+    const history = await emptySql.query('SELECT * FROM "_prisma_migrations" ORDER BY id');
+    migratePrisma(emptyUrl);
+    expect((await emptySql.query('SELECT * FROM users ORDER BY id')).rows).toEqual(users.rows);
+    expect((await emptySql.query('SELECT * FROM "_prisma_migrations" ORDER BY id')).rows).toEqual(history.rows);
+  }, 15000);
+
+  it('nâng cấp database có dữ liệu: baseline được resolve, session_locks được áp dụng và dữ liệu giữ nguyên', async () => {
+    expect(await upgradeDatabase.user.count()).toBe(1);
+    expect(await upgradeDatabase.userAccount.count()).toBe(1);
+    expect(await upgradeDatabase.conversation.count()).toBe(1);
+    expect(await upgradeDatabase.conversationTurn.count()).toBe(1);
+    expect(await upgradeDatabase.llmUsage.count()).toBe(1);
+    expect(await upgradeDatabase.sttUsage.count()).toBe(1);
+    expect(await upgradeDatabase.ttsUsage.count()).toBe(1);
+    expect(await upgradeDatabase.sessionLock.count()).toBe(0);
+    const history = await upgradeSql.query<{ migration_name: string }>(
+      'SELECT migration_name FROM "_prisma_migrations" ORDER BY migration_name');
+    expect(history.rows.map((row) => row.migration_name)).toEqual([BASELINE_MIGRATION, '20261107000100_session_locks']);
+    expect((await upgradeSql.query('SELECT count(*)::int AS n FROM pgmigrations')).rows[0]!.n).toBe(1);
+    const next = await upgradeSql.query<{ position: string }>(
+      `INSERT INTO conversation_turns (session_id, turn_id, input, status, answer)
+       VALUES ('00000000-0000-4000-8000-000000000002', $1, 'Next', 'unknown', NULL) RETURNING position`,
+      [randomUUID()]);
+    expect(Number(next.rows[0]!.position)).toBeGreaterThan(1);
+    await expect(upgradeSql.query("UPDATE conversations SET topic = 'Bad Topic' WHERE id = '00000000-0000-4000-8000-000000000002'"))
+      .rejects.toMatchObject({ code: '23514' });
   });
 
-  it('nâng cấp schema có dữ liệu bằng migration kế tiếp mà vẫn giữ người dùng', async () => {
-    const user = await createUser(database);
-    // Migration thử chỉ ở thư mục tạm, không thêm trường nghiệp vụ vào sản phẩm.
-    await writeFile(join(directory, '1792400000001_comment-users.sql'),
-      "-- Up Migration\nCOMMENT ON TABLE users IS 'upgrade-test';\n-- Down Migration\nCOMMENT ON TABLE users IS NULL;\n");
-    expect(await migrate(isolatedUrl.href, directory)).toHaveLength(1);
-    expect(await findUserById(database, user.id)).toEqual(user);
-    expect((await database.query("SELECT obj_description('users'::regclass) AS comment")).rows)
-      .toEqual([{ comment: 'upgrade-test' }]);
-    expect(await migrate(isolatedUrl.href, directory)).toHaveLength(0);
+  it('lease lock ngăn hai lần lấy khóa, nhả khóa và tự hết hạn', async () => {
+    const sessionId = randomUUID();
+    const first = await acquireSessionLock(emptyDatabase, sessionId, { ttlMs: 1000, waitMs: 100 });
+    await expect(acquireSessionLock(emptyDatabase, sessionId, { ttlMs: 1000, waitMs: 50 }))
+      .rejects.toThrow('khóa');
+    await releaseSessionLock(emptyDatabase, sessionId, first);
+    const second = await acquireSessionLock(emptyDatabase, sessionId, { ttlMs: 50, waitMs: 100 });
+    expect(second).not.toBe(first);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const third = await acquireSessionLock(emptyDatabase, sessionId, { ttlMs: 1000, waitMs: 100 });
+    expect(third).not.toBe(second);
+    await releaseSessionLock(emptyDatabase, sessionId, third);
   });
 
-  it('migration lỗi rollback cả thay đổi schema và không ghi lịch sử thành công', async () => {
-    const invalidFile = join(directory, '1792400000002_failure.sql');
-    await writeFile(invalidFile,
-      "-- Up Migration\nCOMMENT ON TABLE users IS 'must-rollback';\nSELECT * FROM missing_table;\n");
-    try {
-      await expect(migrate(isolatedUrl.href, directory)).rejects.toThrow('Migration thất bại.');
-      expect((await database.query("SELECT obj_description('users'::regclass) AS comment")).rows)
-        .toEqual([{ comment: 'upgrade-test' }]);
-      expect((await database.query('SELECT count(*)::int AS count FROM pgmigrations')).rows)
-        .toEqual([{ count: 3 }]);
-    } finally {
-      await rm(invalidFile);
-    }
-  });
-
-  it('đóng Fastify đóng pool; mở kết nối mới vẫn đọc được dữ liệu', async () => {
-    const user = await createUser(database);
-    const pool = database;
-    const app = buildApp({}, pool);
-    await app.ready();
-    await app.close();
-    database = await openDatabase(isolatedUrl.href);
-    await expect(pool.query('SELECT 1')).rejects.toThrow();
-    expect(await findUserById(database, user.id)).toEqual(user);
-  });
-
-  it('lỗi xác thực và migration không làm lộ thông tin đăng nhập', async () => {
-    const invalid = new URL(isolatedUrl);
+  it('đóng Prisma Client và từ chối cấu hình lỗi mà không lộ bí mật', async () => {
+    const client = await openDatabase(emptyUrl);
+    await expect(client.$disconnect()).resolves.toBeUndefined();
+    const invalid = new URL(emptyUrl);
     invalid.password = 'fake-secret-that-must-not-be-logged';
+    invalid.pathname = '/missing_database';
     await expect(openDatabase(invalid.href)).rejects.toThrow(
       'Không thể kết nối PostgreSQL. Kiểm tra cấu hình và dịch vụ cơ sở dữ liệu.',
-    );
-    await expect(migrate(invalid.href, directory)).rejects.toThrow(
-      'Migration thất bại. Kiểm tra kết nối, SQL và lịch sử pgmigrations trên cơ sở dữ liệu đích.',
     );
   });
 });

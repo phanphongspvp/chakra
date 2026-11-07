@@ -1,11 +1,11 @@
 import { audioMimeTypes, conversationIdSchema, createConversationSchema, emptyJsonBodySchema, sendTurnSchema, turnIdSchema } from '@companion/shared';
 import type { FastifyInstance } from 'fastify';
-import type { Pool } from 'pg';
+import type { Database } from '../db/database.js';
 import { conversationService, type ConversationDeps } from './service.js';
 import { parseAudioMimeType } from '../stt/audio.js';
 import { createStt } from '../stt/stt.js';
 
-export function registerConversations(app: FastifyInstance, database: Pool, deps: ConversationDeps = {}) {
+export function registerConversations(app: FastifyInstance, database: Database, deps: ConversationDeps = {}) {
   const stt = deps.stt ?? createStt({});
   const service = conversationService(database, app.log, { ...deps, stt });
   // Chỉ ba định dạng MediaRecorder của trình duyệt; body được đọc thành Buffer, giới hạn theo byte.

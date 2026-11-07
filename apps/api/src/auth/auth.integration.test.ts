@@ -4,8 +4,8 @@ import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sessionResponseSchema } from '@companion/shared';
 import { buildApp } from '../app.js';
-import { databaseUrl, openDatabase } from '../db/database.js';
-import { migrate } from '../db/migrate.js';
+import { databaseUrl, openDatabase, type Database } from '../db/database.js';
+import { createAdminPool, migratePrisma } from '../test-database.js';
 import { createUser } from '../db/users.js';
 import { authConfig } from './config.js';
 import { provisionAccount } from './accounts.js';
@@ -23,7 +23,8 @@ const headers = { origin, 'content-type': 'application/json' };
 
 describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
   let admin: Pool;
-  let database: Pool;
+  let sql: Pool;
+  let database: Database;
   let app: ReturnType<typeof buildApp>;
   let userA: string;
   let userB: string;
@@ -41,15 +42,16 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
   });
 
   beforeAll(async () => {
-    admin = await openDatabase(base.href);
+    admin = createAdminPool(base.href);
     await admin.query(`CREATE DATABASE "${name}"`);
     created = true;
-    await migrate(isolated.href);
+    migratePrisma(isolated.href);
     database = await openDatabase(isolated.href);
+    sql = createAdminPool(isolated.href);
     userA = (await createUser(database)).id;
     expect(cli('create', 'learner_a', userA).status).toBe(0);
     expect(cli('create', 'learner_b').status).toBe(0);
-    userB = (await database.query<{ user_id: string }>("SELECT user_id FROM user_accounts WHERE username = 'learner_b'")).rows[0]!.user_id;
+    userB = (await sql.query<{ user_id: string }>("SELECT user_id FROM user_accounts WHERE username = 'learner_b'")).rows[0]!.user_id;
   }, 15000);
 
   beforeEach(async () => {
@@ -58,13 +60,14 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
   });
   afterEach(async () => { await app?.close(); });
   afterAll(async () => {
-    await database?.end();
+    await database?.$disconnect();
+    await sql?.end();
     try { if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`); }
     finally { await admin?.end(); }
   });
 
   it('CLI cấp tài khoản, chỉ lưu Argon2id và giữ UUID cũ', async () => {
-    const row = (await database.query<{ password_hash: string }>('SELECT password_hash FROM user_accounts WHERE user_id = $1', [userA])).rows[0]!;
+    const row = (await sql.query<{ password_hash: string }>('SELECT password_hash FROM user_accounts WHERE user_id = $1', [userA])).rows[0]!;
     expect(row.password_hash).toMatch(/^\$argon2id\$/);
     expect(row.password_hash).not.toContain(password);
     expect(await verifyPassword(row.password_hash, password)).toBe(true);
@@ -85,8 +88,8 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
     expect(current.body).not.toContain('password');
     expect(current.body).not.toContain('token');
     const raw = cookie(response).split('=')[1]!;
-    expect((await database.query('SELECT token_hash FROM auth_sessions WHERE token_hash = $1', [tokenHash(raw)])).rowCount).toBe(1);
-    expect((await database.query('SELECT token_hash FROM auth_sessions WHERE token_hash = $1', [raw])).rowCount).toBe(0);
+    expect((await sql.query('SELECT token_hash FROM auth_sessions WHERE token_hash = $1', [tokenHash(raw)])).rowCount).toBe(1);
+    expect((await sql.query('SELECT token_hash FROM auth_sessions WHERE token_hash = $1', [raw])).rowCount).toBe(0);
   });
 
   it('A/B không đọc lẫn nhau khi sửa URL/query/header và không có API liệt kê hay ghi', async () => {
@@ -112,7 +115,7 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
       expect((await app.inject({ url: '/auth/me', headers: { cookie: authCookie } })).statusCode).toBe(401);
     }
     const expired = cookie(await login());
-    await database.query('UPDATE auth_sessions SET expires_at = CURRENT_TIMESTAMP - interval \'1 second\'');
+    await sql.query('UPDATE auth_sessions SET expires_at = CURRENT_TIMESTAMP - interval \'1 second\'');
     expect((await app.inject({ url: '/auth/me', headers: { cookie: expired } })).statusCode).toBe(401);
     const active = cookie(await login());
     expect((await app.inject({ method: 'POST', url: '/auth/logout', headers: { ...headers, cookie: active }, payload: {} })).statusCode).toBe(204);

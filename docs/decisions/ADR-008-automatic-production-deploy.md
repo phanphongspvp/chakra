@@ -2,6 +2,8 @@
 
 **Trạng thái:** Đề xuất cho CHAKRA-25. Ngày 31/10/2026 người dùng chấp nhận **guard + quality** thay branch protection và dùng user `phongpv`; đã deploy thật và diễn tập rollback. Chờ review cuối để đóng issue. Thay thế phần dùng GHCR, phần build ảnh trên GitHub Actions và phần triển khai thủ công trong [ADR-004](ADR-004-vps-deployment.md).
 
+**Cập nhật CHAKRA-59 (đã duyệt, chưa áp dụng):** [ADR-009](ADR-009-cloudflare-supabase-prisma.md) đã được người dùng chấp nhận để VPS chỉ build/deploy API, còn web build trên GitHub Actions và deploy Cloudflare Pages. Guard nhánh `release-prd`, xác minh PR đã gộp và quality check vẫn giữ nguyên. ADR này vẫn mô tả hệ thống đang chạy cho tới khi Giai đoạn 3 của ADR-009 được triển khai.
+
 ## Bối cảnh
 
 ADR-004 chọn quy trình: gộp vào `main` → GitHub Actions build ảnh → đẩy GHCR → người dùng SSH vào VPS chạy `deploy.sh <thẻ>`. Quy trình đó đã chạy được ở CHAKRA-12/CHAKRA-19 nhưng vẫn phải deploy tay.

@@ -10,8 +10,8 @@ import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
 import { tokenHash } from '../auth/service.js';
-import { databaseUrl, openDatabase } from '../db/database.js';
-import { migrate } from '../db/migrate.js';
+import { databaseUrl, openDatabase, type Database } from '../db/database.js';
+import { createAdminPool, migratePrisma } from '../test-database.js';
 import { conversationService } from './service.js';
 import { llmConfig } from './llm.js';
 import { fakeConversationProvider, ProviderError } from './provider.js';
@@ -30,7 +30,8 @@ const transcript = 'Hello! I would like to practice speaking English.';
 
 describe('lượt ghi âm trên PostgreSQL thật', () => {
   let admin: Pool;
-  let database: Pool;
+  let sql: Pool;
+  let database: Database;
   let app: ReturnType<typeof buildApp>;
   let tempDir: string;
   let created = false;
@@ -84,19 +85,19 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
   };
 
   beforeAll(async () => {
-    admin = await openDatabase(base.href);
+    admin = createAdminPool(base.href);
     await admin.query(`CREATE DATABASE "${name}"`);
     created = true;
-    await migrate(isolated.href);
-    expect(await migrate(isolated.href)).toHaveLength(0);
+    migratePrisma(isolated.href);
     database = await openDatabase(isolated.href);
+    sql = createAdminPool(isolated.href);
     tempDir = await mkdtemp(join(tmpdir(), 'chakra-voice-test-'));
     const cookies: string[] = [];
     const users: string[] = [];
     for (const username of ['voice_user_a', 'voice_user_b']) {
       const userId = await provisionAccount(database, username, 'fake-voice-testing-password-123');
       const token = randomBytes(32).toString('hex');
-      await database.query("INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + interval '1 hour')", [tokenHash(token), userId]);
+      await sql.query("INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + interval '1 hour')", [tokenHash(token), userId]);
       cookies.push(`chakra-session=${token}`);
       users.push(userId);
     }
@@ -104,8 +105,8 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     [userA] = users as [string, string];
   }, 20000);
   beforeEach(async () => {
-    await database.query('DELETE FROM conversations');
-    await database.query('DELETE FROM llm_usage');
+    await sql.query('DELETE FROM conversations');
+    await sql.query('DELETE FROM llm_usage');
     logs = '';
     reply.mockReset().mockImplementation(fakeConversationProvider.reply);
     sttTranscribe.mockReset().mockImplementation(fakeSttProvider.transcribe);
@@ -113,7 +114,8 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
   });
   afterEach(async () => { await app?.close(); });
   afterAll(async () => {
-    await database?.end();
+    await database?.$disconnect();
+    await sql?.end();
     if (tempDir) await rm(tempDir, { recursive: true, force: true });
     try { if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`); }
     finally { await admin?.end(); }
@@ -244,7 +246,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     controller.abort();
     await expect(service.transcribe(userA, id, { turnId, audio: webm(), mimeType: 'audio/webm' }, controller.signal)).rejects.toMatchObject({ statusCode: 503 });
     expect(sttTranscribe).not.toHaveBeenCalled();
-    expect((await database.query('SELECT 1 FROM stt_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId])).rowCount).toBe(0);
+    expect((await sql.query('SELECT 1 FROM stt_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId])).rowCount).toBe(0);
     expect((await upload(id, { turnId })).statusCode).toBe(200);
   });
 
@@ -268,7 +270,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     await expect(service.transcribe(userA, id, { turnId, audio: webm(), mimeType: 'audio/webm' })).rejects.toMatchObject({ statusCode: 502 });
     expect(sttMock).toHaveBeenCalledTimes(1);
     expect(await readdir(tempDir)).toEqual([]);
-    const usage = await database.query<{ status: string }>('SELECT status FROM stt_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
+    const usage = await sql.query<{ status: string }>('SELECT status FROM stt_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
     expect(usage.rows[0]!.status).toBe('unknown');
   });
 
@@ -288,7 +290,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     controller.abort();
     await expect(pending).rejects.toMatchObject({ statusCode: 502 });
     expect(await readdir(tempDir)).toEqual([]);
-    const usage = await database.query<{ status: string }>('SELECT status FROM stt_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
+    const usage = await sql.query<{ status: string }>('SELECT status FROM stt_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
     expect(usage.rows[0]!.status).toBe('unknown');
     expect((await upload(id, { turnId })).statusCode).toBe(409);
   });
@@ -300,17 +302,17 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     expect((await upload(id)).statusCode).toBe(200);
     expect((await upload(id)).statusCode).toBe(429);
     expect(sttTranscribe).toHaveBeenCalledTimes(1);
-    const used = await database.query<{ n: number }>('SELECT count(*)::int AS n FROM stt_usage');
+    const used = await sql.query<{ n: number }>('SELECT count(*)::int AS n FROM stt_usage');
     expect(used.rows[0]!.n).toBe(1);
   });
 
   it('lượt transcribed còn sót sau sự cố chỉ gọi LLM, không gọi lại STT', async () => {
     const id = await create();
     const turnId = randomUUID();
-    await database.query(
+    await sql.query(
       "INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, $3, 'transcribed', NULL)",
       [id, turnId, transcript]);
-    await database.query(
+    await sql.query(
       "INSERT INTO stt_usage (user_id, session_id, turn_id, bytes, status) VALUES ($1, $2, $3, 100, 'done')",
       [userA, id, turnId]);
     expect((await read(id)).turns[0]!.status).toBe('transcribed');
@@ -324,20 +326,20 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
   it('PostgreSQL cưỡng chế trạng thái transcribed và bảng stt_usage', async () => {
     const id = await create();
     const turnId = randomUUID();
-    await expect(database.query(
+    await expect(sql.query(
       "INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'transcribed', 'x')",
       [id, turnId])).rejects.toMatchObject({ code: '23514' });
-    await database.query(
+    await sql.query(
       "INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'transcribed', NULL)", [id, turnId]);
-    await expect(database.query(
+    await expect(sql.query(
       "INSERT INTO stt_usage (user_id, session_id, turn_id, bytes, status) VALUES ($1, $2, $3, 100, 'pending')",
       [userA, id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
-    await expect(database.query(
+    await expect(sql.query(
       "INSERT INTO stt_usage (user_id, session_id, turn_id, bytes, status) VALUES ($1, $2, $3, 0, 'reserved')",
       [userA, id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
-    await database.query(
+    await sql.query(
       "INSERT INTO stt_usage (user_id, session_id, turn_id, bytes, status) VALUES ($1, $2, $3, 100, 'reserved')", [userA, id, turnId]);
-    await expect(database.query(
+    await expect(sql.query(
       "INSERT INTO stt_usage (user_id, session_id, turn_id, bytes, status) VALUES ($1, $2, $3, 100, 'reserved')", [userA, id, turnId]))
       .rejects.toMatchObject({ code: '23505' });
   });

@@ -46,19 +46,19 @@ API cần `DATABASE_URL` ở môi trường hoặc `.env` gốc. Sao chép `.env
 
 Compose phát triển dùng PostgreSQL `17.11-bookworm`, chỉ mở `127.0.0.1:55432`, database `chakra` và volume `chakra-dev_postgres-data`. Tài khoản/mật khẩu minh họa trong Compose và `.env.example` chỉ dùng trên máy cá nhân. Chưa có cấu hình triển khai hoặc tài khoản sử dụng thật. `pnpm db:stop` dừng database; `pnpm db:up` chạy lại và giữ dữ liệu trong volume. Không dùng `docker compose down -v` với volume cần giữ. Nếu cổng 55432 bị chiếm, sửa cổng host trong Compose và hai URL tương ứng trên máy.
 
-`DATABASE_URL` chỉ dành cho backend và lệnh migration. API kiểm tra kết nối trước khi mở cổng, đóng pool khi dừng. `/health` vẫn trả trạng thái của API, chưa kiểm tra database sau khởi động. Schema ban đầu chỉ có `users.id` (UUID), `created_at`, `updated_at`; thông tin đăng nhập và phiên được thêm bởi migration CHAKRA-10 (xem mục "Đăng nhập riêng"). Xem [ADR-002](docs/decisions/ADR-002-postgresql.md) để review lựa chọn và ràng buộc dữ liệu.
+`DATABASE_URL` chỉ dành cho backend và lệnh migration. API dùng Prisma Client, kiểm tra kết nối trước khi mở cổng và đóng client khi dừng. `/health` vẫn trả trạng thái của API, chưa kiểm tra database sau khởi động. Schema và migration Prisma nằm ở `apps/api/prisma/`; 9 file SQL cũ trong `apps/api/migrations/` được giữ làm lịch sử/fixture. Mã API chạy production không nhập `pg`; gói này chỉ còn là devDependency cho harness kiểm thử tạo/xóa database. Xem [ADR-002](docs/decisions/ADR-002-postgresql.md) cho lựa chọn ban đầu và [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md) cho hướng chuyển Prisma.
 
 Các lệnh chạy từ thư mục gốc:
 
 ```bash
 pnpm db:migration:create describe-change
-# Sửa phần Up Migration và Down Migration trong file SQL vừa tạo ở apps/api/migrations/.
+# Sửa SQL trong apps/api/prisma/migrations/<thời-gian>_describe-change/migration.sql.
 pnpm db:migrate
 ```
 
-`db:migrate` đọc `.env` gốc, chỉ áp dụng migration chưa chạy và ghi lịch sử trong `public.pgmigrations`. Chạy lại khi đã cập nhật sẽ báo 0 migration. Không sửa hoặc đổi tên migration đã chia sẻ/áp dụng; thêm file mới để cập nhật tiếp. API không tự chạy migration. Review SQL và thử trên database tạm có dữ liệu trước khi áp dụng; không đưa dữ liệu riêng tư vào SQL migration. `Down Migration` có thể xóa dữ liệu, không tự động chạy để xử lý lỗi. Không có lệnh reset database sử dụng thật trong quy trình này.
+`db:migrate` đọc `.env` gốc và chạy Prisma Migrate. Với database trống, baseline tạo toàn bộ schema; với database production cũ có `pgmigrations` và đủ 8 bảng, wrapper tự ghi nhận baseline là đã áp dụng rồi mới chạy migration tiếp theo; nếu schema không khớp, lệnh dừng để kiểm tra thủ công. Lịch sử Prisma nằm trong `_prisma_migrations`. Chạy lại khi đã cập nhật sẽ không áp dụng thêm migration. Không sửa hoặc đổi tên migration đã chia sẻ/áp dụng; thêm migration mới để cập nhật tiếp. API không tự chạy migration. Review SQL và thử trên database tạm có dữ liệu trước khi áp dụng; không đưa dữ liệu riêng tư vào SQL migration. Không có lệnh reset database sử dụng thật trong quy trình này.
 
-Nếu kết nối lỗi, kiểm tra PostgreSQL đã chạy, tên database và biến môi trường mà không in chuỗi kết nối. Nếu migration lỗi, CLI báo thất bại và không in SQL/thông tin xác thực; đối chiếu file SQL và bảng `pgmigrations` bằng kết nối quản trị riêng. Migration trong transaction lỗi sẽ rollback; kiểm tra nguyên nhân trước khi thử lại, không xóa lịch sử hoặc đánh dấu giả đã chạy. Khi thay đổi đã áp dụng cần sửa, tạo migration tiếp theo; thao tác có thể mất dữ liệu cần kế hoạch và quyền riêng.
+Nếu kết nối lỗi, kiểm tra PostgreSQL đã chạy, tên database và biến môi trường mà không in chuỗi kết nối. Nếu migration lỗi, CLI báo thất bại và không in SQL/thông tin xác thực; đối chiếu file migration và bảng `_prisma_migrations` (hoặc `pgmigrations` của bản cũ) bằng kết nối quản trị riêng. Migration trong transaction lỗi sẽ rollback; kiểm tra nguyên nhân trước khi thử lại, không xóa lịch sử hoặc đánh dấu giả đã chạy. Khi thay đổi đã áp dụng cần sửa, tạo migration tiếp theo; thao tác có thể mất dữ liệu cần kế hoạch và quyền riêng.
 
 Chuẩn bị database nền cho kiểm thử một lần sau khi khởi động PostgreSQL:
 
@@ -67,7 +67,7 @@ docker compose -f infra/compose.yaml exec -T postgres createdb -U chakra chakra_
 pnpm test:integration
 ```
 
-Nếu `chakra_test` đã tồn tại thì bỏ qua lệnh `createdb`, không xóa database. `TEST_DATABASE_URL` trong `.env.example` trỏ tới database này. Kiểm thử yêu cầu tên database nền kết thúc bằng `_test` và tài khoản có quyền `CREATE DATABASE`; mỗi lần chạy tạo database UUID riêng, chỉ xóa database vừa tạo và thư mục migration tạm của lần chạy. Không trỏ tới dữ liệu sử dụng thật. Thiếu PostgreSQL/cấu hình hoặc migration lỗi làm lệnh thất bại, không bỏ qua kiểm thử. Kiểm thử bao phủ tạo/đọc người dùng, ràng buộc, chạy lại/nâng cấp/rollback migration và đóng pool. Dữ liệu test hoàn toàn giả; không gọi AI thật.
+Nếu `chakra_test` đã tồn tại thì bỏ qua lệnh `createdb`, không xóa database. `TEST_DATABASE_URL` trong `.env.example` trỏ tới database này. Kiểm thử yêu cầu tên database nền kết thúc bằng `_test` và tài khoản có quyền `CREATE DATABASE`; mỗi lần chạy tạo database UUID riêng, chỉ xóa database vừa tạo. Không trỏ tới dữ liệu sử dụng thật. Thiếu PostgreSQL/cấu hình hoặc migration lỗi làm lệnh thất bại, không bỏ qua kiểm thử. Kiểm thử bao phủ tạo/đọc người dùng, ràng buộc, baseline trên database trống và database có dữ liệu, session lock và đóng Prisma Client. Dữ liệu test hoàn toàn giả; không gọi AI thật.
 
 ## Đăng nhập riêng
 
@@ -169,7 +169,7 @@ Hợp đồng API, cơ chế chống trùng, phục hồi và giới hạn đư�
 
 Sau khi đăng nhập, **Trang chủ** hiện một chủ đề gợi ý trong ngày (tĩnh, không gọi AI). Bấm **Đổi chủ đề** để xem chủ đề khác trong danh sách A1–B1 trước khi bắt đầu; bấm **Bắt đầu buổi** để tạo buổi học gắn với chủ đề đang chọn. Màn hình **Luyện tập** và **Lịch sử** hiện chủ đề của từng buổi. Buổi cũ chưa có chủ đề vẫn mở được và hiện “Không có chủ đề”.
 
-Danh sách chủ đề nằm trong `packages/shared/src/topics.ts` (8 chủ đề, tiêu đề/mô tả tiếng Anh). Chủ đề gợi ý được chọn ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, nên không cần lưu trạng thái và không gọi AI. Buổi học lưu mã chủ đề ở cột `conversations.topic` và tiêu đề tại thời điểm tạo ở `conversations.topic_title` (migration `apps/api/migrations/1792972800000_daily-topics.sql` và `1793068800000_daily-topic-title.sql`); hai cột cho phép `NULL` để giữ dữ liệu cũ. Tiêu đề đã lưu giúp lịch sử vẫn đúng khi danh sách chủ đề đổi tên hoặc bỏ chủ đề. Chạy `pnpm db:migrate` sau khi cập nhật.
+Danh sách chủ đề nằm trong `packages/shared/src/topics.ts` (8 chủ đề, tiêu đề/mô tả tiếng Anh). Chủ đề gợi ý được chọn ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, nên không cần lưu trạng thái và không gọi AI. Buổi học lưu mã chủ đề ở cột `conversations.topic` và tiêu đề tại thời điểm tạo ở `conversations.topic_title` (trong `apps/api/prisma/schema.prisma` và baseline Prisma); hai cột cho phép `NULL` để giữ dữ liệu cũ. Tiêu đề đã lưu giúp lịch sử vẫn đúng khi danh sách chủ đề đổi tên hoặc bỏ chủ đề. Chạy `pnpm db:migrate` sau khi cập nhật.
 
 Backend trả chủ đề gợi ý qua `GET /topics/today`; tạo buổi bằng `POST /conversations` với `{ "topicId": "<mã chủ đề>" }`. Chủ đề được thêm vào chỉ dẫn hệ thống gửi LLM, có cắt độ dài và tính trong ngân sách token đầu vào; không đổi nhà cung cấp AI. Kiểm thử dùng nhà cung cấp giả lập, không gọi dịch vụ có phí. Hợp đồng chi tiết ở [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
 
@@ -251,6 +251,8 @@ Giao diện web hỗ trợ **tiếng Việt** và **tiếng Anh**; mặc định
 Kiểm thử i18n nằm ở `apps/web/src/i18n/i18n.test.tsx`, gồm mặc định tiếng Việt, chuyển ngôn ngữ, ghi nhớ lựa chọn, định dạng ngày và thông báo lỗi tiếng Anh.
 
 ## Triển khai lên VPS (CHAKRA-12, CHAKRA-25)
+
+> **Định hướng đã duyệt (CHAKRA-59):** hướng chuyển sang Cloudflare Pages + Supabase + Prisma đã được chấp nhận ở [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1 (Prisma) đã áp dụng trong mã nguồn trên máy; chưa deploy production. Giai đoạn 2–3 (Supabase, Cloudflare Pages) chưa triển khai; mô tả trong mục này vẫn là mô hình production đang chạy.
 
 Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. `main` là nhánh phát triển; `release-prd` là nhánh production. GitHub Actions chỉ xác minh commit đến từ PR đã gộp rồi SSH vào VPS; **VPS tự fetch mã nguồn, build ảnh Docker tại chỗ** bằng `compose.prod.yaml`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không dùng GHCR cho production. Chi tiết quyết định ở [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu/khôi phục ngoài phạm vi issue này.
 

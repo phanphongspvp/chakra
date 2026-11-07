@@ -29,5 +29,5 @@ try {
   console.error('Thao tác tài khoản thất bại. Kiểm tra cú pháp, tên tài khoản, mật khẩu, migration và kết nối.');
   process.exitCode = 1;
 } finally {
-  await database?.end();
+  await database?.$disconnect();
 }

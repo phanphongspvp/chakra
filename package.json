@@ -17,6 +17,8 @@
     "setup:hooks": "git config core.hooksPath scripts/git-hooks",
     "db:up": "docker compose -f infra/compose.yaml up -d --wait",
     "db:stop": "docker compose -f infra/compose.yaml stop",
+    "db:generate": "pnpm --filter @companion/api db:generate",
+    "db:status": "pnpm --filter @companion/api db:status",
     "db:migrate": "pnpm --filter @companion/api db:migrate",
     "db:migration:create": "pnpm --filter @companion/api db:migration:create",
     "test:integration": "pnpm --filter @companion/shared build && pnpm --filter @companion/api test:integration",

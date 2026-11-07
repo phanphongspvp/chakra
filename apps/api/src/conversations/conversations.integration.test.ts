@@ -7,8 +7,8 @@ import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
 import { tokenHash } from '../auth/service.js';
-import { databaseUrl, openDatabase } from '../db/database.js';
-import { migrate } from '../db/migrate.js';
+import { databaseUrl, openDatabase, type Database } from '../db/database.js';
+import { createAdminPool, migratePrisma } from '../test-database.js';
 import { llmConfig } from './llm.js';
 import { fakeConversationProvider, ProviderError } from './provider.js';
 
@@ -21,7 +21,8 @@ const origin = 'http://localhost:5173';
 
 describe('buổi hội thoại trên PostgreSQL thật', () => {
   let admin: Pool;
-  let database: Pool;
+  let sql: Pool;
+  let database: Database;
   let app: ReturnType<typeof buildApp>;
   let created = false;
   let cookieA: string;
@@ -53,25 +54,26 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
   };
 
   beforeAll(async () => {
-    admin = await openDatabase(base.href);
+    admin = createAdminPool(base.href);
     await admin.query(`CREATE DATABASE "${name}"`);
     created = true;
-    await migrate(isolated.href);
-    expect(await migrate(isolated.href)).toHaveLength(0);
+    migratePrisma(isolated.href);
     database = await openDatabase(isolated.href);
+    sql = createAdminPool(isolated.href);
     const cookies = [];
     for (const username of ['chat_user_a', 'chat_user_b']) {
       const userId = await provisionAccount(database, username, 'fake-chat-testing-password-123');
       const token = randomBytes(32).toString('hex');
-      await database.query("INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + interval '1 hour')", [tokenHash(token), userId]);
+      await sql.query("INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + interval '1 hour')", [tokenHash(token), userId]);
       cookies.push(`chakra-session=${token}`);
     }
     [cookieA, cookieB] = cookies as [string, string];
   }, 15000);
-  beforeEach(async () => { await database.query('DELETE FROM llm_usage'); logs = ''; reply.mockReset().mockImplementation(fakeConversationProvider.reply); await openApp(); });
+  beforeEach(async () => { await sql.query('DELETE FROM llm_usage'); logs = ''; reply.mockReset().mockImplementation(fakeConversationProvider.reply); await openApp(); });
   afterEach(async () => { await app?.close(); });
   afterAll(async () => {
-    await database?.end();
+    await database?.$disconnect();
+    await sql?.end();
     try { if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`); }
     finally { await admin?.end(); }
   });
@@ -135,7 +137,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect((await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: {} })).statusCode).toBe(400);
     expect((await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: { topicId: 'missing-topic' } })).statusCode).toBe(400);
 
-    const legacy = await database.query<{ id: string }>(
+    const legacy = await sql.query<{ id: string }>(
       `INSERT INTO conversations (user_id) SELECT user_id FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
     const id = legacy.rows[0]!.id;
     expect((await read(id)).topic).toBeNull();
@@ -143,11 +145,11 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect((await send(id)).statusCode).toBe(200);
     expect(reply).toHaveBeenCalled();
     // Ràng buộc database chặn cả dữ liệu ghi trực tiếp, không chỉ validation HTTP.
-    await expect(database.query("UPDATE conversations SET topic = 'Bad Topic' WHERE id = $1", [id])).rejects.toThrow();
-    await expect(database.query("UPDATE conversations SET topic_title = 'No topic' WHERE id = $1", [id])).rejects.toThrow();
+    await expect(sql.query("UPDATE conversations SET topic = 'Bad Topic' WHERE id = $1", [id])).rejects.toThrow();
+    await expect(sql.query("UPDATE conversations SET topic_title = 'No topic' WHERE id = $1", [id])).rejects.toThrow();
 
     // Buổi có chủ đề đã bị bỏ khỏi danh sách hiện tại vẫn giữ tiêu đề đã lưu.
-    const retired = await database.query<{ id: string }>(
+    const retired = await sql.query<{ id: string }>(
       `INSERT INTO conversations (user_id, topic, topic_title) SELECT user_id, 'retired-topic', 'Retired topic' FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
     expect((await read(retired.rows[0]!.id)).topicTitle).toBe('Retired topic');
   });
@@ -261,8 +263,8 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
   it('lần gọi bị ngắt giữa chừng (giữ chỗ chưa chốt) được coi là unknown, không gọi lại', async () => {
     const id = await create();
     const turnId = randomUUID();
-    const owner = (await database.query<{ user_id: string }>('SELECT user_id FROM conversations WHERE id = $1', [id])).rows[0]!.user_id;
-    await database.query('INSERT INTO llm_usage (user_id, session_id, turn_id, reserved_tokens) VALUES ($1, $2, $3, 500)', [owner, id, turnId]);
+    const owner = (await sql.query<{ user_id: string }>('SELECT user_id FROM conversations WHERE id = $1', [id])).rows[0]!.user_id;
+    await sql.query('INSERT INTO llm_usage (user_id, session_id, turn_id, reserved_tokens) VALUES ($1, $2, $3, 500)', [owner, id, turnId]);
     expect((await send(id, turnId)).json().status).toBe('unknown');
     expect(reply).not.toHaveBeenCalled();
     expect((await read(id)).turns).toHaveLength(1);
@@ -303,7 +305,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect((await send(sessions[0]!, randomUUID())).statusCode).toBe(429);
     expect(reply).not.toHaveBeenCalled();
     // Lượt bị từ chối không ghi thêm mức dùng.
-    const used = await database.query<{ n: number }>('SELECT count(*)::int AS n FROM llm_usage WHERE session_id = ANY($1)', [sessions]);
+    const used = await sql.query<{ n: number }>('SELECT count(*)::int AS n FROM llm_usage WHERE session_id = ANY($1)', [sessions]);
     expect(used.rows[0]!.n).toBe(3);
   });
 
@@ -321,10 +323,10 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
 
   it('PostgreSQL cưỡng chế trạng thái/kết quả, không chỉ dựa vào validation HTTP', async () => {
     const id = await create();
-    await expect(database.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'replied', NULL)", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
-    await expect(database.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'pending', NULL)", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
-    await expect(database.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'unknown', 'x')", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
-    await database.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'unknown', NULL)", [id, randomUUID()]);
+    await expect(sql.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'replied', NULL)", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
+    await expect(sql.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'pending', NULL)", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
+    await expect(sql.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'unknown', 'x')", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
+    await sql.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'unknown', NULL)", [id, randomUUID()]);
   });
 
   it('log không chứa nội dung hội thoại, cookie, token hoặc query riêng tư', async () => {

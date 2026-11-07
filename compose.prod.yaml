@@ -24,7 +24,7 @@ services:
     logging: *logging
     networks: [internal]
 
-  # One-shot: applies migrations, then exits. Keep it before api.
+  # One-shot: applies Prisma migrations, then exits. Keep it before api.
   # It reuses the API image built on the VPS for the current IMAGE_TAG.
   migrate:
     image: chakra-api:${IMAGE_TAG:?set IMAGE_TAG}
