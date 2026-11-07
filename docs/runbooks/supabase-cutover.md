@@ -1,0 +1,126 @@
+# Chuyển PostgreSQL production sang Supabase (Giai đoạn 2)
+
+Hướng dẫn vận hành cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59) theo [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md). Chưa thực hiện lần nào trên production. **Không chạy bước nào trên dữ liệu thật khi chưa được người dùng cho phép rõ ràng.**
+
+## Điều kiện trước khi bắt đầu
+
+- Project Supabase đã tạo ở region gần VPS, dùng gói có backup/PITR; không dùng gói miễn phí cho dữ liệu thật.
+- Đã tắt Data API/PostgREST nếu không dùng, hoặc bật RLS và không cấp quyền `anon`/`authenticated`. API chỉ dùng role quản trị riêng, không dùng anon key.
+- Đã lấy hai connection string từ dashboard, không tự đoán:
+  - `DATABASE_URL`: session pooler, có `sslmode=require` (API dùng).
+  - `DIRECT_URL`: kết nối trực tiếp (hoặc session pooler nếu VPS không có IPv6), dùng cho migration.
+- Đã đo độ trễ VPS → Supabase và chấp nhận được.
+- Đã chọn cửa sổ bảo trì ngắn và thông báo người dùng.
+
+## 1. Sao lưu database cũ (bắt buộc)
+
+Chạy trên VPS trong thư mục production:
+
+```bash
+mkdir -p ~/chakra-backups
+docker compose -f compose.prod.yaml exec -T postgres \
+  pg_dump -U chakra -d chakra --format=custom --no-owner --no-privileges \
+  > ~/chakra-backups/chakra-$(date -u +%Y%m%dT%H%M%SZ).dump
+sha256sum ~/chakra-backups/*.dump
+```
+
+- Sao chép file dump ra nơi lưu trữ mã hóa ngoài VPS.
+- Thử khôi phục vào database tạm và đếm số dòng trước khi tiếp tục.
+- Không đưa dump, connection string hoặc mật khẩu vào Git, log hay issue.
+
+## 2. Tạo schema trên Supabase
+
+Database đích phải trống; Prisma tạo schema từ baseline:
+
+```bash
+DATABASE_URL='<session-pooler>' DIRECT_URL='<direct>' pnpm db:migrate
+```
+
+Wrapper tự nhận database trống và áp dụng baseline + `session_locks`. Nếu lệnh dừng vì database không trống, dừng lại kiểm tra, không xóa dữ liệu.
+
+## 3. Chuyển dữ liệu (chỉ dữ liệu, không chuyển lịch sử công cụ)
+
+Dừng ghi trước khi dump: dừng API hoặc đặt Caddy trả 503 cho `/api`, để không phát sinh dữ liệu mới trong lúc chuyển.
+
+```bash
+docker compose -f compose.prod.yaml exec -T postgres \
+  pg_dump -U chakra -d chakra --data-only --no-owner --no-privileges --schema=public \
+  --exclude-table-data=pgmigrations \
+  --exclude-table-data=_prisma_migrations \
+  --exclude-table-data=session_locks \
+  > ~/chakra-backups/chakra-data-$(date -u +%Y%m%dT%H%M%SZ).sql
+```
+
+Khôi phục vào Supabase bằng kết nối trực tiếp:
+
+```bash
+psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f ~/chakra-backups/chakra-data-<thời-gian>.sql
+```
+
+`COPY` giữ nguyên giá trị cột identity, nên phải đặt lại sequence sau khi khôi phục:
+
+```sql
+SELECT setval(pg_get_serial_sequence('public.llm_usage', 'id'),
+              COALESCE((SELECT max(id) FROM public.llm_usage), 0) + 1, false);
+SELECT setval(pg_get_serial_sequence('public.conversation_turns', 'position'),
+              COALESCE((SELECT max(position) FROM public.conversation_turns), 0) + 1, false);
+```
+
+## 4. Kiểm tra dữ liệu đích
+
+So sánh nguồn và đích (chạy cùng câu truy vấn trên hai database, không in nội dung học tập):
+
+```sql
+SELECT 'users' AS t, count(*) FROM public.users
+UNION ALL SELECT 'user_accounts', count(*) FROM public.user_accounts
+UNION ALL SELECT 'auth_sessions', count(*) FROM public.auth_sessions
+UNION ALL SELECT 'conversations', count(*) FROM public.conversations
+UNION ALL SELECT 'conversation_turns', count(*) FROM public.conversation_turns
+UNION ALL SELECT 'llm_usage', count(*) FROM public.llm_usage
+UNION ALL SELECT 'stt_usage', count(*) FROM public.stt_usage
+UNION ALL SELECT 'tts_usage', count(*) FROM public.tts_usage
+ORDER BY t;
+```
+
+Kiểm tra thêm:
+
+- Không có dòng mồ côi (truy vấn `LEFT JOIN ... WHERE ... IS NULL` theo từng khóa ngoại).
+- Ràng buộc còn hiệu lực: thử một `INSERT` sai trạng thái phải bị từ chối (`23514`), khóa ngoại sai phải bị từ chối (`23503`).
+- Sequence: chèn một lượt mới phải có `position` lớn hơn giá trị lớn nhất hiện có.
+- Đăng nhập thử bằng tài khoản do người dùng cấp; không ghi mật khẩu vào log hay issue.
+
+Diễn tập tự động trên máy (không cần Supabase) nằm ở `apps/api/src/db/data-transfer.integration.test.ts`.
+
+## 5. Chuyển API sang Supabase
+
+Trên VPS, sửa `.env` (chmod 600) và `compose.prod.yaml` để truyền hai URL vào service `api` và `migrate`:
+
+```dotenv
+DATABASE_URL=<session-pooler>
+DIRECT_URL=<direct>
+```
+
+- `compose.prod.yaml` hiện hardcode `DATABASE_URL` cho PostgreSQL nội bộ; khi cutover phải đổi sang `${DATABASE_URL}` (hoặc file env riêng) cho cả `api` và `migrate`.
+- Khởi động lại API, chạy smoke test theo thứ tự: đăng nhập, tạo buổi, gửi lượt, lịch sử, STT/TTS bằng fake provider trước, sau đó mới dùng provider thật nếu được phép.
+- Kiểm tra kết nối dùng TLS (`sslmode=require`) và log không chứa connection string.
+
+## 6. Quay lại (diễn tập trước khi bỏ database cũ)
+
+1. Giữ nguyên database cũ và volume trong ít nhất một tuần.
+2. Nếu Supabase lỗi: đổi `DATABASE_URL`/`DIRECT_URL` về URL PostgreSQL cũ, khởi động lại API, chạy lại smoke test.
+3. Nếu đã phát sinh ghi trên Supabase, phải đồng bộ ngược hoặc chấp nhận mất phần phát sinh; vì vậy phải dừng ghi trước khi chuyển.
+4. Ghi lại thời điểm, người thực hiện và kết quả diễn tập rollback vào issue.
+
+## 7. Bỏ PostgreSQL nội bộ (sau khi ổn định)
+
+Chỉ sau khi dữ liệu khớp, smoke test đạt, backup Supabase đã bật và rollback đã diễn tập:
+
+- Bỏ service `postgres` khỏi `compose.prod.yaml` và cập nhật `deploy.sh`/health check nếu cần.
+- Không xóa volume/database cũ ngay; giữ đến khi có quyết định riêng của người dùng.
+- Cập nhật `ARCHITECTURE.md`, `README.md` và ADR-009.
+
+## Giới hạn
+
+- Chưa chạy trên Supabase thật; các bước cần tài khoản Supabase, quyền VPS và sự cho phép của người dùng.
+- Chưa cấu hình backup/PITR thật; phải bật và ghi rõ thời hạn lưu trước khi dùng dữ liệu thật.
+- Không chuyển file WAV tạm của TTS sang Supabase Storage (ngoài phạm vi).

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import { databaseUrl, prismaUrl } from './database.js';
 import {
-  BASELINE, MigrationError, legacyColumnProblems, planMigration, type ColumnRow,
+  BASELINE, MigrationError, legacyColumnProblems, migrationUrl, planMigration, type ColumnRow,
 } from './migrate-plan.js';
 
 const appRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -24,13 +24,16 @@ export function runPrisma(args: string[], databaseUrl: string, stdio: Stdio = 'i
 // - database trống: baseline và session_locks tạo toàn bộ schema;
 // - database cũ của node-pg-migrate: kiểm tra đủ bảng VÀ đúng cột, rồi mới ghi nhận baseline.
 // Trạng thái nào khác đều dừng thay vì tự sửa, để không đánh dấu baseline sai.
-export async function migrateDatabase(value: string | undefined, options: { stdio?: Stdio } = {}) {
+export async function migrateDatabase(
+  value: string | undefined,
+  options: { stdio?: Stdio; directUrl?: string | undefined } = {},
+) {
   const stdio = options.stdio ?? 'inherit';
   let url: string;
   try {
-    url = databaseUrl(value);
+    url = migrationUrl(databaseUrl(value), options.directUrl);
   } catch (error) {
-    throw new MigrationError((error as Error).message);
+    throw error instanceof MigrationError ? error : new MigrationError((error as Error).message);
   }
   const client = new PrismaClient({ datasourceUrl: prismaUrl(url) });
   try {

@@ -1,3 +1,5 @@
+import { databaseUrl } from './database.js';
+
 // Quyết định migration cho database đích, tách khỏi phần chạy Prisma CLI để kiểm thử được.
 export const BASELINE = '20261107000000_baseline';
 
@@ -39,6 +41,18 @@ export function planMigration(tables: ReadonlySet<string>): MigrationPlan {
     throw new MigrationError('Schema cũ không khớp để tự động baseline. Hãy kiểm tra thủ công.');
   }
   return 'legacy';
+}
+
+// Prisma Migrate nên chạy qua kết nối trực tiếp (Supabase direct/session pooler), còn API dùng
+// pooler. DIRECT_URL để trống thì dùng luôn DATABASE_URL như trước.
+export function migrationUrl(poolerUrl: string, directUrl: string | undefined): string {
+  const direct = directUrl?.trim();
+  if (!direct) return poolerUrl;
+  try {
+    return databaseUrl(direct);
+  } catch {
+    throw new MigrationError('DIRECT_URL phải là URL PostgreSQL có tên cơ sở dữ liệu.');
+  }
 }
 
 export function legacyColumnProblems(rows: readonly ColumnRow[]): string[] {

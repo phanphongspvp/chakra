@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LEGACY_COLUMNS, LEGACY_TABLES, legacyColumnProblems, planMigration } from './migrate-plan.js';
+import {
+  LEGACY_COLUMNS, LEGACY_TABLES, legacyColumnProblems, migrationUrl, planMigration,
+} from './migrate-plan.js';
 
 const legacyTables = new Set(LEGACY_TABLES);
 const legacyRows = Object.entries(LEGACY_COLUMNS).flatMap(([table, columns]) =>
@@ -26,6 +28,25 @@ describe('quyết định migration theo trạng thái database', () => {
     expect(() => planMigration(new Set(legacyTables))).toThrow('Schema cũ không khớp');
     expect(() => planMigration(new Set([...legacyTables, 'pgmigrations', 'session_locks'])))
       .toThrow('Schema cũ không khớp');
+  });
+});
+
+describe('chọn kết nối cho migration', () => {
+  const pooler = 'postgres://user:pass@pooler.example:5432/chakra';
+
+  it('DIRECT_URL trống thì dùng DATABASE_URL', () => {
+    expect(migrationUrl(pooler, undefined)).toBe(pooler);
+    expect(migrationUrl(pooler, '   ')).toBe(pooler);
+  });
+
+  it('DIRECT_URL hợp lệ được ưu tiên cho migration', () => {
+    const direct = 'postgres://postgres:secret@db.example:5432/postgres?sslmode=require';
+    expect(migrationUrl(pooler, ` ${direct} `)).toBe(direct);
+  });
+
+  it('DIRECT_URL sai định dạng bị từ chối trước khi kết nối', () => {
+    expect(() => migrationUrl(pooler, 'mysql://user:pass@host/db')).toThrow('DIRECT_URL');
+    expect(() => migrationUrl(pooler, 'not-a-url')).toThrow('DIRECT_URL');
   });
 });
 

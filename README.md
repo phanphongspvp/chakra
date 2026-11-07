@@ -58,6 +58,8 @@ pnpm db:migrate
 
 `db:migrate` đọc `.env` gốc và chạy Prisma Migrate. Với database trống, baseline tạo toàn bộ schema; với database production cũ có `pgmigrations` và đủ 8 bảng, wrapper kiểm tra danh sách cột khớp baseline rồi mới ghi nhận baseline là đã áp dụng và chạy migration tiếp theo; nếu thiếu/thừa bảng hoặc cột, lệnh dừng và in rõ bảng/cột lệch để kiểm tra thủ công. Lịch sử Prisma nằm trong `_prisma_migrations`. Chạy lại khi đã cập nhật sẽ không áp dụng thêm migration. Không sửa hoặc đổi tên migration đã chia sẻ/áp dụng; thêm migration mới để cập nhật tiếp. API không tự chạy migration. Review SQL và thử trên database tạm có dữ liệu trước khi áp dụng; không đưa dữ liệu riêng tư vào SQL migration. Không có lệnh reset database sử dụng thật trong quy trình này.
 
+Khi database là Supabase (Giai đoạn 2), đặt `DATABASE_URL` là session pooler cho API và `DIRECT_URL` là kết nối trực tiếp cho migration; để trống `DIRECT_URL` thì migration dùng `DATABASE_URL` như hiện tại. Quy trình sao lưu, chuyển dữ liệu, kiểm tra và rollback ở [runbook Supabase](docs/runbooks/supabase-cutover.md).
+
 Nếu kết nối lỗi, kiểm tra PostgreSQL đã chạy, tên database và biến môi trường mà không in chuỗi kết nối. Nếu migration lỗi, CLI báo thất bại và không in SQL/thông tin xác thực; đối chiếu file migration và bảng `_prisma_migrations` (hoặc `pgmigrations` của bản cũ) bằng kết nối quản trị riêng. Migration trong transaction lỗi sẽ rollback; kiểm tra nguyên nhân trước khi thử lại, không xóa lịch sử hoặc đánh dấu giả đã chạy. Khi thay đổi đã áp dụng cần sửa, tạo migration tiếp theo; thao tác có thể mất dữ liệu cần kế hoạch và quyền riêng.
 
 Chuẩn bị database nền cho kiểm thử một lần sau khi khởi động PostgreSQL:

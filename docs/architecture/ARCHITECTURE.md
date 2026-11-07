@@ -74,7 +74,7 @@ Repo private trên GitHub Free không bật được branch protection, nên job
 
 Mô hình production đang chạy vẫn là một VPS với Caddy phục vụ web tĩnh, API Fastify dùng `pg` và PostgreSQL nội bộ như mô tả phía trên. Hướng chuyển sang Cloudflare + Supabase + Prisma đã được người dùng chấp nhận trong [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md): web tĩnh lên Cloudflare Pages, API dùng Prisma, PostgreSQL chuyển sang Supabase managed và Cloudflare quản lý DNS/TLS/WAF/cache. ADR nêu thứ tự giai đoạn, điểm quay lại, biến môi trường và các quyết định bị thay thế.
 
-Giai đoạn 0 đã hoàn tất phần tài liệu. Giai đoạn 1 (Prisma + baseline + session_locks) đã được triển khai và kiểm chứng **trên máy**, đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); chưa deploy production. Giai đoạn 2–3 chưa triển khai; DNS/hạ tầng hiện tại không đổi. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 vẫn mô tả hệ thống production cho tới khi từng giai đoạn còn lại của ADR-009 được triển khai.
+Giai đoạn 0 đã hoàn tất phần tài liệu. Giai đoạn 1 (Prisma + baseline + session_locks) đã được triển khai và kiểm chứng **trên máy**, đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); chưa deploy production. Giai đoạn 2 mới chuẩn bị trên máy (hỗ trợ `DIRECT_URL`, [runbook cutover/rollback](../runbooks/supabase-cutover.md), kiểm thử diễn tập chuyển dữ liệu), chưa tạo project Supabase; Giai đoạn 3 chưa triển khai; DNS/hạ tầng hiện tại không đổi. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 vẫn mô tả hệ thống production cho tới khi từng giai đoạn còn lại của ADR-009 được triển khai.
 
 ## Giao diện dùng chung — CHAKRA-41
 

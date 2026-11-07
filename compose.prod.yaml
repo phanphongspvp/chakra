@@ -32,6 +32,9 @@ services:
     command: ['node', 'dist/db/migrate-cli.js']
     environment:
       DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
+      # Supabase: DATABASE_URL là pooler cho API, DIRECT_URL là kết nối trực tiếp cho migration.
+      # Để trống thì wrapper dùng DATABASE_URL như hiện tại.
+      DIRECT_URL: ${DIRECT_URL:-}
     depends_on:
       postgres: { condition: service_healthy }
     restart: 'no'
