@@ -1,6 +1,6 @@
 # ADR-009 — Chuyển stack sang Cloudflare + Supabase + Prisma
 
-**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã triển khai và kiểm chứng trên máy, đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); chưa deploy production. Giai đoạn 2: project Supabase đã tạo, baseline + `session_locks` đã áp dụng qua session pooler; người dùng xác nhận dữ liệu production hiện chỉ là dữ liệu test nên cutover bắt đầu với database trống (không dump/restore); **chưa đổi production**. Giai đoạn 3 chưa triển khai; các chi tiết còn mở (tên miền, quyền quản lý, cửa sổ bảo trì) sẽ chốt khi tới giai đoạn tương ứng. Hạ tầng production hiện tại vẫn giữ nguyên.
+**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã gộp vào `main` qua [PR #60](https://github.com/phanphongspvp/chakra/pull/60) và deploy production. Giai đoạn 2: project Supabase đã tạo, baseline + `session_locks` áp dụng qua session pooler; API production đã chuyển sang Supabase ngày 07/11/2026, bắt đầu với database trống (người dùng xác nhận dữ liệu cũ chỉ là test, không dump/restore). Còn xác nhận backup/PITR, diễn tập rollback database và bỏ PostgreSQL nội bộ. Giai đoạn 3 đang triển khai: đã thêm CORS cho API và `VITE_API_BASE_URL` cho web; web vẫn do Caddy phục vụ cho tới khi Cloudflare Pages hoạt động.
 
 **Ngày soạn:** 07/11/2026
 
@@ -141,7 +141,7 @@ Giai đoạn 1 không đổi schema hiện có (ngoài bảng `session_locks` n�
 
 ## Giai đoạn 2 — Supabase
 
-**Tình trạng:** project Supabase đã tạo; baseline + `session_locks` đã áp dụng và `db:status` báo schema up to date. Người dùng xác nhận dữ liệu production hiện chỉ là dữ liệu test, nên cutover bắt đầu với database trống: bỏ qua dump/restore, chuyển cấu hình rồi tạo lại tài khoản; các bước chuyển dữ liệu dưới đây giữ lại cho tương lai. `compose.prod.yaml` đọc `DATABASE_URL`/`DIRECT_URL` từ môi trường, mặc định PostgreSQL nội bộ. **Chưa đổi production.** Các bước dưới đây chỉ thực hiện khi người dùng cho phép.
+**Tình trạng:** đã deploy production ngày 07/11/2026 theo hướng bắt đầu mới: database Supabase trống, baseline + `session_locks` áp dụng, API kết nối qua session pooler, `db:status` báo schema up to date. Database PostgreSQL nội bộ vẫn giữ để rollback. Còn lại: xác nhận backup/PITR của Supabase, diễn tập rollback database và bỏ service `postgres` sau thời gian theo dõi. Các bước chuyển dữ liệu dưới đây giữ lại cho tương lai nếu cần giữ dữ liệu thật.
 
 ### Tạo project và bảo mật
 
@@ -183,6 +183,8 @@ Dùng **session pooler** cho API và migration trong MVP:
 Giữ database cũ nguyên vẹn và không ghi trong cửa sổ chuyển. Nếu Supabase lỗi, đổi `DATABASE_URL` về database cũ và khởi động lại API. Nếu đã phát sinh ghi trên Supabase, cần đồng bộ ngược hoặc chấp nhận mất phần phát sinh; vì vậy phải dừng ghi trước khi chuyển.
 
 ## Giai đoạn 3 — Cloudflare Pages + CDN
+
+**Tình trạng:** đang triển khai. Đã thêm CORS cho API (đúng `APP_ORIGIN`, credentials, `X-Audio-Seconds`) và `VITE_API_BASE_URL` cho web (mặc định `/api`). Web vẫn do Caddy phục vụ; chưa bật Cloudflare Pages, chưa đổi DNS. Cần tài khoản/token Cloudflare, project Pages và bản ghi DNS `api.domain` trước khi chuyển.
 
 ### DNS và TLS
 

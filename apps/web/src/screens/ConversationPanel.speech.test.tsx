@@ -50,7 +50,7 @@ describe('phát giọng nói cho câu trả lời', () => {
     const [url, init] = speechCalls(fetchMock)[0]!;
     expect(url).toBe(`/api/conversations/${id}/turns/${answered.turnId}/speech`);
     expect(init.method).toBe('POST');
-    expect(init.credentials).toBe('same-origin');
+    expect(init.credentials).toBe('include');
     expect(init.body).toBe('{}');
     // Khóa API không bao giờ xuất hiện trong giao diện.
     expect(screen.queryByLabelText(/GOOGLE|GEMINI|API_KEY/i)).toBeNull();
