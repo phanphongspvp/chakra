@@ -90,11 +90,28 @@ fi
 [ -f .env ] || { echo ".env is missing in $repo_root" >&2; exit 2; }
 [ -f compose.prod.yaml ] || { echo "compose.prod.yaml is missing in $repo_root" >&2; exit 2; }
 
-domain="$(sed -n 's/^DOMAIN=//p' .env | head -n 1)"
-[[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]] || {
-  echo "DOMAIN in .env must contain only letters, digits, dots and hyphens" >&2
+api_domain="$(sed -n 's/^API_DOMAIN=//p' .env | head -n 1)"
+[[ "$api_domain" =~ ^[A-Za-z0-9.-]+$ ]] || {
+  echo "API_DOMAIN in .env must contain only letters, digits, dots and hyphens" >&2
   exit 2
 }
+
+# Health check dùng `curl -k` vì chứng chỉ do Cloudflare Origin CA cấp, nên kiểm tra
+# chứng chỉ ngay tại tệp trước khi thay container để không bỏ sót hết hạn.
+origin_cert="$repo_root/infra/caddy/origin/api.pem"
+[ -f "$origin_cert" ] || {
+  echo "missing Cloudflare Origin CA certificate: infra/caddy/origin/api.pem" >&2
+  exit 2
+}
+if command -v openssl >/dev/null 2>&1 && openssl x509 -noout -in "$origin_cert" >/dev/null 2>&1; then
+  if ! openssl x509 -checkend 0 -noout -in "$origin_cert" >/dev/null 2>&1; then
+    echo "Cloudflare Origin CA certificate has expired: infra/caddy/origin/api.pem" >&2
+    exit 2
+  fi
+  if ! openssl x509 -checkend 1209600 -noout -in "$origin_cert" >/dev/null 2>&1; then
+    echo "warning: Cloudflare Origin CA certificate expires within 14 days" >&2
+  fi
+fi
 
 validate_tag() {
   [[ "$1" =~ ^sha-[0-9a-f]{7,40}$ ]]
@@ -102,8 +119,11 @@ validate_tag() {
 
 images_exist() {
   local tag="$1"
-  docker image inspect "chakra-api:$tag" >/dev/null 2>&1 &&
-    docker image inspect "chakra-web:$tag" >/dev/null 2>&1
+  docker image inspect "chakra-api:$tag" >/dev/null 2>&1 || return 1
+  docker image inspect "chakra-caddy:$tag" >/dev/null 2>&1 && return 0
+  # Ảnh Caddy trước 3c mang tên chakra-web; gắn thêm tên mới để compose dùng được khi rollback.
+  docker image inspect "chakra-web:$tag" >/dev/null 2>&1 || return 1
+  docker tag "chakra-web:$tag" "chakra-caddy:$tag" >/dev/null 2>&1
 }
 
 # Serialize deployments started by GitHub Actions and by hand.
@@ -138,12 +158,14 @@ containers_healthy() {
 
 http_checks() {
   local health me
-  health="$(curl -sS --noproxy '*' --resolve "${domain}:443:127.0.0.1" \
+  # Gọi vòng qua Caddy trên máy; chứng chỉ API do Cloudflare Origin CA cấp nên dùng -k cho
+  # kiểm tra nội bộ, còn trình duyệt đi qua Cloudflare với Full (strict).
+  health="$(curl -sSk --noproxy '*' --resolve "${api_domain}:443:127.0.0.1" \
     -o /dev/null -w '%{http_code}' --max-time 10 \
-    "https://${domain}/api/health" 2>/dev/null || true)"
-  me="$(curl -sS --noproxy '*' --resolve "${domain}:443:127.0.0.1" \
+    "https://${api_domain}/api/health" 2>/dev/null || true)"
+  me="$(curl -sSk --noproxy '*' --resolve "${api_domain}:443:127.0.0.1" \
     -o /dev/null -w '%{http_code}' --max-time 10 \
-    "https://${domain}/api/auth/me" 2>/dev/null || true)"
+    "https://${api_domain}/api/auth/me" 2>/dev/null || true)"
   [ "$health" = "200" ] && [ "$me" = "401" ]
 }
 

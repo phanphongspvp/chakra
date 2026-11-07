@@ -1,6 +1,6 @@
 # Chuyển web sang Cloudflare Pages (Giai đoạn 3b/3c)
 
-Hướng dẫn cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59) theo [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md). API đã ở `api.fanfong.cloud` (3a); web hiện vẫn do Caddy phục vụ.
+Hướng dẫn cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59) theo [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md). **3a–3c đã hoàn tất ngày 07/11/2026:** web ở Cloudflare Pages (`app.fanfong.cloud`), API ở `api.fanfong.cloud`, Caddy chỉ reverse proxy API. Tài liệu giữ lại để kiểm tra, rollback hoặc làm lại khi cần.
 
 ## Điều kiện
 
@@ -42,18 +42,27 @@ curl -sS -o /dev/null -w 'api=%{http_code} %{content_type}\n' https://api.fanfon
 ## 4. Quay lại
 
 1. Trong Cloudflare DNS, trả `app.fanfong.cloud` về bản ghi A trỏ VPS (proxied) như trước.
-2. Caddy vẫn còn site web (chưa bỏ ở 3b), nên web cũ hoạt động lại ngay.
-3. Giữ deployment Pages cũ để chọn lại nếu cần.
+2. Sau 3c, Caddy chỉ còn site API. Rollback vẫn dùng được ảnh trước 3c vì `compose.prod.yaml` truyền `DOMAIN` cho container Caddy (Caddyfile cũ cần biến này) và `deploy.sh` tự gắn thêm tên `chakra-caddy` cho ảnh cũ còn mang tên `chakra-web`. Chọn tag trước 3c rồi rollback:
+
+   ```bash
+   cd /opt/chakra
+   docker images 'chakra-api:sha-*' | head    # chọn tag trước 3c
+   ./infra/scripts/deploy.sh --rollback sha-<tag-trước-3c>
+   ```
+
+   Ảnh trước 3c có site web và chứa sẵn web tĩnh. Cách khác: checkout commit trước 3c rồi deploy lại theo runbook cũ; chỉ thêm site web vào `infra/Caddyfile` hiện tại là không đủ vì `infra/Dockerfile.caddy` (trước là `Dockerfile.web`) không còn build web.
+3. Giữ deployment Pages cũ để chọn lại nếu cần; có thể bỏ custom domain trong Pages.
 
 ## 5. Dọn dẹp (3c)
 
-Sau khi ổn định:
+Đã áp dụng:
 
-- `infra/Caddyfile`: bỏ site web, chỉ giữ `api.domain`.
-- `infra/Dockerfile.web`: bỏ bước build web và copy `dist`; image chỉ còn Caddyfile.
-- `deploy.sh`: health check chuyển từ `DOMAIN` sang `API_DOMAIN` (vì `app` không còn trỏ VPS).
-- `compose.prod.yaml`: giữ `caddy` + `api` + `migrate`; bỏ phần phục vụ web.
-- Không xóa database/volume cũ ngay.
+- `infra/Caddyfile`: chỉ còn site API (`api.domain`), bỏ site web.
+- `infra/Dockerfile.caddy` (trước là `Dockerfile.web`): không build web/copy `dist`; image `chakra-caddy` chỉ còn Caddyfile.
+- `deploy.sh`: health check dùng `API_DOMAIN` (gọi vòng qua Caddy, chứng chỉ Origin CA nên dùng `-k` cho kiểm tra nội bộ); kiểm tra chứng chỉ Origin CA tại tệp trước khi deploy; giữ đường rollback qua mốc 3c.
+- `compose.prod.yaml`: `caddy` nhận `API_DOMAIN` và `DOMAIN` (biến thứ hai chỉ để ảnh trước 3c còn chạy được); các service còn lại giữ nguyên để rollback.
+
+Lưu ý: không xóa database/volume PostgreSQL cũ ngay; giữ ít nhất một tuần và diễn tập rollback trước khi bỏ.
 
 ## Cache, WAF và header
 

@@ -35,6 +35,10 @@ case "$*" in
 esac
 if [ "$1" = "image" ] && [ "$2" = "inspect" ]; then
   [ "${FAKE_IMAGES_MISSING:-0}" = "1" ] && exit 1
+  # Mô phỏng VPS trước khi đổi tên ảnh: chỉ có chakra-web, chưa có chakra-caddy.
+  if [ "${FAKE_LEGACY_CADDY_ONLY:-0}" = "1" ] && [[ "$3" == chakra-caddy:* ]]; then
+    exit 1
+  fi
   exit 0
 fi
 if [ "$1" = "compose" ] && [ "$2" = "version" ]; then
@@ -121,9 +125,10 @@ fail() { printf 'FAIL %s\n' "$1"; failures=$((failures + 1)); }
 setup_repo() {
   local name="$1" previous="${2:-}"
   local repo="$work/cases/$name/repo"
-  mkdir -p "$repo/infra/scripts"
+  mkdir -p "$repo/infra/scripts" "$repo/infra/caddy/origin"
   cp "$deploy_source" "$repo/infra/scripts/deploy.sh"
   printf 'DOMAIN=app.example.test\nAPI_DOMAIN=api.example.test\nPOSTGRES_PASSWORD=test-only\n' > "$repo/.env"
+  printf 'dummy origin certificate\n' > "$repo/infra/caddy/origin/api.pem"
   cp "$repo_source/compose.prod.yaml" "$repo/compose.prod.yaml"
   if [ -n "$previous" ]; then
     printf '%s\n' "$previous" > "$repo/.image-tag"
@@ -241,6 +246,25 @@ expect_compose_line "LLM_MODEL defaults to 3.5 Flash-Lite" "LLM_MODEL: \${LLM_MO
 expect_compose_line "STT_MODEL defaults to 3.5 Flash-Lite" "STT_MODEL: \${STT_MODEL:-gemini-3.5-flash-lite}"
 expect_compose_line "LLM token budget covers Flash reasoning" "LLM_MAX_OUTPUT_TOKENS: \${LLM_MAX_OUTPUT_TOKENS:-1000}"
 
+# 0b. Caddy image và biến môi trường phải giữ khả năng rollback qua mốc 3c:
+#     ảnh trước 3c đọc DOMAIN cho site web cũ.
+caddy_compose="$(awk '
+  /^  caddy:/ { in_caddy = 1 }
+  in_caddy && /^  [A-Za-z0-9_-]+:/ && !/^  caddy:/ { exit }
+  in_caddy { print }
+' "$compose_file")"
+expect_caddy_line() {
+  local label="$1" line="$2"
+  if [[ "$caddy_compose" == *"$line"* ]]; then
+    pass "compose.prod.yaml caddy: $label"
+  else
+    fail "compose.prod.yaml caddy must keep $label"
+  fi
+}
+expect_caddy_line "image chakra-caddy" 'image: chakra-caddy:${IMAGE_TAG:?set IMAGE_TAG}'
+expect_caddy_line "Dockerfile.caddy" 'dockerfile: infra/Dockerfile.caddy'
+expect_caddy_line "DOMAIN for rollback across 3c" 'DOMAIN: ${DOMAIN:?set in .env}'
+
 # 1. Successful first deployment without a previous tag.
 repo="$(setup_repo success-first)"
 dir="$(run_case success-first "$repo" --)"
@@ -249,6 +273,8 @@ expect_out "success-first" "$dir" "No previous local images available for rollba
 expect_out "success-first" "$dir" "deployed: sha-abcdef123456"
 expect_log "success-first" "$dir" "build api caddy"
 expect_log "success-first" "$dir" "tag=sha-abcdef123456"
+expect_log "success-first" "$dir" "--resolve api.example.test:443:127.0.0.1"
+expect_log "success-first" "$dir" "https://api.example.test/api/health"
 expect_tag "success-first" "$repo" "sha-abcdef123456"
 if [ -f "$repo/.deployed-compose.yaml" ]; then
   pass "success-first saved .deployed-compose.yaml"
@@ -411,6 +437,29 @@ dir="$(run_case invalid-rollback "$repo" -- --rollback latest)"
 expect_exit "invalid-rollback" "$dir" 2
 expect_out "invalid-rollback" "$dir" "invalid rollback tag"
 expect_log_absent "invalid-rollback" "$dir" "up -d"
+
+# 16. API_DOMAIN is needed for the in-place health check; refuse early when absent.
+repo="$(setup_repo missing-api-domain)"
+sed -i '/^API_DOMAIN=/d' "$repo/.env"
+dir="$(run_case missing-api-domain "$repo" --)"
+expect_exit "missing-api-domain" "$dir" 2
+expect_out "missing-api-domain" "$dir" "API_DOMAIN in .env must contain only letters"
+expect_log_absent "missing-api-domain" "$dir" "build api caddy"
+
+# 17. A missing Origin CA certificate is refused before touching containers.
+repo="$(setup_repo missing-cert)"
+rm -f "$repo/infra/caddy/origin/api.pem"
+dir="$(run_case missing-cert "$repo" --)"
+expect_exit "missing-cert" "$dir" 2
+expect_out "missing-cert" "$dir" "missing Cloudflare Origin CA certificate"
+expect_log_absent "missing-cert" "$dir" "build api caddy"
+
+# 18. A previous tag that only has the legacy chakra-web image is retagged for rollback.
+repo="$(setup_repo legacy-caddy-image sha-111111111111)"
+dir="$(run_case legacy-caddy-image "$repo" FAKE_LEGACY_CADDY_ONLY=1 --)"
+expect_exit "legacy-caddy-image" "$dir" 0
+expect_out "legacy-caddy-image" "$dir" "Previous local image tag: sha-111111111111"
+expect_log "legacy-caddy-image" "$dir" "tag chakra-web:sha-111111111111 chakra-caddy:sha-111111111111"
 
 if [ "$failures" -ne 0 ]; then
   printf '\n%d test(s) failed\n' "$failures" >&2

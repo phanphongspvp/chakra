@@ -78,15 +78,17 @@ services:
     networks: [internal]
 
   caddy:
-    image: chakra-web:${IMAGE_TAG:?set IMAGE_TAG}
+    # Image chỉ chứa Caddyfile; web tĩnh do Cloudflare Pages phục vụ (3c).
+    image: chakra-caddy:${IMAGE_TAG:?set IMAGE_TAG}
     build:
       context: .
-      dockerfile: infra/Dockerfile.web
+      dockerfile: infra/Dockerfile.caddy
     pull_policy: never
     restart: unless-stopped
     environment:
-      DOMAIN: ${DOMAIN}
       API_DOMAIN: ${API_DOMAIN:?set in .env}
+      # Ảnh Caddy trước 3c còn site web và đọc DOMAIN; giữ biến này để rollback qua mốc 3c.
+      DOMAIN: ${DOMAIN:?set in .env}
     ports:
       - '80:80'
       - '443:443'

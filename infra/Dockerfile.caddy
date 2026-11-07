@@ -1,0 +1,4 @@
+# Caddy image for production: only reverse-proxies the API (Giai đoạn 3c).
+# The static web is built and deployed to Cloudflare Pages by CI.
+FROM caddy:2.11.7-alpine
+COPY infra/Caddyfile /etc/caddy/Caddyfile

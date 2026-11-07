@@ -32,7 +32,7 @@ ai-speaking-companion/
 ├── compose.prod.yaml        # Caddy + API + PostgreSQL trên VPS (CHAKRA-12, ADR-004/008)
 ├── infra/
 │   ├── compose.yaml         # PostgreSQL phát triển
-│   ├── Dockerfile.api, Dockerfile.web, Caddyfile
+│   ├── Dockerfile.api, Dockerfile.caddy, Caddyfile
 │   └── scripts/             # deploy.sh, monitor.sh; script sao lưu ở CHAKRA-13
 ├── docs/
 │   ├── product/
@@ -72,9 +72,9 @@ Repo private trên GitHub Free không bật được branch protection, nên job
 
 ## Định hướng chuyển stack — CHAKRA-59 (đã duyệt; Giai đoạn 1 đã triển khai trên máy)
 
-Mô hình production hiện tại: một VPS chạy Caddy phục vụ web tĩnh và API Fastify + Prisma; PostgreSQL đã chuyển sang Supabase managed, API kết nối qua session pooler có TLS. Hướng chuyển tiếp sang Cloudflare Pages và Cloudflare quản lý DNS/TLS/WAF/cache cho web/API được ghi trong [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md).
+Mô hình production hiện tại: web tĩnh ở Cloudflare Pages (`app.fanfong.cloud`); một VPS chạy Caddy chỉ reverse proxy API (`api.fanfong.cloud`) và API Fastify + Prisma; PostgreSQL ở Supabase managed, API kết nối qua session pooler có TLS. Cloudflare quản lý DNS/TLS và đứng trước cả web và API. Chi tiết ở [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md).
 
-Giai đoạn 0–1 đã hoàn tất: [PR #60](https://github.com/phanphongspvp/chakra/pull/60) gộp Prisma vào `main`. Giai đoạn 2 đã deploy production ngày 07/11/2026 với database Supabase trống (dữ liệu cũ chỉ là test, không dump/restore); database PostgreSQL nội bộ vẫn giữ để rollback. Còn lại của Giai đoạn 2: xác nhận backup/PITR, diễn tập rollback database và bỏ service `postgres`. Giai đoạn 3 đang triển khai: API đã có CORS, web có `VITE_API_BASE_URL` (mặc định `/api`); web vẫn do Caddy phục vụ cho tới khi Cloudflare Pages hoạt động. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 mô tả lịch sử hoặc phần chưa thay thế.
+Giai đoạn 1–3 đã deploy production ngày 07/11/2026: Prisma thay `pg`, database Supabase (bắt đầu trống, dữ liệu cũ chỉ là test), web sang Cloudflare Pages, Caddy chỉ còn API. Còn lại: WAF/cache, xác nhận backup/PITR, diễn tập rollback database và bỏ service `postgres`. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 mô tả lịch sử hoặc phần chưa thay thế.
 
 ## Giao diện dùng chung — CHAKRA-41
 
