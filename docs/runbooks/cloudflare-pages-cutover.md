@@ -42,7 +42,7 @@ curl -sS -o /dev/null -w 'api=%{http_code} %{content_type}\n' https://api.fanfon
 ## 4. Quay lại
 
 1. Trong Cloudflare DNS, trả `app.fanfong.cloud` về bản ghi A trỏ VPS (proxied) như trước.
-2. Sau 3c, Caddy chỉ còn site API. Để web cũ chạy lại trên VPS, rollback ảnh/compose ngay trước lần deploy 3c:
+2. Sau 3c, Caddy chỉ còn site API. Rollback vẫn dùng được ảnh trước 3c vì `compose.prod.yaml` truyền `DOMAIN` cho container Caddy (Caddyfile cũ cần biến này) và `deploy.sh` tự gắn thêm tên `chakra-caddy` cho ảnh cũ còn mang tên `chakra-web`. Chọn tag trước 3c rồi rollback:
 
    ```bash
    cd /opt/chakra
@@ -50,7 +50,7 @@ curl -sS -o /dev/null -w 'api=%{http_code} %{content_type}\n' https://api.fanfon
    ./infra/scripts/deploy.sh --rollback sha-<tag-trước-3c>
    ```
 
-   Ảnh/compose cũ có site web và build web trong image Caddy. Cách khác: tạm thêm lại site web vào `infra/Caddyfile` rồi deploy.
+   Ảnh trước 3c có site web và chứa sẵn web tĩnh. Cách khác: checkout commit trước 3c rồi deploy lại theo runbook cũ; chỉ thêm site web vào `infra/Caddyfile` hiện tại là không đủ vì `infra/Dockerfile.caddy` (trước là `Dockerfile.web`) không còn build web.
 3. Giữ deployment Pages cũ để chọn lại nếu cần; có thể bỏ custom domain trong Pages.
 
 ## 5. Dọn dẹp (3c)
@@ -58,9 +58,9 @@ curl -sS -o /dev/null -w 'api=%{http_code} %{content_type}\n' https://api.fanfon
 Đã áp dụng:
 
 - `infra/Caddyfile`: chỉ còn site API (`api.domain`), bỏ site web.
-- `infra/Dockerfile.web`: không build web/copy `dist`; image chỉ còn Caddyfile.
-- `deploy.sh`: health check dùng `API_DOMAIN` (gọi vòng qua Caddy, chứng chỉ Origin CA nên dùng `-k` cho kiểm tra nội bộ).
-- `compose.prod.yaml`: `caddy` chỉ nhận `API_DOMAIN`; các service còn lại giữ nguyên để rollback.
+- `infra/Dockerfile.caddy` (trước là `Dockerfile.web`): không build web/copy `dist`; image `chakra-caddy` chỉ còn Caddyfile.
+- `deploy.sh`: health check dùng `API_DOMAIN` (gọi vòng qua Caddy, chứng chỉ Origin CA nên dùng `-k` cho kiểm tra nội bộ); kiểm tra chứng chỉ Origin CA tại tệp trước khi deploy; giữ đường rollback qua mốc 3c.
+- `compose.prod.yaml`: `caddy` nhận `API_DOMAIN` và `DOMAIN` (biến thứ hai chỉ để ảnh trước 3c còn chạy được); các service còn lại giữ nguyên để rollback.
 
 Lưu ý: không xóa database/volume PostgreSQL cũ ngay; giữ ít nhất một tuần và diễn tập rollback trước khi bỏ.
 

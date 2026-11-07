@@ -233,7 +233,7 @@ Vì web ở `app.domain` và API ở `api.domain`, trình duyệt thực hiện 
 ### Caddy và compose sau chuyển đổi
 
 - `infra/Caddyfile` chỉ còn reverse proxy `api.domain` → `api:3000`; bỏ `root`, `file_server`, `try_files` và phần phục vụ web.
-- Bỏ `infra/Dockerfile.web`/image `chakra-web` khỏi pipeline production; có thể giữ file trong lịch sử Git nhưng không dùng.
+- `infra/Dockerfile.web` (nay là `infra/Dockerfile.caddy`)/image `chakra-web` (nay là `chakra-caddy`) không còn build web; image chỉ giữ Caddyfile để reverse proxy API. `deploy.sh` tự gắn thêm tên `chakra-caddy:<tag>` cho ảnh `chakra-web:<tag>` cũ khi rollback.
 - `compose.prod.yaml` còn `caddy` + `api` + `migrate` (và `postgres` chỉ trong giai đoạn chuyển); health check API qua Caddy tại chỗ bằng `--resolve`.
 - `deploy.sh`/`deploy.test.sh`/`monitor.sh` cập nhật theo service còn lại; không còn build web trên VPS.
 

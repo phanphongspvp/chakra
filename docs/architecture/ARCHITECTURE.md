@@ -32,7 +32,7 @@ ai-speaking-companion/
 ├── compose.prod.yaml        # Caddy + API + PostgreSQL trên VPS (CHAKRA-12, ADR-004/008)
 ├── infra/
 │   ├── compose.yaml         # PostgreSQL phát triển
-│   ├── Dockerfile.api, Dockerfile.web, Caddyfile
+│   ├── Dockerfile.api, Dockerfile.caddy, Caddyfile
 │   └── scripts/             # deploy.sh, monitor.sh; script sao lưu ở CHAKRA-13
 ├── docs/
 │   ├── product/

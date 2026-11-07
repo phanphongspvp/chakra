@@ -39,7 +39,7 @@ Repo là private trên GitHub Free nên không bật được branch protection/
 3. Job quality tái sử dụng `ci.yml` để chạy `Quality checks` trên đúng commit sắp deploy.
 4. Job deploy SSH vào VPS bằng user `deploy`, chạy `infra/scripts/deploy.sh` tại `DEPLOY_PATH` (mặc định `/opt/chakra`).
 5. VPS kiểm tra checkout sạch, đúng nhánh `release-prd`, fetch `origin/release-prd`. Nếu workflow truyền `--expect <sha>`, script so `origin/release-prd` với commit đã xác minh **trước khi merge**; nếu khác, dừng, không merge và không build. Sau merge, HEAD cũng phải đúng commit đó.
-6. VPS build `chakra-api` và `chakra-web` từ mã nguồn vừa fetch, gắn thẻ `sha-<12 ký tự commit>`.
+6. VPS build `chakra-api` và ảnh Caddy `chakra-caddy` (trước 3c là `chakra-web`) từ mã nguồn vừa fetch, gắn thẻ `sha-<12 ký tự commit>`.
 7. VPS chạy migration và cập nhật container bằng Docker Compose.
 8. VPS kiểm tra container healthy, `GET /api/health` trả 200 và `GET /api/auth/me` trả 401.
 9. Nếu build, cập nhật container hoặc health check thất bại, VPS quay lại thẻ ảnh và compose đã lưu trước đó; không build lại mã cũ.
@@ -62,7 +62,7 @@ Repo là private trên GitHub Free nên không bật được branch protection/
 ```
 
 - `compose.prod.yaml` nằm ở gốc repo để đường dẫn `$DEPLOY_PATH/compose.prod.yaml` đúng với workflow.
-- Build context là gốc repo; Dockerfile thật là `infra/Dockerfile.api` và `infra/Dockerfile.web`.
+- Build context là gốc repo; Dockerfile thật là `infra/Dockerfile.api` và `infra/Dockerfile.caddy` (trước 3c: `infra/Dockerfile.web`).
 - Không dùng `docker compose down -v`; volume `chakra_postgres-data` và `chakra_caddy-data` được giữ nguyên.
 - File `.env`, `monitor.env`, `.image-tag` và khóa lock không bị Git theo dõi; script không `reset --hard`, không `clean`, không xóa dữ liệu người dùng.
 
@@ -75,7 +75,7 @@ Repo là private trên GitHub Free nên không bật được branch protection/
 
 ### Build và cập nhật container
 
-- Compose đặt `image: chakra-api:${IMAGE_TAG}` và `image: chakra-web:${IMAGE_TAG}` với `build:` trỏ tới hai Dockerfile thật; `pull_policy: never` để không kéo ảnh production từ registry.
+- Compose đặt `image: chakra-api:${IMAGE_TAG}` và `image: chakra-caddy:${IMAGE_TAG}` (trước 3c: `chakra-web`) với `build:` trỏ tới hai Dockerfile thật; `pull_policy: never` để không kéo ảnh production từ registry.
 - Script chạy `docker compose build api caddy` trước khi thay container; build lỗi thì container đang chạy không bị đổi.
 - Sau khi build, `docker compose up -d --remove-orphans --wait` áp dụng migration và cập nhật API/Caddy. PostgreSQL không bị tạo lại nếu cấu hình không đổi.
 - Ảnh cũ vẫn còn trên máy với thẻ `sha-...` để quay lại; không tự xóa ảnh.
