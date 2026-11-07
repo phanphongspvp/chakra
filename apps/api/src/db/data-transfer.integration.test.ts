@@ -5,9 +5,10 @@ import { databaseUrl } from './database.js';
 import { migrateDatabase } from './migrate-run.js';
 import { applyLegacyMigrations, createAdminPool, isolatedUrl } from '../test-database.js';
 
-// Diễn tập Giai đoạn 2 trên máy: dựng database nguồn theo schema cũ + dữ liệu giả, tạo database
-// đích bằng Prisma, chép dữ liệu, rồi kiểm tra số dòng, khóa, constraint và sequence.
-// Không kết nối Supabase và không dùng dữ liệu thật.
+// Kiểm tra tương thích dữ liệu Giai đoạn 2 trên máy: dựng database nguồn theo schema cũ + dữ liệu
+// giả, tạo database đích bằng Prisma, chép dữ liệu bằng INSERT, rồi kiểm tra số dòng, khóa,
+// constraint và sequence. Bài này KHÔNG chạy pg_dump/psql như runbook; quy trình dump/restore
+// thật được kiểm tra riêng theo docs/runbooks/supabase-cutover.md. Không dùng dữ liệu thật.
 const base = new URL(databaseUrl(process.env.TEST_DATABASE_URL));
 if (!base.pathname.endsWith('_test')) throw new Error('TEST_DATABASE_URL phải có hậu tố _test.');
 
@@ -98,7 +99,7 @@ async function countRows(sql: Pool, table: string) {
   return result.rows[0]!.n;
 }
 
-describe('diễn tập chuyển dữ liệu sang database Prisma', () => {
+describe('dữ liệu legacy chép sang database Prisma giữ số dòng, khóa và sequence', () => {
   let admin: Pool;
   let source: Pool;
   let target: Pool;

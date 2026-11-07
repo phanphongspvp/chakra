@@ -17,10 +17,13 @@ Hướng dẫn vận hành cho [CHAKRA-59](https://github.com/phanphongspvp/chak
 Chạy trên VPS trong thư mục production:
 
 ```bash
+umask 077
 mkdir -p ~/chakra-backups
+chmod 700 ~/chakra-backups
 docker compose -f compose.prod.yaml exec -T postgres \
   pg_dump -U chakra -d chakra --format=custom --no-owner --no-privileges \
   > ~/chakra-backups/chakra-$(date -u +%Y%m%dT%H%M%SZ).dump
+chmod 600 ~/chakra-backups/*.dump
 sha256sum ~/chakra-backups/*.dump
 ```
 
@@ -42,20 +45,32 @@ Wrapper tự nhận database trống và áp dụng baseline + `session_locks`. 
 
 Dừng ghi trước khi dump: dừng API hoặc đặt Caddy trả 503 cho `/api`, để không phát sinh dữ liệu mới trong lúc chuyển.
 
+Chỉ dump dữ liệu của 8 bảng nghiệp vụ. Không dùng `--exclude-table-data` cho `pgmigrations`: `pg_dump` vẫn phát `setval` cho sequence của bảng đó, mà database đích không có sequence này nên restore sẽ dừng.
+
 ```bash
 docker compose -f compose.prod.yaml exec -T postgres \
-  pg_dump -U chakra -d chakra --data-only --no-owner --no-privileges --schema=public \
-  --exclude-table-data=pgmigrations \
-  --exclude-table-data=_prisma_migrations \
-  --exclude-table-data=session_locks \
+  pg_dump -U chakra -d chakra --data-only --no-owner --no-privileges \
+  --table=public.users --table=public.user_accounts --table=public.auth_sessions \
+  --table=public.conversations --table=public.conversation_turns \
+  --table=public.llm_usage --table=public.stt_usage --table=public.tts_usage \
   > ~/chakra-backups/chakra-data-$(date -u +%Y%m%dT%H%M%SZ).sql
+
+# Phải không còn sequence của bảng lịch sử cũ; nếu có thì dừng, không restore.
+if grep -q pgmigrations_id_seq ~/chakra-backups/chakra-data-*.sql; then
+  echo "dump còn sequence cũ" >&2
+  exit 1
+fi
 ```
 
-Khôi phục vào Supabase bằng kết nối trực tiếp:
+Khôi phục vào Supabase bằng kết nối trực tiếp. `DIRECT_URL` phải được export trong shell hiện tại (Compose chỉ đọc tệp biến môi trường cho container, không export cho shell):
 
 ```bash
+: "${DIRECT_URL:?Hãy export DIRECT_URL từ secret manager trước khi restore}"
+psql "$DIRECT_URL" -c "SELECT current_database(), current_user"
 psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f ~/chakra-backups/chakra-data-<thời-gian>.sql
 ```
+
+Kiểm tra database/user ở lệnh thứ nhất phải đúng project Supabase trước khi chạy lệnh restore.
 
 `COPY` giữ nguyên giá trị cột identity, nên phải đặt lại sequence sau khi khôi phục:
 

@@ -1,6 +1,6 @@
 # ADR-009 — Chuyển stack sang Cloudflare + Supabase + Prisma
 
-**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã triển khai và kiểm chứng trên máy, đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); chưa deploy production. Giai đoạn 2 mới chuẩn bị trên máy (hỗ trợ `DIRECT_URL`, [runbook cutover/rollback](../runbooks/supabase-cutover.md), kiểm thử diễn tập chuyển dữ liệu); **chưa tạo project Supabase và chưa chuyển dữ liệu thật**. Giai đoạn 3 chưa triển khai; các chi tiết còn mở (gói/region Supabase, tên miền, quyền quản lý, cửa sổ bảo trì) sẽ chốt khi tới giai đoạn tương ứng. Hạ tầng production hiện tại vẫn giữ nguyên.
+**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã triển khai và kiểm chứng trên máy, đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); chưa deploy production. Giai đoạn 2 mới chuẩn bị trên máy (hỗ trợ `DIRECT_URL`, [runbook cutover/rollback](../runbooks/supabase-cutover.md), kiểm thử tương thích dữ liệu); **chưa tạo project Supabase và chưa chuyển dữ liệu thật**. Giai đoạn 3 chưa triển khai; các chi tiết còn mở (gói/region Supabase, tên miền, quyền quản lý, cửa sổ bảo trì) sẽ chốt khi tới giai đoạn tương ứng. Hạ tầng production hiện tại vẫn giữ nguyên.
 
 **Ngày soạn:** 07/11/2026
 
@@ -141,7 +141,7 @@ Giai đoạn 1 không đổi schema hiện có (ngoài bảng `session_locks` n�
 
 ## Giai đoạn 2 — Supabase
 
-**Tình trạng:** mới chuẩn bị trên máy. Đã có hỗ trợ `DIRECT_URL` cho Prisma Migrate (API vẫn dùng `DATABASE_URL`), [runbook cutover/rollback](../runbooks/supabase-cutover.md) và [kiểm thử diễn tập chuyển dữ liệu](../../apps/api/src/db/data-transfer.integration.test.ts) chạy trên hai database PostgreSQL tạm. **Chưa tạo project Supabase, chưa chuyển dữ liệu thật, chưa đổi production.** Các bước dưới đây chỉ thực hiện khi người dùng cho phép và đã có project thật.
+**Tình trạng:** mới chuẩn bị trên máy. Đã có hỗ trợ `DIRECT_URL` cho Prisma Migrate (API vẫn dùng `DATABASE_URL`), [runbook cutover/rollback](../runbooks/supabase-cutover.md) và [kiểm thử tương thích dữ liệu](../../apps/api/src/db/data-transfer.integration.test.ts) chạy trên hai database PostgreSQL tạm. **Chưa tạo project Supabase, chưa chuyển dữ liệu thật, chưa đổi production.** Các bước dưới đây chỉ thực hiện khi người dùng cho phép và đã có project thật.
 
 ### Tạo project và bảo mật
 
@@ -299,7 +299,7 @@ Không triển khai production trong Giai đoạn 0. Các thao tác DNS, tạo p
 - Chỉ thay đổi tài liệu; không sửa mã, không đổi compose, không deploy.
 - Người dùng đã chấp nhận ADR-009 ngày 07/11/2026; trạng thái tài liệu đã cập nhật từ “đề xuất” sang “đã duyệt”.
 - Kiểm tra liên kết nội bộ bằng `pnpm check:agents` và đọc lại diff.
-- Giai đoạn 1 đã kiểm chứng trên máy: bốn lệnh gốc, `pnpm test:integration` (76 kiểm thử), baseline trên database trống và database có dữ liệu, migration wrapper cho database cũ (khớp bảng/cột thì nâng cấp, lệch cột thì dừng) và `prisma migrate diff` rỗng. Giai đoạn 2 mới chuẩn bị trên máy: hỗ trợ `DIRECT_URL`, runbook cutover/rollback và kiểm thử diễn tập chuyển dữ liệu. Chưa deploy production.
+- Giai đoạn 1 đã kiểm chứng trên máy: bốn lệnh gốc, `pnpm test:integration` (76 kiểm thử), baseline trên database trống và database có dữ liệu, migration wrapper cho database cũ (khớp bảng/cột thì nâng cấp, lệch cột thì dừng) và `prisma migrate diff` rỗng. Giai đoạn 2 mới chuẩn bị trên máy: hỗ trợ `DIRECT_URL`, runbook cutover/rollback và kiểm thử tương thích dữ liệu. Chưa deploy production.
 - Các tiêu chí nghiệm thu của Giai đoạn 2–3 chưa được coi là đạt; sẽ kiểm chứng khi từng giai đoạn được triển khai và người dùng duyệt.
 
 ## Tài liệu tham khảo
