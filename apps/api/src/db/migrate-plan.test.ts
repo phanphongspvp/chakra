@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LEGACY_COLUMNS, LEGACY_TABLES, legacyColumnProblems, migrationUrl, planMigration,
+  LEGACY_COLUMNS, LEGACY_TABLES, legacyColumnProblems, migrationErrorMessage, migrationUrl,
+  planMigration, prismaErrorCode,
 } from './migrate-plan.js';
 
 const legacyTables = new Set(LEGACY_TABLES);
@@ -47,6 +48,33 @@ describe('chọn kết nối cho migration', () => {
   it('DIRECT_URL sai định dạng bị từ chối trước khi kết nối', () => {
     expect(() => migrationUrl(pooler, 'mysql://user:pass@host/db')).toThrow('DIRECT_URL');
     expect(() => migrationUrl(pooler, 'not-a-url')).toThrow('DIRECT_URL');
+  });
+});
+
+describe('chẩn đoán lỗi migration', () => {
+  it('lấy mã lỗi Prisma và bỏ qua mã không phải Prisma', () => {
+    expect(prismaErrorCode({ code: 'P1001' })).toBe('P1001');
+    expect(prismaErrorCode({ errorCode: 'P1000' })).toBe('P1000');
+    expect(prismaErrorCode({ code: 'ECONNREFUSED' })).toBeUndefined();
+    expect(prismaErrorCode(new Error('x'))).toBeUndefined();
+    expect(prismaErrorCode(null)).toBeUndefined();
+  });
+
+  it('in thông điệp một dòng và che URL', () => {
+    const error = new Error("Can't reach postgres://user:secret@db.example:5432/postgres\nPlease retry");
+    error.name = 'PrismaClientInitializationError';
+    const message = migrationErrorMessage(error);
+    expect(message).toContain("Can't reach");
+    expect(message).toContain('<redacted>');
+    expect(message).not.toContain('secret');
+    expect(message).not.toContain('\n');
+  });
+
+  it('không có thông điệp thì vẫn trả tên lỗi', () => {
+    const error = new Error('');
+    error.name = 'PrismaClientInitializationError';
+    expect(migrationErrorMessage(error)).toBe('PrismaClientInitializationError');
+    expect(migrationErrorMessage('not-an-error')).toBeUndefined();
   });
 });
 

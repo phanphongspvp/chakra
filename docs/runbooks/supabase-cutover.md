@@ -139,3 +139,10 @@ Chỉ sau khi dữ liệu khớp, smoke test đạt, backup Supabase đã bật 
 - Chưa chạy trên Supabase thật; các bước cần tài khoản Supabase, quyền VPS và sự cho phép của người dùng.
 - Chưa cấu hình backup/PITR thật; phải bật và ghi rõ thời hạn lưu trước khi dùng dữ liệu thật.
 - Không chuyển file WAV tạm của TTS sang Supabase Storage (ngoài phạm vi).
+
+## Gỡ lỗi
+
+- `Can't reach database server at db.<ref>.supabase.co:5432`: host direct của Supabase chỉ có IPv6. Dùng chuỗi **session pooler** (IPv4) cho cả `DATABASE_URL` và `DIRECT_URL`, hoặc bật IPv4 add-on của Supabase. Không dùng transaction pooler (cổng 6543) cho Prisma.
+- `Authentication failed` hoặc `password authentication failed`: kiểm tra mật khẩu đã mã hóa trong URL và đúng role (`postgres` cho direct, `postgres.<ref>` cho pooler).
+- `P3005` hoặc `relation ... already exists`: database đích không trống. Dừng, kiểm tra thủ công; không xóa dữ liệu để chạy lại.
+- Wrapper in `PrismaClientInitializationError` kèm mã lỗi và thông điệp đã che URL; không cần in chuỗi kết nối để chẩn đoán.

@@ -55,6 +55,25 @@ export function migrationUrl(poolerUrl: string, directUrl: string | undefined): 
   }
 }
 
+// Lấy mã lỗi Prisma (P1001, P1000, ...) để chẩn đoán mà không in nội dung có thể chứa cấu hình.
+export function prismaErrorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const { errorCode, code } = error as { errorCode?: unknown; code?: unknown };
+  const value = errorCode ?? code;
+  return typeof value === 'string' && /^P\d{4}$/.test(value) ? value : undefined;
+}
+
+// Thông điệp đã che mọi URL và gộp một dòng; đủ để biết lỗi mạng hay xác thực mà không lộ mật khẩu.
+export function migrationErrorMessage(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  const sanitized = error.message
+    .replace(/postgres(ql)?:\/\/\S+/gi, '<redacted>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!sanitized) return error.name;
+  return `${error.name}: ${sanitized.length > 300 ? `${sanitized.slice(0, 300)}…` : sanitized}`;
+}
+
 export function legacyColumnProblems(rows: readonly ColumnRow[]): string[] {
   const actual = new Map<string, Set<string>>();
   for (const row of rows) {
