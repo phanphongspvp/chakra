@@ -72,9 +72,9 @@ Repo private trên GitHub Free không bật được branch protection, nên job
 
 ## Định hướng chuyển stack — CHAKRA-59 (đã duyệt; Giai đoạn 1 đã triển khai trên máy)
 
-Mô hình production đang chạy vẫn là một VPS với Caddy phục vụ web tĩnh, API Fastify dùng `pg` và PostgreSQL nội bộ như mô tả phía trên. Hướng chuyển sang Cloudflare + Supabase + Prisma đã được người dùng chấp nhận trong [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md): web tĩnh lên Cloudflare Pages, API dùng Prisma, PostgreSQL chuyển sang Supabase managed và Cloudflare quản lý DNS/TLS/WAF/cache. ADR nêu thứ tự giai đoạn, điểm quay lại, biến môi trường và các quyết định bị thay thế.
+Mô hình production hiện tại: một VPS chạy Caddy phục vụ web tĩnh và API Fastify + Prisma; PostgreSQL đã chuyển sang Supabase managed, API kết nối qua session pooler có TLS. Hướng chuyển tiếp sang Cloudflare Pages và Cloudflare quản lý DNS/TLS/WAF/cache cho web/API được ghi trong [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md).
 
-Giai đoạn 0 đã hoàn tất phần tài liệu. Giai đoạn 1 (Prisma + baseline + session_locks) đã được triển khai và kiểm chứng **trên máy**, đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); chưa deploy production. Giai đoạn 2 mới chuẩn bị trên máy (hỗ trợ `DIRECT_URL`, [runbook cutover/rollback](../runbooks/supabase-cutover.md), kiểm thử tương thích dữ liệu), chưa tạo project Supabase; Giai đoạn 3 chưa triển khai; DNS/hạ tầng hiện tại không đổi. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 vẫn mô tả hệ thống production cho tới khi từng giai đoạn còn lại của ADR-009 được triển khai.
+Giai đoạn 0–1 đã hoàn tất: [PR #60](https://github.com/phanphongspvp/chakra/pull/60) gộp Prisma vào `main`. Giai đoạn 2 đã deploy production ngày 07/11/2026 với database Supabase trống (dữ liệu cũ chỉ là test, không dump/restore); database PostgreSQL nội bộ vẫn giữ để rollback. Còn lại của Giai đoạn 2: xác nhận backup/PITR, diễn tập rollback database và bỏ service `postgres`. Giai đoạn 3 đang triển khai: API đã có CORS, web có `VITE_API_BASE_URL` (mặc định `/api`); web vẫn do Caddy phục vụ cho tới khi Cloudflare Pages hoạt động. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 mô tả lịch sử hoặc phần chưa thay thế.
 
 ## Giao diện dùng chung — CHAKRA-41
 

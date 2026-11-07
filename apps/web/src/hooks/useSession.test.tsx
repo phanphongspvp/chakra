@@ -26,7 +26,7 @@ describe('phiên đăng nhập', () => {
 
     expect(result.current.checking).toBe(true);
     await waitFor(() => expect(result.current.session?.user.username).toBe('learner_a'));
-    expect(fetchMock).toHaveBeenCalledWith('/api/auth/me', expect.objectContaining({ cache: 'no-store', credentials: 'same-origin' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/me', expect.objectContaining({ cache: 'no-store', credentials: 'include' }));
   });
 
   it('đăng nhập rồi đăng xuất và xóa dữ liệu riêng tư', async () => {

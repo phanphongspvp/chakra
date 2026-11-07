@@ -66,6 +66,29 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
     finally { await admin?.end(); }
   });
 
+  it('CORS cho phép web ở origin khác gửi cookie và header âm thanh', async () => {
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/conversations/00000000-0000-4000-8000-000000000002/turns/00000000-0000-4000-8000-000000000003/audio',
+      headers: {
+        origin,
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type,x-audio-seconds',
+      },
+    });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe(origin);
+    expect(preflight.headers['access-control-allow-credentials']).toBe('true');
+    expect(String(preflight.headers['access-control-allow-headers']).toLowerCase()).toContain('x-audio-seconds');
+
+    const foreign = await app.inject({
+      method: 'OPTIONS',
+      url: '/auth/login',
+      headers: { origin: 'https://evil.example', 'access-control-request-method': 'POST' },
+    });
+    expect(foreign.headers['access-control-allow-origin']).not.toBe('https://evil.example');
+  });
+
   it('CLI cấp tài khoản, chỉ lưu Argon2id và giữ UUID cũ', async () => {
     const row = (await sql.query<{ password_hash: string }>('SELECT password_hash FROM user_accounts WHERE user_id = $1', [userA])).rows[0]!;
     expect(row.password_hash).toMatch(/^\$argon2id\$/);
