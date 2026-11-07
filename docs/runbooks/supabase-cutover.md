@@ -43,6 +43,10 @@ Wrapper tự nhận database trống và áp dụng baseline + `session_locks`. 
 
 ## 3. Chuyển dữ liệu (chỉ dữ liệu, không chuyển lịch sử công cụ)
 
+### Nếu dữ liệu production chỉ là dữ liệu test
+
+Khi người dùng xác nhận không cần giữ dữ liệu cũ (trường hợp hiện tại), **bỏ qua bước 3 và 4**: không dump/restore dữ liệu. Giữ nguyên database cũ để rollback, chuyển API sang Supabase, rồi tạo lại tài khoản bằng lệnh trong `README.md`. Không xóa volume/database cũ ngay.
+
 Dừng ghi trước khi dump: dừng API hoặc đặt Caddy trả 503 cho `/api`, để không phát sinh dữ liệu mới trong lúc chuyển.
 
 Chỉ dump dữ liệu của 8 bảng nghiệp vụ. Không dùng `--exclude-table-data` cho `pgmigrations`: `pg_dump` vẫn phát `setval` cho sequence của bảng đó, mà database đích không có sequence này nên restore sẽ dừng.
@@ -108,14 +112,16 @@ Diễn tập tự động trên máy (không cần Supabase) nằm ở `apps/api
 
 ## 5. Chuyển API sang Supabase
 
-Trên VPS, sửa `.env` (chmod 600) và `compose.prod.yaml` để truyền hai URL vào service `api` và `migrate`:
+Trên VPS, chỉ cần sửa tệp env (chmod 600); `compose.prod.yaml` đã đọc hai biến này:
 
 ```dotenv
 DATABASE_URL=<session-pooler>
-DIRECT_URL=<direct>
+DIRECT_URL=<session-pooler hoặc direct>
 ```
 
-- `compose.prod.yaml` hiện hardcode `DATABASE_URL` cho PostgreSQL nội bộ; khi cutover phải đổi sang `${DATABASE_URL}` (hoặc file env riêng) cho cả `api` và `migrate`.
+VPS thường chỉ có IPv4: dùng session pooler cho cả hai. Direct chỉ dùng khi VPS có IPv6 hoặc đã bật IPv4 add-on.
+
+- `compose.prod.yaml` đọc `DATABASE_URL`/`DIRECT_URL` từ môi trường; đặt hai biến trong tệp env trên VPS là `api` và `migrate` dùng Supabase, bỏ trống thì dùng PostgreSQL nội bộ.
 - Khởi động lại API, chạy smoke test theo thứ tự: đăng nhập, tạo buổi, gửi lượt, lịch sử, STT/TTS bằng fake provider trước, sau đó mới dùng provider thật nếu được phép.
 - Kiểm tra kết nối dùng TLS (`sslmode=require`) và log không chứa connection string.
 

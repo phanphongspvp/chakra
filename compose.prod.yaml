@@ -31,7 +31,7 @@ services:
     pull_policy: never
     command: ['node', 'dist/db/migrate-cli.js']
     environment:
-      DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
+      DATABASE_URL: ${DATABASE_URL:-postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra}
       # Supabase: DATABASE_URL là pooler cho API, DIRECT_URL là kết nối trực tiếp cho migration.
       # Để trống thì wrapper dùng DATABASE_URL như hiện tại.
       DIRECT_URL: ${DIRECT_URL:-}
@@ -50,7 +50,7 @@ services:
     pull_policy: never
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
+      DATABASE_URL: ${DATABASE_URL:-postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra}
       APP_ORIGIN: https://${DOMAIN:?set in .env}
       # Only Caddy (same Docker network) can reach the API, so trust its X-Forwarded-For.
       TRUST_PROXY: 172.29.0.0/24

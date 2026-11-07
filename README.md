@@ -331,7 +331,12 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
    DOMAIN=app.example.com
    POSTGRES_PASSWORD=<chuỗi ngẫu nhiên dài, tạo bằng openssl rand -hex 24>
    GEMINI_API_KEY=<khóa Gemini thật, không commit và không gửi qua chat>
+   # Giai đoạn 2 — Supabase (bỏ trống để giữ PostgreSQL trên VPS):
+   # DATABASE_URL=<chuỗi session pooler cho API>
+   # DIRECT_URL=<chuỗi session pooler cho migration>
    ```
+
+   `compose.prod.yaml` đọc `DATABASE_URL`/`DIRECT_URL` từ môi trường. Đặt hai biến này thì `api` và `migrate` dùng Supabase; bỏ trống thì vẫn dùng PostgreSQL nội bộ như trước.
 
    `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Không cần `GHCR_OWNER`.
 
