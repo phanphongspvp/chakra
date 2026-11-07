@@ -256,7 +256,7 @@ Kiểm thử i18n nằm ở `apps/web/src/i18n/i18n.test.tsx`, gồm mặc đị
 
 > **Định hướng đã duyệt (CHAKRA-59):** hướng chuyển sang Cloudflare Pages + Supabase + Prisma đã được chấp nhận ở [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1–2 đã deploy production: API dùng Prisma, database Supabase (bắt đầu trống). Giai đoạn 3 (Cloudflare Pages) đang triển khai; web hiện vẫn do Caddy phục vụ trên VPS.
 
-Khi build web cho origin khác API (Cloudflare Pages), đặt `VITE_API_BASE_URL=https://api.<domain>/api`; API đã bật CORS cho đúng `APP_ORIGIN`. Để trống thì web gọi `/api` cùng origin như hiện tại.
+Khi build web cho origin khác API (Cloudflare Pages), đặt `VITE_API_BASE_URL=https://api.<domain>/api`; API đã bật CORS cho đúng `APP_ORIGIN`. Để trống thì web gọi `/api` cùng origin như hiện tại. Quy trình chuyển web sang Pages và rollback ở [runbook Cloudflare Pages](docs/runbooks/cloudflare-pages-cutover.md).
 
 Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. `main` là nhánh phát triển; `release-prd` là nhánh production. GitHub Actions chỉ xác minh commit đến từ PR đã gộp rồi SSH vào VPS; **VPS tự fetch mã nguồn, build ảnh Docker tại chỗ** bằng `compose.prod.yaml`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không dùng GHCR cho production. Chi tiết quyết định ở [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu/khôi phục ngoài phạm vi issue này.
 

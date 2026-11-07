@@ -185,7 +185,7 @@ Giữ database cũ nguyên vẹn và không ghi trong cửa sổ chuyển. Nếu
 
 ## Giai đoạn 3 — Cloudflare Pages + CDN
 
-**Tình trạng:** đang triển khai. Đã thêm CORS cho API (đúng `APP_ORIGIN`, cho phép gửi session cross-origin và `X-Audio-Seconds`) và `VITE_API_BASE_URL` cho web (mặc định `/api`). Caddy đã có site `api.domain` dùng chứng chỉ Cloudflare Origin CA, mount read-only từ `infra/caddy/origin/`; `compose.prod.yaml` bắt buộc `API_DOMAIN`. Web vẫn do Caddy phục vụ ở `DOMAIN`; chưa bật Cloudflare Pages, chưa đổi DNS web. Cần project Pages và quyền truy cập Cloudflare trước khi chuyển.
+**Tình trạng:** đang triển khai. API đã chạy ở `api.fanfong.cloud` với chứng chỉ Origin CA; CORS cho đúng `APP_ORIGIN` và preflight đã kiểm chứng qua Cloudflare. Web dùng `VITE_API_BASE_URL` (mặc định `/api`), có `_headers`/`_redirects`; workflow có job `Deploy web to Cloudflare Pages` chạy sau khi API deploy xong, bật bằng biến `ENABLE_PAGES_DEPLOY`. Web vẫn do Caddy phục vụ ở `DOMAIN`; chưa gắn custom domain Pages. Quy trình chuyển và rollback ở [runbook Cloudflare Pages](../runbooks/cloudflare-pages-cutover.md).
 
 ### DNS và TLS
 
