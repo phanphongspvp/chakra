@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Bảng người dùng. Ràng buộc updated_at >= created_at nằm trong baseline SQL
+// vì Prisma Client không biểu diễn CHECK constraint.
+model User {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
+  account       UserAccount?
+  conversations Conversation[]
+  llmUsage      LlmUsage[]
+  sttUsage      SttUsage[]
+  ttsUsage      TtsUsage[]
+
+  @@map("users")
+}
+
+model UserAccount {
+  userId       String        @id @map("user_id") @db.Uuid
+  username     String        @unique
+  passwordHash String        @map("password_hash")
+  active       Boolean       @default(true)
+  user         User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sessions     AuthSession[]
+
+  @@map("user_accounts")
+}
+
+model AuthSession {
+  tokenHash String      @id @map("token_hash")
+  userId    String      @map("user_id") @db.Uuid
+  expiresAt DateTime    @map("expires_at") @db.Timestamptz(6)
+  account   UserAccount @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+model Conversation {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String             @map("user_id") @db.Uuid
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  topic      String?
+  topicTitle String?            @map("topic_title")
+  user       User               @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  turns      ConversationTurn[]
+  sttUsage   SttUsage[]
+  ttsUsage   TtsUsage[]
+
+  @@index([userId, createdAt(sort: Desc), id], map: "conversations_owner_idx")
+  @@map("conversations")
+}
+
+model ConversationTurn {
+  sessionId    String       @map("session_id") @db.Uuid
+  turnId       String       @map("turn_id") @db.Uuid
+  position     BigInt       @default(autoincrement())
+  input        String
+  status       String
+  answer       String?
+  conversation Conversation @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([sessionId, turnId])
+  @@map("conversation_turns")
+}
+
+model LlmUsage {
+  id             BigInt   @id @default(autoincrement())
+  userId         String   @map("user_id") @db.Uuid
+  sessionId      String   @map("session_id") @db.Uuid
+  turnId         String   @map("turn_id") @db.Uuid
+  day            DateTime @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text))::date")) @db.Date
+  reservedTokens Int      @map("reserved_tokens")
+  usedTokens     Int?     @map("used_tokens")
+  user           User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([day, userId], map: "llm_usage_day_user_idx")
+  @@map("llm_usage")
+}
+
+model SttUsage {
+  sessionId    String       @map("session_id") @db.Uuid
+  turnId       String       @map("turn_id") @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  day          DateTime     @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text))::date")) @db.Date
+  status       String
+  bytes        Int
+  conversation Conversation @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user         User         @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([sessionId, turnId])
+  @@index([day, userId], map: "stt_usage_day_user_idx")
+  @@map("stt_usage")
+}
+
+model TtsUsage {
+  sessionId    String       @map("session_id") @db.Uuid
+  turnId       String       @map("turn_id") @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  day          DateTime     @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text))::date")) @db.Date
+  status       String
+  characters   Int
+  fileName     String?      @map("file_name")
+  expiresAt    DateTime?    @map("expires_at") @db.Timestamptz(6)
+  attempts     Int          @default(1)
+  reservedAt   DateTime     @default(now()) @map("reserved_at") @db.Timestamptz(6)
+  conversation Conversation @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user         User         @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([sessionId, turnId])
+  @@index([day, userId], map: "tts_usage_day_user_idx")
+  @@map("tts_usage")
+}
+
+// Khóa lease nội bộ thay cho advisory lock session-level. Không có khóa ngoại:
+// khóa có thể được tạo trước khi kiểm tra quyền sở hữu và tự hết hạn.
+model SessionLock {
+  sessionId String   @id @map("session_id") @db.Uuid
+  token     String   @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("session_locks")
+}

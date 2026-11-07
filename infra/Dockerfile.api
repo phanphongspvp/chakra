@@ -10,14 +10,18 @@ RUN pnpm install --frozen-lockfile \
 FROM node:24.7.0-bookworm-slim
 ENV NODE_ENV=production API_HOST=0.0.0.0
 WORKDIR /app
-RUN corepack enable
+RUN corepack enable \
+ && apt-get update -y \
+ && apt-get install -y --no-install-recommends openssl \
+ && rm -rf /var/lib/apt/lists/*
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 RUN pnpm install --prod --frozen-lockfile --filter @companion/api...
 COPY --from=build /repo/packages/shared/dist packages/shared/dist
 COPY --from=build /repo/apps/api/dist apps/api/dist
-COPY apps/api/migrations apps/api/migrations
+COPY apps/api/prisma apps/api/prisma
+RUN pnpm --filter @companion/api exec prisma generate
 USER node
 WORKDIR /app/apps/api
 EXPOSE 3000

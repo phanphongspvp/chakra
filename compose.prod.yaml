@@ -24,14 +24,17 @@ services:
     logging: *logging
     networks: [internal]
 
-  # One-shot: applies migrations, then exits. Keep it before api.
+  # One-shot: applies Prisma migrations, then exits. Keep it before api.
   # It reuses the API image built on the VPS for the current IMAGE_TAG.
   migrate:
     image: chakra-api:${IMAGE_TAG:?set IMAGE_TAG}
     pull_policy: never
     command: ['node', 'dist/db/migrate-cli.js']
     environment:
-      DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
+      DATABASE_URL: ${DATABASE_URL:-postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra}
+      # Supabase: DATABASE_URL là pooler cho API, DIRECT_URL là kết nối trực tiếp cho migration.
+      # Để trống thì wrapper dùng DATABASE_URL như hiện tại.
+      DIRECT_URL: ${DIRECT_URL:-}
     depends_on:
       postgres: { condition: service_healthy }
     restart: 'no'
@@ -47,7 +50,7 @@ services:
     pull_policy: never
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra
+      DATABASE_URL: ${DATABASE_URL:-postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra}
       APP_ORIGIN: https://${DOMAIN:?set in .env}
       # Only Caddy (same Docker network) can reach the API, so trust its X-Forwarded-For.
       TRUST_PROXY: 172.29.0.0/24

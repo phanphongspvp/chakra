@@ -24,9 +24,7 @@ try {
     void stt.tempStore.sweep().catch(() => undefined);
     void tts.store.sweep().catch(() => undefined);
   }, 5 * 60 * 1000).unref();
-  const database = await openDatabase(process.env.DATABASE_URL, () => {
-    app?.log.error('Kết nối PostgreSQL nhàn rỗi bị lỗi.');
-  });
+  const database = await openDatabase(process.env.DATABASE_URL);
   const server = buildApp({
     // Chỉ đặt TRUST_PROXY là mạng của proxy tin cậy (Caddy); mặc định không tin X-Forwarded-For.
     trustProxy: process.env.TRUST_PROXY || false,

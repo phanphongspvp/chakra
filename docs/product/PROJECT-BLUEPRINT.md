@@ -46,6 +46,8 @@
 - **6.3 Vận hành gọn:** giám sát hoạt động, cảnh báo Telegram, sao lưu cơ sở dữ liệu có mã hóa ở nơi khác và diễn tập khôi phục.
 - **6.4 Nhiều lớp bảo vệ:** khóa SSH, tường lửa, TLS, phân quyền, hạn mức sử dụng, cơ sở dữ liệu riêng, bảo vệ bí mật và chỉ cấp quyền cần thiết.
 
+> **Định hướng đã duyệt (CHAKRA-59):** chuyển web tĩnh sang Cloudflare Pages, API dùng Prisma, PostgreSQL sang Supabase managed và Cloudflare quản lý DNS/TLS/WAF/cache. Chi tiết, thứ tự giai đoạn và các quyết định bị thay thế ở [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1 (Prisma) đã áp dụng trong mã nguồn và đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); Giai đoạn 2 mới chuẩn bị trên máy, chưa tạo project Supabase; Giai đoạn 3 chưa triển khai. Các mục 6.1–6.4 vẫn mô tả hệ thống production đang chạy.
+
 ### Cách phát triển
 
 - **7.1 Làm từng phần xuyên suốt:** mỗi phần bàn giao chạy được từ đầu đến cuối, bắt đầu bằng bộ khung web/API.

@@ -10,8 +10,8 @@ import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
 import { tokenHash } from '../auth/service.js';
-import { databaseUrl, openDatabase } from '../db/database.js';
-import { migrate } from '../db/migrate.js';
+import { databaseUrl, openDatabase, type Database } from '../db/database.js';
+import { createAdminPool, migratePrisma } from '../test-database.js';
 import { conversationService } from './service.js';
 import { llmConfig } from './llm.js';
 import { fakeConversationProvider } from './provider.js';
@@ -35,7 +35,8 @@ const transcript = 'Hello! I would like to practice speaking English.';
 
 describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
   let admin: Pool;
-  let database: Pool;
+  let sql: Pool;
+  let database: Database;
   let app: ReturnType<typeof buildApp>;
   let uploadDir: string;
   let speechDir: string;
@@ -96,12 +97,12 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
   };
 
   beforeAll(async () => {
-    admin = await openDatabase(base.href);
+    admin = createAdminPool(base.href);
     await admin.query(`CREATE DATABASE "${name}"`);
     created = true;
-    await migrate(isolated.href);
-    expect(await migrate(isolated.href)).toHaveLength(0);
+    migratePrisma(isolated.href);
     database = await openDatabase(isolated.href);
+    sql = createAdminPool(isolated.href);
     uploadDir = await mkdtemp(join(tmpdir(), 'chakra-speech-upload-test-'));
     speechDir = await mkdtemp(join(tmpdir(), 'chakra-speech-output-test-'));
     const cookies: string[] = [];
@@ -109,7 +110,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     for (const username of ['speech_user_a', 'speech_user_b']) {
       const userId = await provisionAccount(database, username, 'fake-speech-testing-password-123');
       const token = randomBytes(32).toString('hex');
-      await database.query("INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + interval '1 hour')", [tokenHash(token), userId]);
+      await sql.query("INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + interval '1 hour')", [tokenHash(token), userId]);
       cookies.push(`chakra-session=${token}`);
       users.push(userId);
     }
@@ -117,9 +118,9 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     [userA] = users as [string, string];
   }, 20000);
   beforeEach(async () => {
-    await database.query('DELETE FROM conversations');
-    await database.query('DELETE FROM llm_usage');
-    await database.query('DELETE FROM stt_usage');
+    await sql.query('DELETE FROM conversations');
+    await sql.query('DELETE FROM llm_usage');
+    await sql.query('DELETE FROM stt_usage');
     for (const dir of [uploadDir, speechDir]) {
       for (const fileName of await readdir(dir)) await rm(join(dir, fileName), { force: true });
     }
@@ -131,7 +132,8 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
   });
   afterEach(async () => { await app?.close(); });
   afterAll(async () => {
-    await database?.end();
+    await database?.$disconnect();
+    await sql?.end();
     for (const dir of [uploadDir, speechDir]) if (dir) await rm(dir, { recursive: true, force: true });
     try { if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`); }
     finally { await admin?.end(); }
@@ -197,7 +199,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
   it('lượt chưa có câu trả lời không tạo giọng nói', async () => {
     const id = await create();
     const turnId = randomUUID();
-    await database.query(
+    await sql.query(
       "INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, $3, 'failed', NULL)",
       [id, turnId, 'Hello']);
     expect((await speak(id, turnId)).statusCode).toBe(409);
@@ -233,7 +235,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     await openApp({ tts: { TTS_TIMEOUT_MS: '100' } });
     synthesize.mockImplementationOnce(() => new Promise<Buffer>(() => {}));
     expect((await speak(id, turnId)).statusCode).toBe(502);
-    const usage = await database.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
+    const usage = await sql.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
     expect(usage.rows[0]!.status).toBe('unknown');
     // Gọi lại cùng lượt không gọi nhà cung cấp lần hai để tránh tính phí trùng.
     const again = await speak(id, turnId);
@@ -251,7 +253,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     expect(sttTranscribe).toHaveBeenCalledTimes(1);
     expect(reply).toHaveBeenCalledTimes(1);
     expect((await read(id)).turns).toHaveLength(1);
-    expect((await database.query('SELECT 1 FROM stt_usage')).rowCount).toBe(1);
+    expect((await sql.query('SELECT 1 FROM stt_usage')).rowCount).toBe(1);
   });
 
   it('hạn mức TTS chặn trước khi gọi nhà cung cấp', async () => {
@@ -263,7 +265,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     expect((await speak(id, first.turnId)).statusCode).toBe(200);
     expect((await speak(id, second.turnId)).statusCode).toBe(429);
     expect(synthesize).toHaveBeenCalledTimes(1);
-    const used = await database.query<{ n: number }>('SELECT count(*)::int AS n FROM tts_usage');
+    const used = await sql.query<{ n: number }>('SELECT count(*)::int AS n FROM tts_usage');
     expect(used.rows[0]!.n).toBe(1);
   });
 
@@ -271,7 +273,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     const id = await create();
     const { turnId } = await record(id);
     expect((await speak(id, turnId)).statusCode).toBe(200);
-    await database.query("UPDATE tts_usage SET expires_at = CURRENT_TIMESTAMP - interval '1 minute' WHERE session_id = $1", [id]);
+    await sql.query("UPDATE tts_usage SET expires_at = CURRENT_TIMESTAMP - interval '1 minute' WHERE session_id = $1", [id]);
     // File quá hạn bị quét khỏi đĩa.
     expect(await speech!.store.sweep(Date.now() + 25 * 60 * 60 * 1000)).toBe(1);
     const again = await speak(id, turnId);
@@ -309,16 +311,16 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
   it('PostgreSQL cưỡng chế trạng thái và hạn giữ của tts_usage', async () => {
     const id = await create();
     const turnId = randomUUID();
-    await expect(database.query(
+    await expect(sql.query(
       "INSERT INTO tts_usage (user_id, session_id, turn_id, characters, status) VALUES ($1, $2, $3, 10, 'done')",
       [userA, id, turnId])).rejects.toMatchObject({ code: '23514' });
-    await expect(database.query(
+    await expect(sql.query(
       "INSERT INTO tts_usage (user_id, session_id, turn_id, characters, status) VALUES ($1, $2, $3, 0, 'failed')",
       [userA, id, turnId])).rejects.toMatchObject({ code: '23514' });
-    await database.query(
+    await sql.query(
       "INSERT INTO tts_usage (user_id, session_id, turn_id, characters, status) VALUES ($1, $2, $3, 10, 'failed')",
       [userA, id, turnId]);
-    await expect(database.query(
+    await expect(sql.query(
       "INSERT INTO tts_usage (user_id, session_id, turn_id, characters, status) VALUES ($1, $2, $3, 10, 'failed')",
       [userA, id, turnId])).rejects.toMatchObject({ code: '23505' });
   });
@@ -339,7 +341,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     const { turnId, turn } = await record(id);
     synthesize.mockRejectedValueOnce(new TtsError('invalid'));
     expect((await speak(id, turnId)).statusCode).toBe(502);
-    const usage = await database.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
+    const usage = await sql.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
     expect(usage.rows[0]!.status).toBe('unknown');
     // Đã xử lý nhưng không dùng được: có thể đã tính phí nên không gọi lại.
     expect((await speak(id, turnId)).statusCode).toBe(502);
@@ -352,7 +354,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     const { turnId } = await record(id);
     synthesize.mockResolvedValueOnce(Buffer.from('not-a-wav'));
     expect((await speak(id, turnId)).statusCode).toBe(502);
-    const usage = await database.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
+    const usage = await sql.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
     expect(usage.rows[0]!.status).toBe('unknown');
     expect((await speak(id, turnId)).statusCode).toBe(502);
     expect(synthesize).toHaveBeenCalledTimes(1);
@@ -375,7 +377,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
   it('giữ chỗ quá cũ được coi là tiến trình đã dừng và cho tạo lại', async () => {
     const id = await create();
     const { turnId } = await record(id);
-    await database.query(
+    await sql.query(
       `INSERT INTO tts_usage (user_id, session_id, turn_id, characters, status, reserved_at)
        VALUES ($1, $2, $3, 10, 'reserved', CURRENT_TIMESTAMP - interval '5 minutes')`, [userA, id, turnId]);
     expect((await speak(id, turnId)).statusCode).toBe(200);
@@ -385,7 +387,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
   it('giữ chỗ mới vẫn báo đang xử lý thay vì gọi lại', async () => {
     const id = await create();
     const { turnId } = await record(id);
-    await database.query(
+    await sql.query(
       "INSERT INTO tts_usage (user_id, session_id, turn_id, characters, status) VALUES ($1, $2, $3, 10, 'reserved')",
       [userA, id, turnId]);
     expect((await speak(id, turnId)).statusCode).toBe(409);
@@ -403,7 +405,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     const service = conversationService(database, app.log,
       { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
     await expect(service.speech(userA, id, turnId, controller.signal)).resolves.toMatchObject({ cached: false });
-    const usage = await database.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
+    const usage = await sql.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
     expect(usage.rows[0]!.status).toBe('done');
   });
 

@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Database } from './database.js';
 
 export interface User {
   id: string;
@@ -6,14 +6,16 @@ export interface User {
   updatedAt: Date;
 }
 
-const columns = 'id, created_at AS "createdAt", updated_at AS "updatedAt"';
-
-export async function createUser(database: Pool): Promise<User> {
-  const result = await database.query<User>(`INSERT INTO users DEFAULT VALUES RETURNING ${columns}`);
-  return result.rows[0]!;
+export async function createUser(database: Database): Promise<User> {
+  return database.user.create({
+    data: {},
+    select: { id: true, createdAt: true, updatedAt: true },
+  });
 }
 
-export async function findUserById(database: Pool, id: string): Promise<User | null> {
-  const result = await database.query<User>(`SELECT ${columns} FROM users WHERE id = $1`, [id]);
-  return result.rows[0] ?? null;
+export async function findUserById(database: Database, id: string): Promise<User | null> {
+  return database.user.findUnique({
+    where: { id },
+    select: { id: true, createdAt: true, updatedAt: true },
+  });
 }
