@@ -1,6 +1,6 @@
 # ADR-009 — Chuyển stack sang Cloudflare + Supabase + Prisma
 
-**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã gộp vào `main` qua [PR #60](https://github.com/phanphongspvp/chakra/pull/60) và deploy production. Giai đoạn 2: project Supabase đã tạo, baseline + `session_locks` áp dụng qua session pooler; API production đã chuyển sang Supabase ngày 07/11/2026, bắt đầu với database trống (người dùng xác nhận dữ liệu cũ chỉ là test, không dump/restore). Còn xác nhận backup/PITR, diễn tập rollback database và bỏ PostgreSQL nội bộ. Giai đoạn 3 đang triển khai: đã thêm CORS cho API và `VITE_API_BASE_URL` cho web; web vẫn do Caddy phục vụ cho tới khi Cloudflare Pages hoạt động.
+**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã gộp vào `main` qua [PR #60](https://github.com/phanphongspvp/chakra/pull/60) và deploy production. Giai đoạn 2: project Supabase đã tạo, baseline + `session_locks` áp dụng qua session pooler; API production đã chuyển sang Supabase ngày 07/11/2026, bắt đầu với database trống (người dùng xác nhận dữ liệu cũ chỉ là test, không dump/restore). Còn xác nhận backup/PITR, diễn tập rollback database và bỏ PostgreSQL nội bộ. Giai đoạn 3 đã hoàn tất ngày 07/11/2026: web ở Cloudflare Pages (custom domain `app.fanfong.cloud`), API ở `api.fanfong.cloud`, Caddy chỉ còn reverse proxy API. Còn lại: WAF/rate limit/cache, xác nhận backup/PITR và bỏ PostgreSQL nội bộ.
 
 **Ngày soạn:** 07/11/2026
 
@@ -185,7 +185,7 @@ Giữ database cũ nguyên vẹn và không ghi trong cửa sổ chuyển. Nếu
 
 ## Giai đoạn 3 — Cloudflare Pages + CDN
 
-**Tình trạng:** đang triển khai. API đã chạy ở `api.fanfong.cloud` với chứng chỉ Origin CA; CORS cho đúng `APP_ORIGIN` và preflight đã kiểm chứng qua Cloudflare. Web dùng `VITE_API_BASE_URL` (mặc định `/api`), có `_headers` và dựa vào SPA fallback mặc định của Pages; workflow có job `Deploy web to Cloudflare Pages` chạy sau khi API deploy xong, bật bằng biến `ENABLE_PAGES_DEPLOY`. Web vẫn do Caddy phục vụ ở `DOMAIN`; chưa gắn custom domain Pages. Quy trình chuyển và rollback ở [runbook Cloudflare Pages](../runbooks/cloudflare-pages-cutover.md).
+**Tình trạng:** đã hoàn tất 3a–3c ngày 07/11/2026. API ở `api.fanfong.cloud` với chứng chỉ Origin CA; CORS cho đúng `APP_ORIGIN`; web ở Cloudflare Pages với custom domain `app.fanfong.cloud`, có `_headers` và SPA fallback mặc định của Pages; workflow có job `Deploy web to Cloudflare Pages` chạy sau khi API deploy xong. Caddy chỉ còn reverse proxy API; `compose.prod.yaml` bắt buộc `API_DOMAIN`. Quy trình chuyển và rollback ở [runbook Cloudflare Pages](../runbooks/cloudflare-pages-cutover.md).
 
 ### DNS và TLS
 

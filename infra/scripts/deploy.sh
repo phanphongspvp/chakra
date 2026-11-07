@@ -90,9 +90,9 @@ fi
 [ -f .env ] || { echo ".env is missing in $repo_root" >&2; exit 2; }
 [ -f compose.prod.yaml ] || { echo "compose.prod.yaml is missing in $repo_root" >&2; exit 2; }
 
-domain="$(sed -n 's/^DOMAIN=//p' .env | head -n 1)"
-[[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]] || {
-  echo "DOMAIN in .env must contain only letters, digits, dots and hyphens" >&2
+api_domain="$(sed -n 's/^API_DOMAIN=//p' .env | head -n 1)"
+[[ "$api_domain" =~ ^[A-Za-z0-9.-]+$ ]] || {
+  echo "API_DOMAIN in .env must contain only letters, digits, dots and hyphens" >&2
   exit 2
 }
 
@@ -138,12 +138,14 @@ containers_healthy() {
 
 http_checks() {
   local health me
-  health="$(curl -sS --noproxy '*' --resolve "${domain}:443:127.0.0.1" \
+  # Gọi vòng qua Caddy trên máy; chứng chỉ API do Cloudflare Origin CA cấp nên dùng -k cho
+  # kiểm tra nội bộ, còn trình duyệt đi qua Cloudflare với Full (strict).
+  health="$(curl -sSk --noproxy '*' --resolve "${api_domain}:443:127.0.0.1" \
     -o /dev/null -w '%{http_code}' --max-time 10 \
-    "https://${domain}/api/health" 2>/dev/null || true)"
-  me="$(curl -sS --noproxy '*' --resolve "${domain}:443:127.0.0.1" \
+    "https://${api_domain}/api/health" 2>/dev/null || true)"
+  me="$(curl -sSk --noproxy '*' --resolve "${api_domain}:443:127.0.0.1" \
     -o /dev/null -w '%{http_code}' --max-time 10 \
-    "https://${domain}/api/auth/me" 2>/dev/null || true)"
+    "https://${api_domain}/api/auth/me" 2>/dev/null || true)"
   [ "$health" = "200" ] && [ "$me" = "401" ]
 }
 

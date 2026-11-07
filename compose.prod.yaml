@@ -85,7 +85,6 @@ services:
     pull_policy: never
     restart: unless-stopped
     environment:
-      DOMAIN: ${DOMAIN}
       API_DOMAIN: ${API_DOMAIN:?set in .env}
     ports:
       - '80:80'

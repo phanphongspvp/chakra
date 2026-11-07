@@ -1,12 +1,4 @@
-# Static PWA plus Caddy in one image; built on the VPS during production deployment (CHAKRA-25).
-FROM node:24.7.0-bookworm-slim AS build
-WORKDIR /repo
-RUN corepack enable
-COPY . .
-RUN pnpm install --frozen-lockfile \
- && pnpm --filter @companion/shared build \
- && pnpm --filter @companion/web build
-
+# Caddy image for production: only reverse-proxies the API (Giai đoạn 3c).
+# The static web is built and deployed to Cloudflare Pages by CI.
 FROM caddy:2.11.7-alpine
 COPY infra/Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /repo/apps/web/dist /srv

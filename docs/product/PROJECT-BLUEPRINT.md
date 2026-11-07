@@ -46,7 +46,7 @@
 - **6.3 Vận hành gọn:** giám sát hoạt động, cảnh báo Telegram, sao lưu cơ sở dữ liệu có mã hóa ở nơi khác và diễn tập khôi phục.
 - **6.4 Nhiều lớp bảo vệ:** khóa SSH, tường lửa, TLS, phân quyền, hạn mức sử dụng, cơ sở dữ liệu riêng, bảo vệ bí mật và chỉ cấp quyền cần thiết.
 
-> **Định hướng đã duyệt (CHAKRA-59):** chuyển web tĩnh sang Cloudflare Pages, API dùng Prisma, PostgreSQL sang Supabase managed và Cloudflare quản lý DNS/TLS/WAF/cache. Chi tiết, thứ tự giai đoạn và các quyết định bị thay thế ở [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1–2 đã deploy production (API Prisma, database Supabase); Giai đoạn 3 (Cloudflare Pages) đang triển khai, web hiện vẫn do Caddy phục vụ. Các mục 6.1–6.4 vẫn mô tả hệ thống production đang chạy.
+> **Định hướng đã duyệt (CHAKRA-59):** chuyển web tĩnh sang Cloudflare Pages, API dùng Prisma, PostgreSQL sang Supabase managed và Cloudflare quản lý DNS/TLS/WAF/cache. Chi tiết, thứ tự giai đoạn và các quyết định bị thay thế ở [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1–3 đã deploy production: API Prisma, database Supabase, web ở Cloudflare Pages; Caddy chỉ reverse proxy API. Các mục 6.1–6.4 vẫn mô tả hệ thống production đang chạy.
 
 ### Cách phát triển
 
