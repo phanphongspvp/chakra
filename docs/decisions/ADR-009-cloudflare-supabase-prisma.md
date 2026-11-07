@@ -1,6 +1,6 @@
 # ADR-009 — Chuyển stack sang Cloudflare + Supabase + Prisma
 
-**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã triển khai và kiểm chứng **trên máy**, chưa commit/push và chưa deploy production. Giai đoạn 2–3 chưa triển khai; các chi tiết còn mở (gói/region Supabase, tên miền, quyền quản lý, cửa sổ bảo trì) sẽ chốt khi tới giai đoạn tương ứng. Hạ tầng production hiện tại vẫn giữ nguyên.
+**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã triển khai và kiểm chứng trên máy, đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); chưa deploy production. Giai đoạn 2–3 chưa triển khai; các chi tiết còn mở (gói/region Supabase, tên miền, quyền quản lý, cửa sổ bảo trì) sẽ chốt khi tới giai đoạn tương ứng. Hạ tầng production hiện tại vẫn giữ nguyên.
 
 **Ngày soạn:** 07/11/2026
 
@@ -122,7 +122,7 @@ Chọn **A**: thêm migration `session_locks` riêng sau baseline. Trên databas
 - Thêm script Prisma (`db:generate`, `db:migrate`, `db:migration:create`, `db:status`) ở `apps/api`; script gốc `pnpm db:migrate` gọi Prisma Migrate.
 - Prisma CLI cần đọc `.env` gốc. Dùng script Node có `--env-file-if-exists=../../.env` (không thêm `dotenv`); không commit `.env`.
 - `infra/Dockerfile.api`: chạy `prisma generate` ở stage build và stage runtime (vì runtime cài `--prod`), copy `apps/api/prisma`, cài `openssl` nếu image slim yêu cầu. Đưa `prisma` vào `dependencies` production để migration chạy trong image.
-- `compose.prod.yaml`: service `migrate` đổi command sang `node dist/db/migrate-cli.js`; wrapper tự nhận database trống, database Prisma đã có lịch sử, hoặc database cũ có `pgmigrations` + đủ 8 bảng để `resolve` baseline rồi `migrate deploy`. Schema không khớp thì dừng để kiểm tra tay. API vẫn `depends_on` migrate thành công; không tự chạy migration khi khởi động.
+- `compose.prod.yaml`: service `migrate` đổi command sang `node dist/db/migrate-cli.js`; wrapper tự nhận database trống, database Prisma đã có lịch sử, hoặc database cũ có `pgmigrations` + đủ 8 bảng và đúng danh sách cột baseline để `resolve` baseline rồi `migrate deploy`. Thiếu/thừa bảng hoặc cột thì dừng, in rõ chỗ lệch để kiểm tra tay. API vẫn `depends_on` migrate thành công; không tự chạy migration khi khởi động.
 - CI: `pnpm db:migrate` áp dụng baseline lên PostgreSQL 17 service; `pnpm test:integration` chạy với Prisma. Thêm bước `prisma validate`/`prisma format --check` nếu phù hợp.
 
 ### Kiểm thử
@@ -130,6 +130,7 @@ Chọn **A**: thêm migration `session_locks` riêng sau baseline. Trên databas
 - Chạy lại `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:integration`.
 - Kiểm thử migration baseline trên database trống: schema, `CHECK`, partial index, identity/sequence.
 - Kiểm thử nâng cấp database có dữ liệu: dựng schema cũ từ 9 migration, chèn dữ liệu giả, `resolve` baseline, chạy `migrate deploy`, xác nhận dữ liệu và ràng buộc không đổi.
+- Kiểm thử migration wrapper: database trống, database cũ khớp đủ bảng/cột, database cũ thiếu cột phải dừng trước khi ghi nhận baseline, và `prisma migrate diff` từ lịch sử migration sang schema phải rỗng.
 - Kiểm thử lớp dữ liệu: tạo/đọc người dùng, phiên, buổi, lượt, hạn mức; kiểm tra chủ sở hữu; kiểm tra chống trùng và khóa theo buổi bằng hai yêu cầu đồng thời.
 - Không gọi AI thật; dùng provider giả lập như hiện tại.
 
@@ -295,7 +296,7 @@ Không triển khai production trong Giai đoạn 0. Các thao tác DNS, tạo p
 - Chỉ thay đổi tài liệu; không sửa mã, không đổi compose, không deploy.
 - Người dùng đã chấp nhận ADR-009 ngày 07/11/2026; trạng thái tài liệu đã cập nhật từ “đề xuất” sang “đã duyệt”.
 - Kiểm tra liên kết nội bộ bằng `pnpm check:agents` và đọc lại diff.
-- Giai đoạn 1 đã kiểm chứng trên máy: bốn lệnh gốc, `pnpm test:integration` (72 kiểm thử), baseline trên database trống và database có dữ liệu, migration wrapper cho database cũ. Chưa deploy production.
+- Giai đoạn 1 đã kiểm chứng trên máy: bốn lệnh gốc, `pnpm test:integration` (74 kiểm thử), baseline trên database trống và database có dữ liệu, migration wrapper cho database cũ (khớp bảng/cột thì nâng cấp, lệch cột thì dừng) và `prisma migrate diff` rỗng. Chưa deploy production.
 - Các tiêu chí nghiệm thu của Giai đoạn 2–3 chưa được coi là đạt; sẽ kiểm chứng khi từng giai đoạn được triển khai và người dùng duyệt.
 
 ## Tài liệu tham khảo

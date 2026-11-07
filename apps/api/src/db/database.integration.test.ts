@@ -4,30 +4,56 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrl, openDatabase } from './database.js';
 import { acquireSessionLock, releaseSessionLock } from './session-locks.js';
 import { createUser, findUserById } from './users.js';
+import { migrateDatabase } from './migrate-run.js';
 import {
-  BASELINE_MIGRATION, applyLegacyMigrations, createAdminPool, isolatedUrl, migratePrisma, resolveBaseline,
+  BASELINE_MIGRATION, applyLegacyMigrations, createAdminPool, isolatedUrl, migratePrisma, prismaCli,
 } from '../test-database.js';
 
 const base = new URL(databaseUrl(process.env.TEST_DATABASE_URL));
 if (!base.pathname.endsWith('_test')) throw new Error('TEST_DATABASE_URL phải có hậu tố _test.');
-const emptyName = `chakra_prisma_empty_${randomUUID().replaceAll('-', '')}`;
-const upgradeName = `chakra_prisma_upgrade_${randomUUID().replaceAll('-', '')}`;
+const suffix = randomUUID().replaceAll('-', '');
+const emptyName = `chakra_prisma_empty_${suffix}`;
+const upgradeName = `chakra_prisma_upgrade_${suffix}`;
+const mismatchName = `chakra_prisma_mismatch_${suffix}`;
 const emptyUrl = isolatedUrl(base.href, emptyName).href;
 const upgradeUrl = isolatedUrl(base.href, upgradeName).href;
+const mismatchUrl = isolatedUrl(base.href, mismatchName).href;
 
 const tableNames = [
   'auth_sessions', 'conversation_turns', 'conversations', 'llm_usage',
   'session_locks', 'stt_usage', 'tts_usage', 'user_accounts', 'users',
 ];
 
+// Dữ liệu giả dựng trước khi nâng cấp: dùng để chắc chắn baseline không đụng tới dữ liệu thật.
+async function seedLegacyData(sql: Pool) {
+  await sql.query(`
+    INSERT INTO users (id, created_at, updated_at) VALUES
+      ('00000000-0000-4000-8000-000000000001', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+    INSERT INTO user_accounts (user_id, username, password_hash, active) VALUES
+      ('00000000-0000-4000-8000-000000000001', 'phase1_existing', 'test-hash', true);
+    INSERT INTO conversations (id, user_id, topic, topic_title) VALUES
+      ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'daily-routine', 'Daily routine');
+    INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES
+      ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 'Hello', 'replied', 'Hi');
+    INSERT INTO llm_usage (user_id, session_id, turn_id, reserved_tokens, used_tokens) VALUES
+      ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 10, 5);
+    INSERT INTO stt_usage (session_id, turn_id, user_id, status, bytes) VALUES
+      ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 'done', 100);
+    INSERT INTO tts_usage (session_id, turn_id, user_id, status, characters, file_name, expires_at) VALUES
+      ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 'done', 10, 'phase1.wav', '2027-01-01T00:00:00Z');
+  `);
+}
+
 describe('Prisma baseline trên PostgreSQL thật', () => {
   let admin: Pool;
   let emptySql: Pool;
   let upgradeSql: Pool;
+  let mismatchSql: Pool;
   let emptyDatabase: Awaited<ReturnType<typeof openDatabase>>;
   let upgradeDatabase: Awaited<ReturnType<typeof openDatabase>>;
   let emptyCreated = false;
   let upgradeCreated = false;
+  let mismatchCreated = false;
 
   beforeAll(async () => {
     admin = createAdminPool(base.href);
@@ -35,7 +61,10 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
     emptyCreated = true;
     await admin.query(`CREATE DATABASE "${upgradeName}"`);
     upgradeCreated = true;
-    migratePrisma(emptyUrl);
+    await admin.query(`CREATE DATABASE "${mismatchName}"`);
+    mismatchCreated = true;
+
+    await migrateDatabase(emptyUrl, { stdio: 'pipe' });
     emptyDatabase = await openDatabase(emptyUrl);
     emptySql = createAdminPool(emptyUrl);
 
@@ -43,35 +72,28 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
     await applyLegacyMigrations(upgradeSql);
     await upgradeSql.query('CREATE TABLE pgmigrations (id serial PRIMARY KEY, name varchar(255) NOT NULL, run_on timestamp NOT NULL)');
     await upgradeSql.query("INSERT INTO pgmigrations (name, run_on) VALUES ('1793068800000_daily-topic-title', CURRENT_TIMESTAMP)");
-    await upgradeSql.query(`
-      INSERT INTO users (id, created_at, updated_at) VALUES
-        ('00000000-0000-4000-8000-000000000001', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-      INSERT INTO user_accounts (user_id, username, password_hash, active) VALUES
-        ('00000000-0000-4000-8000-000000000001', 'phase1_existing', 'test-hash', true);
-      INSERT INTO conversations (id, user_id, topic, topic_title) VALUES
-        ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'daily-routine', 'Daily routine');
-      INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES
-        ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 'Hello', 'replied', 'Hi');
-      INSERT INTO llm_usage (user_id, session_id, turn_id, reserved_tokens, used_tokens) VALUES
-        ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 10, 5);
-      INSERT INTO stt_usage (session_id, turn_id, user_id, status, bytes) VALUES
-        ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 'done', 100);
-      INSERT INTO tts_usage (session_id, turn_id, user_id, status, characters, file_name, expires_at) VALUES
-        ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 'done', 10, 'phase1.wav', '2027-01-01T00:00:00Z');
-    `);
-    resolveBaseline(upgradeUrl);
-    migratePrisma(upgradeUrl);
+    await seedLegacyData(upgradeSql);
+    await migrateDatabase(upgradeUrl, { stdio: 'pipe' });
     upgradeDatabase = await openDatabase(upgradeUrl);
-  }, 30000);
+
+    // Database cũ nhưng thiếu cột của migration cuối: đủ 8 bảng nên nếu chỉ kiểm tra tên bảng
+    // thì wrapper sẽ ghi nhận baseline sai.
+    mismatchSql = createAdminPool(mismatchUrl);
+    await applyLegacyMigrations(mismatchSql);
+    await mismatchSql.query('CREATE TABLE pgmigrations (id serial PRIMARY KEY, name varchar(255) NOT NULL, run_on timestamp NOT NULL)');
+    await mismatchSql.query('ALTER TABLE conversations DROP COLUMN topic_title');
+  }, 120000);
 
   afterAll(async () => {
     await emptyDatabase?.$disconnect();
     await upgradeDatabase?.$disconnect();
     await emptySql?.end();
     await upgradeSql?.end();
+    await mismatchSql?.end();
     try {
       if (emptyCreated) await admin.query(`DROP DATABASE "${emptyName}" WITH (FORCE)`);
       if (upgradeCreated) await admin.query(`DROP DATABASE "${upgradeName}" WITH (FORCE)`);
+      if (mismatchCreated) await admin.query(`DROP DATABASE "${mismatchName}" WITH (FORCE)`);
     } finally {
       await admin?.end();
     }
@@ -146,6 +168,30 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
     await expect(upgradeSql.query("UPDATE conversations SET topic = 'Bad Topic' WHERE id = '00000000-0000-4000-8000-000000000002'"))
       .rejects.toMatchObject({ code: '23514' });
   });
+
+  it('database cũ thiếu cột thì dừng trước khi ghi nhận baseline', async () => {
+    await expect(migrateDatabase(mismatchUrl, { stdio: 'pipe' }))
+      .rejects.toThrow(/Schema cũ không khớp baseline \(conversations thiếu cột topic_title\)/);
+    const history = await mismatchSql.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '_prisma_migrations'");
+    expect(history.rows[0]!.n).toBe(0);
+  }, 30000);
+
+  it('schema Prisma khớp lịch sử migration', async () => {
+    const shadowName = `chakra_prisma_shadow_${randomUUID().replaceAll('-', '')}`;
+    const shadowUrl = isolatedUrl(base.href, shadowName).href;
+    await admin.query(`CREATE DATABASE "${shadowName}"`);
+    try {
+      const output = prismaCli([
+        'migrate', 'diff', '--from-migrations', 'prisma/migrations',
+        '--to-schema-datamodel', 'prisma/schema.prisma', '--shadow-database-url', shadowUrl, '--script',
+      ], shadowUrl);
+      // Lệch schema/migration sẽ làm Prisma sinh SQL khác; test đỏ để sửa trước khi deploy.
+      expect(output.trim()).toBe('-- This is an empty migration.');
+    } finally {
+      await admin.query(`DROP DATABASE "${shadowName}" WITH (FORCE)`);
+    }
+  }, 60000);
 
   it('lease lock ngăn hai lần lấy khóa, nhả khóa và tự hết hạn', async () => {
     const sessionId = randomUUID();

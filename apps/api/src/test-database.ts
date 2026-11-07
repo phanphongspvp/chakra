@@ -9,21 +9,17 @@ const apiRoot = fileURLToPath(new URL('../', import.meta.url));
 
 export const BASELINE_MIGRATION = '20261107000000_baseline';
 
-export function prismaCli(args: string[], databaseUrl: string) {
-  execFileSync(process.execPath, ['node_modules/prisma/build/index.js', ...args], {
+export function prismaCli(args: string[], databaseUrl: string): string {
+  return execFileSync(process.execPath, ['node_modules/prisma/build/index.js', ...args], {
     cwd: apiRoot,
     env: { ...process.env, DATABASE_URL: databaseUrl },
     stdio: 'pipe',
     timeout: 30000,
-  });
+  }).toString();
 }
 
 export function migratePrisma(databaseUrl: string) {
   prismaCli(['migrate', 'deploy', '--schema=prisma/schema.prisma'], databaseUrl);
-}
-
-export function resolveBaseline(databaseUrl: string) {
-  prismaCli(['migrate', 'resolve', '--schema=prisma/schema.prisma', '--applied', BASELINE_MIGRATION], databaseUrl);
 }
 
 export function createAdminPool(databaseUrl: string): Pool {
