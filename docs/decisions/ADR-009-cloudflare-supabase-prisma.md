@@ -43,6 +43,7 @@ Các nội dung sau được thay thế một phần hoặc toàn bộ khi từn
 | Blueprint 6.2 / ADR-008 | VPS build cả `chakra-api` và `chakra-web`, deploy cả hai | VPS chỉ build/deploy API; web build trên CI và deploy Cloudflare Pages |
 | ADR-002 | Driver `pg` + `node-pg-migrate`, không dùng ORM | Prisma Client + Prisma Migrate; bỏ `node-pg-migrate` khỏi pipeline |
 | ADR-004 | Caddy phục vụ file tĩnh và chuyển tiếp API; PostgreSQL nội bộ | Caddy chỉ chuyển tiếp API; web ở Pages; database do Supabase quản lý |
+| ADR-003 | Không bật CORS; trình duyệt gọi API qua proxy cùng nguồn | API mở CORS đúng `APP_ORIGIN` với credentials; kiểm tra `Origin` và cookie phiên `SameSite=Strict` vẫn giữ |
 | `ARCHITECTURE.md` | Mô hình một VPS với PostgreSQL nội bộ | Cập nhật khi từng giai đoạn được triển khai; tài liệu hiện hành mô tả hệ thống đang chạy |
 
 ADR-009 **không** thay đổi: nhà cung cấp AI (Gemini theo ADR-005/006/007), hợp đồng HTTP, cơ chế đăng nhập, chính sách không lưu âm thanh lâu dài, hay phạm vi sản phẩm.
@@ -184,7 +185,7 @@ Giữ database cũ nguyên vẹn và không ghi trong cửa sổ chuyển. Nếu
 
 ## Giai đoạn 3 — Cloudflare Pages + CDN
 
-**Tình trạng:** đang triển khai. Đã thêm CORS cho API (đúng `APP_ORIGIN`, credentials, `X-Audio-Seconds`) và `VITE_API_BASE_URL` cho web (mặc định `/api`). Web vẫn do Caddy phục vụ; chưa bật Cloudflare Pages, chưa đổi DNS. Cần tài khoản/token Cloudflare, project Pages và bản ghi DNS `api.domain` trước khi chuyển.
+**Tình trạng:** đang triển khai. Đã thêm CORS cho API (đúng `APP_ORIGIN`, cho phép gửi session cross-origin và `X-Audio-Seconds`) và `VITE_API_BASE_URL` cho web (mặc định `/api`). Caddy đã có site `api.domain` dùng chứng chỉ Cloudflare Origin CA, mount read-only từ `infra/caddy/origin/`; `compose.prod.yaml` bắt buộc `API_DOMAIN`. Web vẫn do Caddy phục vụ ở `DOMAIN`; chưa bật Cloudflare Pages, chưa đổi DNS web. Cần project Pages và quyền truy cập Cloudflare trước khi chuyển.
 
 ### DNS và TLS
 
@@ -208,6 +209,7 @@ Vì web ở `app.domain` và API ở `api.domain`, trình duyệt thực hiện 
 - Thêm CORS trong API: chỉ cho `APP_ORIGIN`, bật credentials, cho phép header `Content-Type` và `X-Audio-Seconds`, xử lý preflight `OPTIONS` **trước** hook xác thực.
 - Đổi các lời gọi web sang `credentials: 'include'` và dùng biến build-time `VITE_API_BASE_URL` (mặc định `/api` khi chạy local qua Vite proxy).
 - Cookie phiên vẫn là `__Host-chakra-session`, `Secure`, `SameSite=Strict`: `app.domain` và `api.domain` cùng site nên cookie vẫn được gửi; kiểm tra trên điện thoại thật.
+- Preview deployment của Pages mặc định ở `<hash>.<project>.pages.dev`, là site khác `app.domain`; cookie `SameSite=Strict` sẽ không được gửi nên đăng nhập thất bại. Chỉ bật preview sau khi gắn custom domain cùng site hoặc chấp nhận kiểm thử preview không cần đăng nhập.
 - Giữ kiểm tra `Origin` hiện có để chống CSRF; CORS không thay thế kiểm tra này.
 - Phương án thay thế là Worker cùng origin để proxy `/api`; không chọn cho MVP vì thêm một thành phần và cấu hình cookie phức tạp hơn.
 

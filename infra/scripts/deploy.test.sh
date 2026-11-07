@@ -123,7 +123,7 @@ setup_repo() {
   local repo="$work/cases/$name/repo"
   mkdir -p "$repo/infra/scripts"
   cp "$deploy_source" "$repo/infra/scripts/deploy.sh"
-  printf 'DOMAIN=app.example.test\nPOSTGRES_PASSWORD=test-only\n' > "$repo/.env"
+  printf 'DOMAIN=app.example.test\nAPI_DOMAIN=api.example.test\nPOSTGRES_PASSWORD=test-only\n' > "$repo/.env"
   cp "$repo_source/compose.prod.yaml" "$repo/compose.prod.yaml"
   if [ -n "$previous" ]; then
     printf '%s\n' "$previous" > "$repo/.image-tag"

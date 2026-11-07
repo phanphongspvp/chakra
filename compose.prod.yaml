@@ -86,11 +86,13 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}
+      API_DOMAIN: ${API_DOMAIN:?set in .env}
     ports:
       - '80:80'
       - '443:443'
     volumes:
       - caddy-data:/data
+      - ./infra/caddy/origin:/etc/caddy/origin:ro
     depends_on:
       api: { condition: service_healthy }
     logging: *logging
