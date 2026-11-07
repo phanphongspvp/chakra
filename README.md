@@ -75,7 +75,7 @@ Nếu `chakra_test` đã tồn tại thì bỏ qua lệnh `createdb`, không xó
 
 CHAKRA-10 dùng tên tài khoản + mật khẩu do chủ hệ thống cấp, theo lựa chọn của người dùng. Chạy `pnpm db:migrate` trước khi khởi động API để thêm tài khoản/phiên; migration giữ nguyên UUID và dữ liệu người dùng cũ. Không có đăng ký công khai hoặc giao diện quản trị. Xem [ADR-003](docs/decisions/ADR-003-private-login.md) để review chính sách bảo mật.
 
-`APP_ORIGIN` là nguồn giao diện chính xác, không có dấu `/` cuối, mặc định phát triển `http://localhost:5173`. Khi đổi cổng/địa chỉ web cần đổi giá trị này và khởi động lại API. Production yêu cầu khai báo HTTPS; HTTP chỉ được phép trên localhost ngoài production. Trình duyệt gọi API qua proxy cùng nguồn, không bật CORS. Chưa triển khai HTTPS/VPS trong issue này.
+`APP_ORIGIN` là nguồn giao diện chính xác, không có dấu `/` cuối, mặc định phát triển `http://localhost:5173`. Khi đổi cổng/địa chỉ web cần đổi giá trị này và khởi động lại API. Production yêu cầu khai báo HTTPS; HTTP chỉ được phép trên localhost ngoài production. Web cùng origin gọi API qua proxy; khi web ở origin khác (Cloudflare Pages), API chỉ mở CORS cho đúng `APP_ORIGIN`. Chưa triển khai HTTPS/VPS trong issue này.
 
 Cấp tài khoản từ terminal Bash/Zsh. Mật khẩu 15–128 ký tự, tên tài khoản 3–32 ký tự gồm chữ thường, số, `.`, `_`, `-`. Đọc mật khẩu ẩn rồi truyền qua stdin để tránh ghi mật khẩu vào lịch sử hoặc đối số tiến trình:
 
@@ -254,7 +254,9 @@ Kiểm thử i18n nằm ở `apps/web/src/i18n/i18n.test.tsx`, gồm mặc đị
 
 ## Triển khai lên VPS (CHAKRA-12, CHAKRA-25)
 
-> **Định hướng đã duyệt (CHAKRA-59):** hướng chuyển sang Cloudflare Pages + Supabase + Prisma đã được chấp nhận ở [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1 (Prisma) đã áp dụng trong mã nguồn và đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); chưa deploy production. Giai đoạn 2–3 (Supabase, Cloudflare Pages) chưa triển khai; mô tả trong mục này vẫn là mô hình production đang chạy.
+> **Định hướng đã duyệt (CHAKRA-59):** hướng chuyển sang Cloudflare Pages + Supabase + Prisma đã được chấp nhận ở [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1–2 đã deploy production: API dùng Prisma, database Supabase (bắt đầu trống). Giai đoạn 3 (Cloudflare Pages) đang triển khai; web hiện vẫn do Caddy phục vụ trên VPS.
+
+Khi build web cho origin khác API (Cloudflare Pages), đặt `VITE_API_BASE_URL=https://api.<domain>/api`; API đã bật CORS cho đúng `APP_ORIGIN`. Để trống thì web gọi `/api` cùng origin như hiện tại.
 
 Một VPS chạy Docker Compose: Caddy (HTTPS tự động, web tĩnh, chuyển tiếp `/api`), API Fastify và PostgreSQL. Chỉ Caddy mở cổng 80/443; API và PostgreSQL chỉ nằm trong mạng Docker nội bộ. `main` là nhánh phát triển; `release-prd` là nhánh production. GitHub Actions chỉ xác minh commit đến từ PR đã gộp rồi SSH vào VPS; **VPS tự fetch mã nguồn, build ảnh Docker tại chỗ** bằng `compose.prod.yaml`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không dùng GHCR cho production. Chi tiết quyết định ở [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS ở [ADR-004](docs/decisions/ADR-004-vps-deployment.md). Sao lưu/khôi phục ngoài phạm vi issue này.
 
@@ -329,12 +331,15 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
 
    ```env
    DOMAIN=app.example.com
+   API_DOMAIN=api.example.com
    POSTGRES_PASSWORD=<chuỗi ngẫu nhiên dài, tạo bằng openssl rand -hex 24>
    GEMINI_API_KEY=<khóa Gemini thật, không commit và không gửi qua chat>
    # Giai đoạn 2 — Supabase (bỏ trống để giữ PostgreSQL trên VPS):
    # DATABASE_URL=<chuỗi session pooler cho API>
    # DIRECT_URL=<chuỗi session pooler cho migration>
    ```
+
+   Với Giai đoạn 3, đặt chứng chỉ Cloudflare Origin CA cho `API_DOMAIN` tại `infra/caddy/origin/api.pem` và `api.key` (chmod 600, không commit); compose mount thư mục này vào Caddy read-only. `API_DOMAIN` bắt buộc khi deploy.
 
    `compose.prod.yaml` đọc `DATABASE_URL`/`DIRECT_URL` từ môi trường. Đặt hai biến này thì `api` và `migrate` dùng Supabase; bỏ trống thì vẫn dùng PostgreSQL nội bộ như trước.
 

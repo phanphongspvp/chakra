@@ -1,6 +1,7 @@
 import {
   conversationListSchema, conversationSchema, conversationSummarySchema, dailyTopicResponseSchema, turnSchema, type SendTurn,
 } from '@companion/shared';
+import { apiUrl } from './api';
 
 export class ConversationRequestError extends Error {
   constructor(public status: number) { super('Không thể kết nối buổi hội thoại.'); }
@@ -8,8 +9,8 @@ export class ConversationRequestError extends Error {
 
 // Lượt gửi chờ lâu hơn timeout 15 giây của backend để không bỏ ngang khi AI trả lời chậm.
 async function request(path: string, signal: AbortSignal, body?: object, timeoutMs = 7000) {
-  const response = await fetch(`/api/conversations${path}`, {
-    credentials: 'same-origin', cache: 'no-store',
+  const response = await fetch(apiUrl(`/conversations${path}`), {
+    credentials: 'include', cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   });
@@ -24,8 +25,8 @@ export const sendConversationTurn = async (id: string, body: SendTurn, signal: A
 
 // Chủ đề gợi ý hôm nay do backend chọn ổn định theo ngày và người dùng; trình duyệt không tự chọn.
 export async function fetchTodayTopic(signal: AbortSignal) {
-  const response = await fetch('/api/topics/today', {
-    credentials: 'same-origin', cache: 'no-store',
+  const response = await fetch(apiUrl('/topics/today'), {
+    credentials: 'include', cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(7000)]),
   });
   if (!response.ok) throw new ConversationRequestError(response.status);
@@ -34,8 +35,8 @@ export async function fetchTodayTopic(signal: AbortSignal) {
 
 // Chờ cả STT (tối đa 20 giây) và LLM (tối đa 15 giây) ở backend.
 export async function sendConversationAudio(id: string, turnId: string, audio: Blob, seconds: number, signal: AbortSignal) {
-  const response = await fetch(`/api/conversations/${id}/turns/${turnId}/audio`, {
-    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+  const response = await fetch(apiUrl(`/conversations/${id}/turns/${turnId}/audio`), {
+    method: 'POST', credentials: 'include', cache: 'no-store',
     headers: { 'Content-Type': audio.type || 'audio/webm', 'X-Audio-Seconds': String(seconds) },
     body: audio,
     signal: AbortSignal.any([signal, AbortSignal.timeout(40000)]),
@@ -47,8 +48,8 @@ export async function sendConversationAudio(id: string, turnId: string, audio: B
 // Chỉ đọc câu trả lời đã lưu qua backend; trình duyệt không bao giờ gọi nhà cung cấp TTS.
 // Backend có thể tái sử dụng file âm thanh còn hạn nên gọi lại không tốn thêm hạn mức.
 export async function speakConversationTurn(id: string, turnId: string, signal: AbortSignal) {
-  const response = await fetch(`/api/conversations/${id}/turns/${turnId}/speech`, {
-    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+  const response = await fetch(apiUrl(`/conversations/${id}/turns/${turnId}/speech`), {
+    method: 'POST', credentials: 'include', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
     // TTS tối đa 20 giây ở backend; chờ thêm để không bỏ ngang khi mạng chậm.

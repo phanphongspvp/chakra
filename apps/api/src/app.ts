@@ -1,3 +1,4 @@
+import cors from '@fastify/cors';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { healthResponseSchema, type HealthResponse } from '@companion/shared';
 import type { Database } from './db/database.js';
@@ -12,6 +13,15 @@ export function buildApp(options: FastifyServerOptions = {}, database?: Database
 
   if (database) {
     app.addHook('onClose', async () => { await database.$disconnect(); });
+    // Web có thể ở origin khác (Cloudflare Pages): cho phép đúng APP_ORIGIN, gửi cookie phiên
+    // và hai header riêng của luồng ghi âm. Preflight được xử lý trước hook xác thực.
+    app.register(cors, {
+      origin: config.origin,
+      credentials: true,
+      methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'X-Audio-Seconds'],
+      maxAge: 600,
+    });
     registerAuth(app, database, config);
     registerConversations(app, database, deps);
   }

@@ -19,3 +19,25 @@
 		file_server
 	}
 }
+
+# API ở hostname riêng (Giai đoạn 3). Chứng chỉ do Cloudflare Origin CA cấp, mount read-only
+# từ máy chủ; Cloudflare đặt SSL/TLS Full (strict). Web vẫn ở site phía trên cho tới 3b.
+{$API_DOMAIN} {
+	tls /etc/caddy/origin/api.pem /etc/caddy/origin/api.key
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	handle_path /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}

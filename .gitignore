@@ -16,3 +16,5 @@ artifacts/
 .deploy.lock
 .deployed-compose.yaml
 monitor.env
+# Cloudflare Origin CA files mounted into Caddy on the VPS.
+infra/caddy/origin/
