@@ -4,6 +4,8 @@
 
 **Cập nhật CHAKRA-25:** phần triển khai thủ công qua SSH, nhánh production là `main`, việc publish ảnh khi gộp vào `main` và việc build/pull ảnh production qua GHCR được thay bằng mô hình nhánh `release-prd`, build Docker ngay trên VPS và triển khai tự động trong [ADR-008](ADR-008-automatic-production-deploy.md). File compose production chuyển từ `infra/compose.prod.yaml` sang `compose.prod.yaml` ở gốc repo. Các quyết định còn lại của ADR này vẫn giữ nguyên.
 
+**Cập nhật CHAKRA-59 (đã duyệt, chưa áp dụng):** [ADR-009](ADR-009-cloudflare-supabase-prisma.md) đã được người dùng chấp nhận để chuyển web tĩnh sang Cloudflare Pages, chỉ giữ Caddy làm reverse proxy API trên VPS và chuyển PostgreSQL sang Supabase managed. ADR này vẫn mô tả hệ thống đang chạy cho tới khi Giai đoạn 2–3 của ADR-009 được triển khai.
+
 ## Phương án
 
 - **Ảnh container:** hai ảnh, `chakra-api` (Node 24.7.0, chỉ phụ thuộc production, chạy bằng user `node`) và `chakra-web` (Caddy phục vụ web tĩnh đã build, kèm `Caddyfile`). GitHub Actions build khi gộp vào `main` và đẩy lên GHCR với thẻ cố định `sha-<commit>`; không dùng thẻ `latest` để quay lại bản cũ được rõ ràng. VPS RAM 2 GB chỉ `pull`. **(Đã thay thế bởi CHAKRA-25: VPS build ảnh tại chỗ, không dùng GHCR.)**

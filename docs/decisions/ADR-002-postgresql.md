@@ -2,6 +2,8 @@
 
 **Trạng thái:** Đề xuất triển khai cho [CHAKRA-8](https://github.com/phanphongspvp/chakra/issues/8), chờ người dùng review. Không thay đổi trạng thái ADR-001.
 
+**Cập nhật CHAKRA-59 (đã duyệt; Giai đoạn 1 đã triển khai trên máy):** [ADR-009](ADR-009-cloudflare-supabase-prisma.md) đã thay `pg` + `node-pg-migrate` bằng Prisma Client + Prisma Migrate trong mã nguồn; chưa deploy production. Giai đoạn 2 (Supabase) chưa triển khai. ADR này vẫn là lịch sử của lựa chọn ban đầu; phần `pg`/`node-pg-migrate` không còn là mã production.
+
 ## Lựa chọn
 
 - PostgreSQL `17.11-bookworm` cho phát triển và CI: phiên bản cụ thể của nhánh còn được hỗ trợ, cùng ảnh ở hai môi trường. Đây là Compose phát triển, chưa phải cấu hình VPS. Khi nâng phiên bản cần review và chạy lại kiểm thử.

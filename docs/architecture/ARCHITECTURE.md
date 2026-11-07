@@ -50,7 +50,7 @@ Với **M1-001**, chỉ triển khai `apps/web`, `apps/api`, `packages/shared`, 
 
 ## Lưu trữ ban đầu — CHAKRA-8
 
-Backend có lớp lưu trữ người dùng trong `apps/api/src/db/`, migration SQL trong `apps/api/migrations/`. PostgreSQL phát triển chạy bằng `infra/compose.yaml`; CI dùng database tạm. Chi tiết schema, công cụ, giới hạn và quy trình cập nhật ở [ADR-002](../decisions/ADR-002-postgresql.md), đang chờ review. Đăng nhập và dữ liệu học tập vẫn thuộc issue sau.
+Backend có lớp lưu trữ người dùng trong `apps/api/src/db/`; schema và migration Prisma trong `apps/api/prisma/`, còn 9 migration SQL cũ trong `apps/api/migrations/` được giữ làm lịch sử/fixture. PostgreSQL phát triển chạy bằng `infra/compose.yaml`; CI dùng database tạm. [ADR-002](../decisions/ADR-002-postgresql.md) mô tả lựa chọn ban đầu; Giai đoạn 1 của [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md) đã thay lớp dữ liệu bằng Prisma trong mã nguồn (chưa deploy production).
 
 ## LLM cho hội thoại văn bản — CHAKRA-16
 
@@ -69,6 +69,12 @@ Giao diện hiện câu trả lời văn bản ngay và chỉ tạo giọng nói
 `main` là nhánh phát triển: PR vào `main` chạy kiểm tra nhưng không build/deploy production. `release-prd` là nhánh production và chỉ nhận gộp từ `main`. Khi gộp vào `release-prd`, workflow `Deploy production` xác minh commit đến từ PR đã gộp, chạy lại `Quality checks` trên đúng commit, rồi SSH vào VPS chạy `infra/scripts/deploy.sh` tại `DEPLOY_PATH` (mặc định `/opt/chakra`). VPS tự fetch `origin/release-prd`, build hai ảnh Docker tại chỗ với thẻ `sha-<12 ký tự>`, cập nhật container, kiểm tra health và tự quay lại ảnh/compose trước nếu lỗi. Không build/push/pull ảnh production qua GHCR. Chi tiết ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md); phần còn lại của mô hình VPS giữ theo [ADR-004](../decisions/ADR-004-vps-deployment.md).
 
 Repo private trên GitHub Free không bật được branch protection, nên job `Verify release source` là lớp chặn deploy từ push trực tiếp và từ `workflow_dispatch` sai nhánh/sai commit; nó chỉ chấp nhận commit của PR đã gộp từ `main` vào `release-prd`. Workflow deploy còn chạy lại `Quality checks` trên đúng commit trước khi SSH. Guard không chặn việc ghi lên nhánh. Nếu nâng GitHub Pro, bật thêm bảo vệ nhánh với required check `Quality checks`.
+
+## Định hướng chuyển stack — CHAKRA-59 (đã duyệt; Giai đoạn 1 đã triển khai trên máy)
+
+Mô hình production đang chạy vẫn là một VPS với Caddy phục vụ web tĩnh, API Fastify dùng `pg` và PostgreSQL nội bộ như mô tả phía trên. Hướng chuyển sang Cloudflare + Supabase + Prisma đã được người dùng chấp nhận trong [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md): web tĩnh lên Cloudflare Pages, API dùng Prisma, PostgreSQL chuyển sang Supabase managed và Cloudflare quản lý DNS/TLS/WAF/cache. ADR nêu thứ tự giai đoạn, điểm quay lại, biến môi trường và các quyết định bị thay thế.
+
+Giai đoạn 0 đã hoàn tất phần tài liệu. Giai đoạn 1 (Prisma + baseline + session_locks) đã được triển khai và kiểm chứng **trên máy**, đang ở [PR nháp #60](https://github.com/phanphongspvp/chakra/pull/60); chưa deploy production. Giai đoạn 2 mới chuẩn bị trên máy (hỗ trợ `DIRECT_URL`, [runbook cutover/rollback](../runbooks/supabase-cutover.md), kiểm thử tương thích dữ liệu), chưa tạo project Supabase; Giai đoạn 3 chưa triển khai; DNS/hạ tầng hiện tại không đổi. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 vẫn mô tả hệ thống production cho tới khi từng giai đoạn còn lại của ADR-009 được triển khai.
 
 ## Giao diện dùng chung — CHAKRA-41
 

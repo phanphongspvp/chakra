@@ -2,7 +2,7 @@ import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { loginRequestSchema, sessionResponseSchema, type SessionResponse } from '@companion/shared';
 import type { FastifyInstance, FastifyError } from 'fastify';
-import type { Pool } from 'pg';
+import type { Database } from '../db/database.js';
 import type { AuthConfig } from './config.js';
 import { authService, sessionSeconds } from './service.js';
 
@@ -10,7 +10,7 @@ declare module 'fastify' {
   interface FastifyRequest { authenticatedSession: SessionResponse | null }
 }
 
-export function registerAuth(app: FastifyInstance, database: Pool, config: AuthConfig) {
+export function registerAuth(app: FastifyInstance, database: Database, config: AuthConfig) {
   const service = authService(database);
   const cookieOptions = { path: '/', httpOnly: true, secure: config.secure, sameSite: 'strict' as const };
   app.register(cookie);
