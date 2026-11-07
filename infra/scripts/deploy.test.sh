@@ -296,12 +296,6 @@ expect_exit "success-previous" "$dir" 0
 expect_out "success-previous" "$dir" "Previous local image tag: sha-111111111111"
 expect_tag "success-previous" "$repo" "sha-abcdef123456"
 
-# 2c. Caddy cũ không có healthcheck (chỉ "running") vẫn qua bước kiểm tra.
-repo="$(setup_repo caddy-legacy-running)"
-dir="$(run_case caddy-legacy-running "$repo" FAKE_CADDY_STATE='running ' --)"
-expect_exit "caddy-legacy-running" "$dir" 0
-expect_out "caddy-legacy-running" "$dir" "deployed: sha-abcdef123456"
-
 # 2b. --expect accepts the commit that is actually checked out.
 repo="$(setup_repo expect-match)"
 dir="$(run_case expect-match "$repo" -- --expect abcdef1234567890abcdef1234567890abcdef12)"
@@ -319,6 +313,27 @@ if [ ! -f "$repo/.image-tag" ]; then
 else
   fail "expect-mismatch wrote .image-tag"
 fi
+
+# 2d. Caddy cũ không có healthcheck (chỉ "running") vẫn qua bước kiểm tra.
+repo="$(setup_repo caddy-legacy-running)"
+dir="$(run_case caddy-legacy-running "$repo" FAKE_CADDY_STATE='running ' --)"
+expect_exit "caddy-legacy-running" "$dir" 0
+expect_out "caddy-legacy-running" "$dir" "deployed: sha-abcdef123456"
+expect_tag "caddy-legacy-running" "$repo" "sha-abcdef123456"
+
+# 2e. Caddy mới có healthcheck nhưng đang unhealthy thì không được coi là khỏe.
+repo="$(setup_repo caddy-unhealthy)"
+dir="$(run_case caddy-unhealthy "$repo" FAKE_CADDY_STATE='running unhealthy' --)"
+expect_exit "caddy-unhealthy" "$dir" 1
+expect_out "caddy-unhealthy" "$dir" "No previous local image tag is available"
+expect_log "caddy-unhealthy" "$dir" "up -d"
+
+# 2f. Caddy đang starting (healthcheck chưa có kết quả) cũng không được coi là khỏe.
+repo="$(setup_repo caddy-starting)"
+dir="$(run_case caddy-starting "$repo" FAKE_CADDY_STATE='running starting' --)"
+expect_exit "caddy-starting" "$dir" 1
+expect_out "caddy-starting" "$dir" "No previous local image tag is available"
+expect_log "caddy-starting" "$dir" "up -d"
 
 # 3. Build failure must not touch running containers.
 repo="$(setup_repo build-failure sha-111111111111)"

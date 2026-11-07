@@ -138,10 +138,13 @@ container_state() {
   id="$(docker compose --env-file .env -f "$health_compose" ps -q "$service" 2>/dev/null || true)"
   [ -n "$id" ] || return 1
   state="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)"
+  # Khi container không có healthcheck, format trên để lại một dấu cách sau Status
+  # ("running "), nên chuẩn hoá để so sánh chỉ cần một dạng "running".
+  state="${state% }"
   case "$service" in
     # Ảnh Caddy mới có HEALTHCHECK nên trạng thái có thể là "running healthy";
     # ảnh cũ không có healthcheck nên chỉ là "running". Cả hai đều hợp lệ.
-    caddy) [[ "$state" == "running" || "$state" == "running " || "$state" == "running healthy" ]] ;;
+    caddy) [[ "$state" == "running" || "$state" == "running healthy" ]] ;;
     *) [ "$state" = "running healthy" ] ;;
   esac
 }
