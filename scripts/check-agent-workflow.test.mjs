@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { checkWorkflow } from './check-agent-workflow.mjs';
+import { decide } from '../.agents/hooks/guard-tool.mjs';
 
 let fixture;
 beforeEach(() => {
   fixture = mkdtempSync(resolve(tmpdir(), 'chakra-workflow-'));
   const root = resolve(import.meta.dirname, '..');
-  for (const file of ['package.json', 'opencode.json', 'AGENTS.md', 'README.md', '.agents', '.github', '.opencode', 'docs', 'scripts']) {
+  for (const file of ['package.json', 'opencode.json', '.mcp.json', 'AGENTS.md', 'README.md', '.agents', '.github', '.opencode', 'docs', 'scripts']) {
     cpSync(resolve(root, file), resolve(fixture, file), { recursive: true });
   }
   // Tạo lại symlink tương đối; cpSync sẽ đổi nó thành đường dẫn tuyệt đối về repo thật.
@@ -103,4 +104,39 @@ test('không nhận nhầm câu tiếng Việt thành lệnh pnpm', () => {
   const path = resolve(fixture, 'README.md');
   writeFileSync(path, `${readFileSync(path, 'utf8')}\npnpm hoạt động từ thư mục gốc.\n`);
   assert.deepEqual(checkWorkflow(fixture), []);
+});
+
+test('phát hiện Antigravity thiếu quy tắc theo thư mục của Claude', () => {
+  writeFileSync(resolve(fixture, '.claude/rules/new.md'), '---\npaths: apps/new/**\n---\n\n# Quy tắc mới\n');
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('.agents/rules/new.md: thiếu quy tắc Antigravity')));
+});
+
+test('phát hiện quy tắc Antigravity lệch nội dung với Claude', () => {
+  const path = resolve(fixture, '.agents/rules/api.md');
+  writeFileSync(path, `${readFileSync(path, 'utf8')}\n- Dòng chỉ có ở Antigravity.\n`);
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('.agents/rules/api.md: nội dung phải giống')));
+});
+
+test('phát hiện Antigravity thiếu cc-safety-net', () => {
+  const path = resolve(fixture, '.agents/hooks.json');
+  writeFileSync(path, readFileSync(path, 'utf8').replace('hook --agy-cli', 'hook --other'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('.agents/hooks.json: thiếu hook "cc-safety-net hook --agy-cli"')));
+});
+
+test('phát hiện MCP playwright của Antigravity lệch với Claude', () => {
+  const path = resolve(fixture, '.agents/plugins/chakra-playwright/mcp_config.json');
+  writeFileSync(path, readFileSync(path, 'utf8').replace('0.0.83', '0.0.1'));
+  assert.ok(checkWorkflow(fixture).some((error) => error.includes('MCP playwright phải khớp')));
+});
+
+test('hook quyền Antigravity áp dụng ask/deny của Claude', () => {
+  const permissions = JSON.parse(readFileSync(resolve(import.meta.dirname, '../.claude/settings.json'), 'utf8')).permissions;
+  const run = (CommandLine) => decide({ toolCall: { name: 'run_command', args: { CommandLine } } }, permissions, '/repo')?.decision;
+  assert.equal(run('cd apps && git reset --hard'), 'deny');
+  assert.equal(run('gh pr merge 12'), 'ask');
+  assert.equal(run('git push origin feat/x'), undefined);
+  const file = (name, Path) => decide({ toolCall: { name, args: { Path } } }, permissions, '/repo')?.decision;
+  assert.equal(file('read_file', '/repo/.env'), 'deny');
+  assert.equal(file('edit_file', '/repo/.env'), 'deny');
+  assert.equal(file('read_file', '/repo/.env.example'), undefined);
 });

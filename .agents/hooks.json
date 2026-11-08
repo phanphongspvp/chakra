@@ -1,0 +1,51 @@
+{
+  "cc-safety-net": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npx -y cc-safety-net@2.6.11 hook --agy-cli",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "chakra-permissions": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/guard-tool.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "chakra-lint": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/lint-file.sh collect",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./hooks/lint-file.sh inject",
+        "timeout": 10
+      }
+    ]
+  }
+}
