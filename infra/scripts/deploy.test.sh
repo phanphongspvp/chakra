@@ -289,6 +289,17 @@ expect_caddyfile_line "trust Cloudflare ranges" 'trusted_proxies static '
 expect_caddyfile_line "strict right-to-left parsing" 'trusted_proxies_strict'
 expect_caddyfile_line "read CF-Connecting-IP" 'client_ip_headers cf-connecting-ip'
 expect_caddyfile_line "forward the verified client IP" 'header_up X-Forwarded-For {client_ip}'
+caddy_trusted="$(sed -n '/trusted_proxies static/,/client_ip_headers/p' "$caddyfile")"
+if [[ "$caddy_trusted" =~ [0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+ ]]; then
+  pass "Caddyfile: trusted range IPv4 is present"
+else
+  fail "Caddyfile: trusted_proxies has no IPv4 range"
+fi
+if [[ "$caddy_trusted" =~ [0-9a-f:]+::/[0-9]+ ]]; then
+  pass "Caddyfile: trusted range IPv6 is present"
+else
+  fail "Caddyfile: trusted_proxies has no IPv6 range"
+fi
 
 # 1. Successful first deployment without a previous tag.
 repo="$(setup_repo success-first)"

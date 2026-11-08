@@ -198,7 +198,7 @@ Giữ database cũ nguyên vẹn và không ghi trong cửa sổ chuyển. Nếu
 
 Cloudflare đứng trước Caddy nên Caddy thấy IP edge Cloudflare. Đã áp dụng:
 
-- `infra/Caddyfile` chỉ tin header chuyển tiếp từ dải IP Cloudflare (`servers > trusted_proxies static`), bật `trusted_proxies_strict` đọc từ phải sang trái và lấy IP thật từ `CF-Connecting-IP` (`client_ip_headers`).
+- `infra/Caddyfile` chỉ tin header chuyển tiếp từ dải IP Cloudflare (`servers > trusted_proxies static`), lấy IP thật từ `CF-Connecting-IP` (`client_ip_headers`); bật `trusted_proxies_strict` để dự phòng nếu sau này đọc thêm header dạng chuỗi.
 - `reverse_proxy` ghi lại `X-Forwarded-For` bằng `{client_ip}`, nên chuỗi header không còn giá trị do client tự gửi. Khi request đi thẳng vào VPS, `{client_ip}` là IP của kết nối thật, không phải header giả.
 - API vẫn chỉ đặt `TRUST_PROXY=172.29.0.0/24` (mạng Docker của Caddy), nên `request.ip` là IP người dùng cuối mà không phải tin thêm dải IP công cộng.
 - `deploy.sh` chạy `caddy validate` trên image vừa build trước khi thay container; Caddyfile sai sẽ dừng deploy, không gây gián đoạn.

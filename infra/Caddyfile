@@ -12,8 +12,9 @@
  104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 \
  2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 \
  2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
-		# Cloudflare nối IP người dùng vào chuỗi; đọc từ phải sang trái để bỏ giá trị
-		# do client tự gửi. IP thật nằm trong CF-Connecting-IP.
+		# IP thật của người dùng do Cloudflare đặt trong CF-Connecting-IP (một giá trị).
+		# Chỉ đọc header này; trusted_proxies_strict là lớp bảo vệ thêm nếu sau này
+		# thêm header dạng chuỗi như X-Forwarded-For.
 		trusted_proxies_strict
 		client_ip_headers cf-connecting-ip
 	}
