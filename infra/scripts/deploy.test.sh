@@ -56,7 +56,15 @@ if [ "$1" = "inspect" ]; then
 fi
 case "$*" in
   *" build "*) exit "${FAKE_BUILD_STATUS:-0}" ;;
-  *" run "*" validate "*) exit "${FAKE_CADDY_VALIDATE_STATUS:-0}" ;;
+  # Image Caddy chính thức không có ENTRYPOINT, nên phải gọi rõ binary `caddy caddy validate`.
+  # Nếu chỉ truyền `validate`, Docker sẽ báo không tìm thấy lệnh (mã 127).
+  *" run "*" validate "*)
+    if [[ "$*" == *" caddy caddy validate "* ]]; then
+      exit "${FAKE_CADDY_VALIDATE_STATUS:-0}"
+    fi
+    echo "exec: validate: executable file not found in \$PATH" >&2
+    exit 127
+    ;;
   *" ps -a -q migrate"*) printf 'id-migrate\n'; exit 0 ;;
   *" ps -q "*)
     service="${!#}"
@@ -289,7 +297,7 @@ expect_exit "success-first" "$dir" 0
 expect_out "success-first" "$dir" "No previous local images available for rollback"
 expect_out "success-first" "$dir" "deployed: sha-abcdef123456"
 expect_log "success-first" "$dir" "build api caddy"
-expect_log "success-first" "$dir" "run --rm -T --no-deps caddy validate --config /etc/caddy/Caddyfile"
+expect_log "success-first" "$dir" "run --rm -T --no-deps caddy caddy validate --config /etc/caddy/Caddyfile"
 expect_log "success-first" "$dir" "tag=sha-abcdef123456"
 expect_log "success-first" "$dir" "--resolve api.example.test:443:127.0.0.1"
 expect_log "success-first" "$dir" "https://api.example.test/api/health"
