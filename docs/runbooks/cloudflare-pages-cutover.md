@@ -71,3 +71,13 @@ Lưu ý: không xóa database/volume PostgreSQL cũ ngay; giữ ít nhất một
 - API: bypass cache cho `api.fanfong.cloud` (API đã trả `no-store`); thêm Cache Rule/`Cache-Control` nếu cần.
 - Cloudflare WAF: bật managed rules; rate limit cho `/api/auth/login` (ví dụ 20–30 request/phút/IP) và kiểm tra không chặn upload audio 5 MB.
 - Cookie phiên vẫn là `__Host-`, `Secure`, `SameSite=Strict`; `app` và `api` cùng site nên vẫn gửi được.
+
+## IP người dùng
+
+- Trước 3c, Caddy ghi `X-Forwarded-For` bằng IP kết nối trực tiếp. Khi Cloudflare đứng trước, IP đó là IP edge, nên `infra/Caddyfile` được cấu hình thêm:
+  - `trusted_proxies static` với dải IP Cloudflare (làm mới từ <https://www.cloudflare.com/ips-v4> và <https://www.cloudflare.com/ips-v6>);
+  - `trusted_proxies_strict` và `client_ip_headers cf-connecting-ip`;
+  - `reverse_proxy ... { header_up X-Forwarded-For {client_ip} }`.
+- API vẫn chỉ tin `TRUST_PROXY=172.29.0.0/24` (mạng Docker của Caddy). Nhờ vậy giới hạn đăng nhập 5 lần/phút tính theo từng người dùng, và header giả từ client bị bỏ.
+- `deploy.sh` chạy `caddy validate` trên image vừa build trước khi thay container; Caddyfile sai sẽ dừng deploy.
+- Kiểm tra nhanh sau deploy: đăng nhập đúng vẫn được; gửi 6 lần sai liên tiếp từ một IP thì lần thứ 6 trả `429 Too Many Requests`.

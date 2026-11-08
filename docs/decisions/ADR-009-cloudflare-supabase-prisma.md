@@ -196,11 +196,14 @@ Giữ database cũ nguyên vẹn và không ghi trong cửa sổ chuyển. Nếu
 
 ### IP người dùng và giới hạn đăng nhập
 
-Cloudflare đứng trước Caddy nên Caddy thấy IP edge Cloudflare. Phải cấu hình:
+Cloudflare đứng trước Caddy nên Caddy thấy IP edge Cloudflare. Đã áp dụng:
 
-- Caddy chỉ tin `X-Forwarded-For` từ dải IP Cloudflare (`servers > trusted_proxies`), bỏ header do client tự gửi khi đi thẳng vào VPS.
-- API `TRUST_PROXY` gồm mạng Docker của Caddy và dải IP Cloudflare, để `request.ip` là IP người dùng cuối.
-- Kiểm thử: request qua Cloudflare và request đi thẳng vào IP VPS (nếu còn đường vào) đều không cho phép giả IP để né giới hạn 5 lần/phút.
+- `infra/Caddyfile` chỉ tin header chuyển tiếp từ dải IP Cloudflare (`servers > trusted_proxies static`), bật `trusted_proxies_strict` đọc từ phải sang trái và lấy IP thật từ `CF-Connecting-IP` (`client_ip_headers`).
+- `reverse_proxy` ghi lại `X-Forwarded-For` bằng `{client_ip}`, nên chuỗi header không còn giá trị do client tự gửi. Khi request đi thẳng vào VPS, `{client_ip}` là IP của kết nối thật, không phải header giả.
+- API vẫn chỉ đặt `TRUST_PROXY=172.29.0.0/24` (mạng Docker của Caddy), nên `request.ip` là IP người dùng cuối mà không phải tin thêm dải IP công cộng.
+- `deploy.sh` chạy `caddy validate` trên image vừa build trước khi thay container; Caddyfile sai sẽ dừng deploy, không gây gián đoạn.
+- Làm mới danh sách dải IP khi Cloudflare công bố thay đổi: <https://www.cloudflare.com/ips-v4> và <https://www.cloudflare.com/ips-v6>.
+- Kiểm thử: gửi `CF-Connecting-IP` từ proxy tin cậy thì upstream nhận đúng IP đó; gửi `X-Forwarded-For` giả từ kết nối không tin cậy thì upstream nhận IP kết nối thật, nên không né được giới hạn 5 lần/phút.
 
 ### Web gọi API
 
@@ -243,7 +246,7 @@ Vì web ở `app.domain` và API ở `api.domain`, trình duyệt thực hiện 
 | --- | --- | --- |
 | `DATABASE_URL`, `DIRECT_URL` | `.env` trên VPS, chmod 600 | Connection string Supabase; không commit/log |
 | `APP_ORIGIN` | `.env` trên VPS | `https://app.domain`; dùng cho cookie và kiểm tra Origin |
-| `TRUST_PROXY` | `compose.prod.yaml` | Mạng Docker Caddy + dải IP Cloudflare |
+| `TRUST_PROXY` | `compose.prod.yaml` | Mạng Docker của Caddy; Caddy ghi IP đã xác minh từ `CF-Connecting-IP` |
 | `DOMAIN`, `API_DOMAIN` | `.env`/compose | Tên miền web/API; không chứa bí mật |
 | Origin CA cert/key | file trên VPS, mount read-only | Không commit; quyền đọc tối thiểu |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub Actions secrets | Quyền tối thiểu cho Pages; không in log |

@@ -56,6 +56,7 @@ if [ "$1" = "inspect" ]; then
 fi
 case "$*" in
   *" build "*) exit "${FAKE_BUILD_STATUS:-0}" ;;
+  *" run "*" validate "*) exit "${FAKE_CADDY_VALIDATE_STATUS:-0}" ;;
   *" ps -a -q migrate"*) printf 'id-migrate\n'; exit 0 ;;
   *" ps -q "*)
     service="${!#}"
@@ -265,6 +266,22 @@ expect_caddy_line "image chakra-caddy" 'image: chakra-caddy:${IMAGE_TAG:?set IMA
 expect_caddy_line "Dockerfile.caddy" 'dockerfile: infra/Dockerfile.caddy'
 expect_caddy_line "DOMAIN for rollback across 3c" 'DOMAIN: ${DOMAIN:?set in .env}'
 
+# 0c. Caddy phải đọc IP người dùng từ Cloudflare và ghi lại IP đã xác minh,
+#     nếu thiếu thì giới hạn đăng nhập tính theo IP của Cloudflare edge.
+caddyfile="$repo_source/infra/Caddyfile"
+expect_caddyfile_line() {
+  local label="$1" text="$2"
+  if grep -Fq -- "$text" "$caddyfile"; then
+    pass "Caddyfile: $label"
+  else
+    fail "Caddyfile must contain: $text"
+  fi
+}
+expect_caddyfile_line "trust Cloudflare ranges" 'trusted_proxies static '
+expect_caddyfile_line "strict right-to-left parsing" 'trusted_proxies_strict'
+expect_caddyfile_line "read CF-Connecting-IP" 'client_ip_headers cf-connecting-ip'
+expect_caddyfile_line "forward the verified client IP" 'header_up X-Forwarded-For {client_ip}'
+
 # 1. Successful first deployment without a previous tag.
 repo="$(setup_repo success-first)"
 dir="$(run_case success-first "$repo" --)"
@@ -272,6 +289,7 @@ expect_exit "success-first" "$dir" 0
 expect_out "success-first" "$dir" "No previous local images available for rollback"
 expect_out "success-first" "$dir" "deployed: sha-abcdef123456"
 expect_log "success-first" "$dir" "build api caddy"
+expect_log "success-first" "$dir" "run --rm -T --no-deps caddy validate --config /etc/caddy/Caddyfile"
 expect_log "success-first" "$dir" "tag=sha-abcdef123456"
 expect_log "success-first" "$dir" "--resolve api.example.test:443:127.0.0.1"
 expect_log "success-first" "$dir" "https://api.example.test/api/health"
@@ -334,6 +352,15 @@ dir="$(run_case caddy-starting "$repo" FAKE_CADDY_STATE='running starting' --)"
 expect_exit "caddy-starting" "$dir" 1
 expect_out "caddy-starting" "$dir" "No previous local image tag is available"
 expect_log "caddy-starting" "$dir" "up -d"
+
+# 2g. Caddyfile sai phải dừng trước khi thay container đang chạy.
+repo="$(setup_repo caddy-invalid sha-111111111111)"
+dir="$(run_case caddy-invalid "$repo" FAKE_CADDY_VALIDATE_STATUS=1 --)"
+expect_exit "caddy-invalid" "$dir" 1
+expect_out "caddy-invalid" "$dir" "Caddy configuration is invalid"
+expect_log "caddy-invalid" "$dir" "validate --config /etc/caddy/Caddyfile"
+expect_log_absent "caddy-invalid" "$dir" "up -d"
+expect_tag "caddy-invalid" "$repo" "sha-111111111111"
 
 # 3. Build failure must not touch running containers.
 repo="$(setup_repo build-failure sha-111111111111)"
