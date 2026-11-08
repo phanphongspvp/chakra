@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Conversation, ConversationSummary, SendTurn, Turn } from '@companion/shared';
+import { hintsByTopicId, type Conversation, type ConversationSummary, type SendTurn, type Turn } from '@companion/shared';
 import {
   ConversationRequestError, createConversation, listConversations, readConversation, sendConversationAudio, sendConversationTurn,
   speakConversationTurn,
 } from '../lib/conversations';
 import { RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from '../lib/audio-recorder';
 import { ConversationComposer } from '../components/ConversationComposer';
+import { ConversationHints } from '../components/ConversationHints';
 import { ConversationTranscript } from '../components/ConversationTranscript';
 import { PracticeHeader } from '../components/PracticeHeader';
 import { VoiceRecorder } from '../components/VoiceRecorder';
@@ -376,6 +377,8 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
 
           <div className="practice-dock">
             {messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>}
+
+            <ConversationHints key={conversation.id} hints={hintsByTopicId(conversation.topic)} />
 
             <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
               audioError={audioError} busy={busy} pending={!!pending} onStart={() => { void beginRecording(); }}

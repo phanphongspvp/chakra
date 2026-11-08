@@ -80,7 +80,7 @@ Giai đoạn 1–3 đã deploy production ngày 07/11/2026: Prisma thay `pg`, da
 
 `apps/web` dùng một **app shell** (header, vùng nội dung, bottom navigation Trang chủ/Luyện tập/Lịch sử/Hồ sơ) và điều hướng bằng state React, không thêm thư viện router. Phiên đăng nhập nằm trong `useSession` ở cấp app để mọi màn hình dùng chung; tải lại trang quay về Trang chủ, deep link từng màn hình chưa được hỗ trợ.
 
-Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mockup/quiet_fluency/DESIGN.md`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Các tính năng gợi ý, góp ý, chi tiết lịch sử và PWA vẫn thuộc issue riêng.
+Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mockup/quiet_fluency/DESIGN.md`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Gợi ý tăng dần đã có từ CHAKRA-36; góp ý cuối buổi, chi tiết lịch sử và PWA vẫn thuộc issue riêng.
 
 ## Song ngữ Anh–Việt — CHAKRA-43
 
@@ -89,6 +89,10 @@ Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mocku
 ## Chủ đề hằng ngày — CHAKRA-35
 
 Danh sách chủ đề tĩnh (A1–B1, tiêu đề/mô tả tiếng Anh) nằm trong `packages/shared/src/topics.ts`; không gọi AI để chọn. Backend chọn chủ đề gợi ý ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, trả qua `GET /topics/today`. Buổi học mới lưu mã chủ đề ở cột `conversations.topic` và tiêu đề lúc tạo ở `conversations.topic_title` (có thể `NULL` cho dữ liệu cũ); danh sách/chi tiết buổi trả `topic` và `topicTitle`. Mỗi lượt gửi thêm tiêu đề/mô tả chủ đề (cắt độ dài) vào chỉ dẫn hệ thống gửi LLM và tính trong ngân sách `LLM_MAX_INPUT_TOKENS`, không đổi nhà cung cấp AI. Giao diện web hiện chủ đề hôm nay ở Trang chủ, cho đổi chủ đề trước khi bắt đầu, và hiện chủ đề trong Luyện tập/Lịch sử; buổi cũ không có chủ đề hiện “Không có chủ đề”. Chi tiết hợp đồng ở [TEXT-CONVERSATIONS](TEXT-CONVERSATIONS.md).
+
+## Gợi ý tăng dần — CHAKRA-36
+
+Kho gợi ý tĩnh theo chủ đề nằm trong `packages/shared/src/hints.ts`, gồm ba mức tăng dần: từ vựng, cấu trúc câu và câu trả lời mẫu (blueprint 2.4). Nội dung là tiếng Anh để người học dùng trực tiếp; nhãn mức đi qua từ điển giao diện. Giao diện Luyện tập hiện nút **Gợi ý**; bấm mở bảng gợi ý nổi phía trên cụm nhập liệu, mỗi lần bấm mở thêm một mức và không tự bật. Bảng có nút ẩn, đóng bằng phím Escape và tự đóng khi đổi buổi; cụm nhập liệu dính đáy giữ nguyên chiều cao khi mở gợi ý. Gợi ý chỉ là trạng thái cục bộ trên trình duyệt: không gửi lượt hội thoại, không gọi LLM/TTS và không đổi dữ liệu buổi học. Chủ đề cũ, mã lạ hoặc chủ đề chưa có gợi ý thì ẩn nút, không làm lỗi giao diện. Không thay đổi API, cơ sở dữ liệu hay hạn mức AI. Dịch câu hỏi của AI sang tiếng Việt được hoãn khỏi issue này; muốn làm sau phải tính hạn mức, chống trùng và không tự thử lại khi kết quả chưa rõ.
 
 ## Quy tắc phụ thuộc
 

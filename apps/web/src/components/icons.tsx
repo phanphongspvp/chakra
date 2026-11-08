@@ -78,6 +78,16 @@ export function RetryIcon({ className }: IconProps) {
   );
 }
 
+export function LightbulbIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M9.5 18h5" />
+      <path d="M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.2 11.1V18h6.4v-3.9A6 6 0 0 0 12 3Z" />
+    </svg>
+  );
+}
+
 export function TrashIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className}>

@@ -1117,6 +1117,75 @@ select:disabled {
   flex-basis: 100%;
 }
 
+.conversation-hints {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.conversation-hints > .button {
+  align-self: flex-start;
+}
+
+/* Bảng nổi để mở gợi ý không làm cụm dính đáy cao thêm và che nội dung phía trên. */
+.hint-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  left: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: min(45vh, 24rem);
+  padding: var(--space-3);
+  overflow-y: auto;
+  border: var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-container-lowest);
+  box-shadow: var(--shadow-ambient);
+}
+
+.hint-popover .button {
+  align-self: flex-start;
+}
+
+.hint-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hint-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.hint-label {
+  color: var(--color-secondary);
+  font-size: var(--text-label);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.hint-text {
+  font-family: var(--font-display);
+  font-size: var(--text-body-lg);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.hint-done {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-sm);
+}
+
 .voice-recorder {
   display: flex;
   flex-wrap: wrap;
@@ -1128,10 +1197,11 @@ select:disabled {
   background: var(--color-surface-container-lowest);
 }
 
-/* Cụm ghi âm và nhập chữ dính đáy, luôn nằm trong tầm tay khi mở màn luyện tập. */
+/* Cụm ghi âm và nhập chữ dính đáy, luôn nằm trong tầm tay khi mở màn luyện tập.
+ * z-index cao hơn header để bảng gợi ý nổi phía trên không bị cắt ở màn hình thấp. */
 .practice-dock {
   position: sticky;
-  z-index: 15;
+  z-index: 21;
   bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
