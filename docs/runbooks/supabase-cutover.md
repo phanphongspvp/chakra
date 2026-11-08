@@ -1,10 +1,18 @@
 # Chuyển PostgreSQL production sang Supabase (Giai đoạn 2)
 
-Hướng dẫn vận hành cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59) theo [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md). Chưa thực hiện lần nào trên production. **Không chạy bước nào trên dữ liệu thật khi chưa được người dùng cho phép rõ ràng.**
+Hướng dẫn vận hành cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59) theo [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 2 đã áp dụng trên production ngày 07/11/2026; các bước dưới giữ lại cho lần chuyển dữ liệu thật hoặc làm lại. **Không chạy bước nào trên dữ liệu thật khi chưa được người dùng cho phép rõ ràng.**
+
+## Hiện trạng production (08/11/2026)
+
+- API production dùng Supabase `chakra-prod` qua session pooler, TLS; database bắt đầu trống vì dữ liệu cũ chỉ là test (người dùng xác nhận).
+- Gói **Free**: không có scheduled backup, không có PITR, không có thời hạn lưu. Người dùng đã **chấp nhận rủi ro** mất dữ liệu cho mục đích sử dụng cá nhân, chưa có người dùng bên ngoài.
+- **Chưa diễn tập rollback** (mục 6). Điều kiện bắt buộc làm lại: trước khi mở cho người dùng khác, hoặc trước khi bỏ PostgreSQL nội bộ (mục 7).
+- PostgreSQL nội bộ vẫn chạy trên VPS và là bản sao duy nhất ngoài Supabase; **không bỏ** cho tới khi diễn tập rollback và có backup đã kiểm chứng.
+- Phương án bù khi chưa nâng gói: chạy `pg_dump` định kỳ, mã hóa, lưu ngoài Supabase/VPS và thử khôi phục định kỳ. Chưa triển khai.
 
 ## Điều kiện trước khi bắt đầu
 
-- Project Supabase đã tạo ở region gần VPS, dùng gói có backup/PITR; không dùng gói miễn phí cho dữ liệu thật.
+- Project Supabase đã tạo ở region gần VPS, dùng gói có backup/PITR; không dùng gói miễn phí cho dữ liệu thật. (Ngoại lệ hiện tại: project cá nhân dùng gói Free và đã chấp nhận rủi ro — xem *Hiện trạng production*.)
 - Đã tắt Data API/PostgREST nếu không dùng, hoặc bật RLS và không cấp quyền `anon`/`authenticated`. API chỉ dùng role quản trị riêng, không dùng anon key.
 - Đã lấy hai connection string từ dashboard, không tự đoán:
   - `DATABASE_URL`: session pooler, có `sslmode=require` (API dùng).
@@ -127,12 +135,16 @@ VPS thường chỉ có IPv4: dùng session pooler cho cả hai. Direct chỉ d�
 
 ## 6. Quay lại (diễn tập trước khi bỏ database cũ)
 
+**Trạng thái 08/11/2026:** chưa thực hiện. Lý do: dữ liệu hiện chỉ phục vụ cá nhân; Supabase Free không có backup nên rủi ro mất dữ liệu tồn tại độc lập với việc diễn tập; dữ liệu phát sinh sau cutover không có trong PostgreSQL nội bộ. Rủi ro chấp nhận: mất dữ liệu nếu Supabase gặp sự cố và chưa kiểm chứng quy trình quay lại. Làm lại khi mở cho người dùng khác hoặc trước mục 7.
+
 1. Giữ nguyên database cũ và volume trong ít nhất một tuần.
 2. Nếu Supabase lỗi: đổi `DATABASE_URL`/`DIRECT_URL` về URL PostgreSQL cũ, khởi động lại API, chạy lại smoke test.
 3. Nếu đã phát sinh ghi trên Supabase, phải đồng bộ ngược hoặc chấp nhận mất phần phát sinh; vì vậy phải dừng ghi trước khi chuyển.
 4. Ghi lại thời điểm, người thực hiện và kết quả diễn tập rollback vào issue.
 
 ## 7. Bỏ PostgreSQL nội bộ (sau khi ổn định)
+
+**Chưa thực hiện** — bị chặn bởi mục 6 (diễn tập rollback) và việc có backup đã kiểm chứng.
 
 Chỉ sau khi dữ liệu khớp, smoke test đạt, backup Supabase đã bật và rollback đã diễn tập:
 
@@ -143,7 +155,7 @@ Chỉ sau khi dữ liệu khớp, smoke test đạt, backup Supabase đã bật 
 ## Giới hạn
 
 - Chưa chạy trên Supabase thật; các bước cần tài khoản Supabase, quyền VPS và sự cho phép của người dùng.
-- Chưa cấu hình backup/PITR thật; phải bật và ghi rõ thời hạn lưu trước khi dùng dữ liệu thật.
+- Chưa cấu hình backup/PITR thật. Gói Free hiện tại không có scheduled backup/PITR; rủi ro đã được người dùng chấp nhận cho dữ liệu cá nhân. Trước khi dùng cho người dùng khác phải nâng gói hoặc thêm `pg_dump` định kỳ và thử khôi phục.
 - Không chuyển file WAV tạm của TTS sang Supabase Storage (ngoài phạm vi).
 
 ## Gỡ lỗi

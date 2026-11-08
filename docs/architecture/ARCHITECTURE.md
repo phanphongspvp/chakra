@@ -74,7 +74,7 @@ Repo private trên GitHub Free không bật được branch protection, nên job
 
 Mô hình production hiện tại: web tĩnh ở Cloudflare Pages (`app.fanfong.cloud`); một VPS chạy Caddy chỉ reverse proxy API (`api.fanfong.cloud`) và API Fastify + Prisma; PostgreSQL ở Supabase managed, API kết nối qua session pooler có TLS. Cloudflare quản lý DNS/TLS và đứng trước cả web và API. Chi tiết ở [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md).
 
-Giai đoạn 1–3 đã deploy production ngày 07/11/2026: Prisma thay `pg`, database Supabase (bắt đầu trống, dữ liệu cũ chỉ là test), web sang Cloudflare Pages, Caddy chỉ còn API. Còn lại: WAF/cache, xác nhận backup/PITR, diễn tập rollback database và bỏ service `postgres`. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 mô tả lịch sử hoặc phần chưa thay thế.
+Giai đoạn 1–3 đã deploy production ngày 07/11/2026: Prisma thay `pg`, database Supabase (bắt đầu trống, dữ liệu cũ chỉ là test), web sang Cloudflare Pages, Caddy chỉ còn API. Cloudflare Free dùng managed rules mặc định, rate limit 6 request/10 giây/IP cho đăng nhập và bypass cache API. Supabase Free không có scheduled backup/PITR; người dùng đã chấp nhận rủi ro cho dữ liệu cá nhân. Chưa diễn tập rollback database; service `postgres` vẫn giữ. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 mô tả lịch sử hoặc phần chưa thay thế.
 
 ## Giao diện dùng chung — CHAKRA-41
 

@@ -434,11 +434,11 @@ Vô hiệu hóa: thay `create ...` bằng `disable learner_a` (bỏ phần `prin
 
 **Giám sát và cảnh báo:**
 
-- Bên ngoài: tạo monitor HTTPS trên UptimeRobot cho `https://<API_DOMAIN>/api/health` (chu kỳ 5 phút) và gắn thông báo Telegram.
+- Bên ngoài: tạo monitor HTTPS trên UptimeRobot cho `https://<API_DOMAIN>/api/health` (chu kỳ 5 phút) và gắn thông báo Telegram. Dùng GET; HEAD trả 401 do hook xác thực nên không dùng HEAD để kiểm tra.
 - Trên VPS: tạo bot qua BotFather, tạo `$DEPLOY_PATH/monitor.env` (`chmod 600`) gồm `TELEGRAM_BOT_TOKEN=...` và `TELEGRAM_CHAT_ID=...`, rồi thêm cron cho user deploy: `*/5 * * * * /opt/chakra/infra/scripts/monitor.sh` (đổi đường dẫn nếu dùng `DEPLOY_PATH` khác). Script báo khi ổ đĩa đầy từ 85% hoặc một container không chạy/không khỏe; tin nhắn không chứa bí mật hay dữ liệu người dùng. Nếu sự cố kéo dài, tin nhắn lặp lại mỗi 5 phút.
 - Log container xoay vòng (3 file × 10 MB mỗi dịch vụ). API đã che cookie/header xác thực; không ghi mật khẩu, token.
 
-**Giới hạn:** một VPS là điểm lỗi duy nhất; build ảnh production ngay trên VPS 2 GB có thể chậm hoặc thiếu RAM, cần theo dõi và có thể thêm swap/ổ đĩa. Ảnh cũ tích lũy trên VPS; chỉ dọn khi còn giữ được bản rollback mong muốn. Sao lưu/khôi phục ngoài phạm vi issue này. Triển khai tự động phụ thuộc kết nối GitHub Actions → VPS và quyền đọc repo của VPS; khi một trong hai hỏng, dùng script trên VPS hoặc sửa quyền rồi chạy lại. API sau Caddy dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose). Caddy chỉ tin dải IP Cloudflare và ghi lại `X-Forwarded-For` bằng IP thật lấy từ `CF-Connecting-IP`, nên giới hạn đăng nhập tính theo IP người dùng; không đặt biến này cho môi trường không có proxy tin cậy.
+**Giới hạn:** một VPS là điểm lỗi duy nhất; build ảnh production ngay trên VPS 2 GB có thể chậm hoặc thiếu RAM, cần theo dõi và có thể thêm swap/ổ đĩa. Ảnh cũ tích lũy trên VPS; chỉ dọn khi còn giữ được bản rollback mong muốn. Supabase đang ở gói Free: không có scheduled backup/PITR; rủi ro mất dữ liệu đã được chấp nhận cho mục đích cá nhân. Trước khi mở cho người dùng khác cần nâng gói hoặc thêm `pg_dump` định kỳ và thử khôi phục; PostgreSQL nội bộ vẫn giữ để quay lại và chưa diễn tập rollback. Triển khai tự động phụ thuộc kết nối GitHub Actions → VPS và quyền đọc repo của VPS; khi một trong hai hỏng, dùng script trên VPS hoặc sửa quyền rồi chạy lại. API sau Caddy dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose). Caddy chỉ tin dải IP Cloudflare và ghi lại `X-Forwarded-For` bằng IP thật lấy từ `CF-Connecting-IP`, nên giới hạn đăng nhập tính theo IP người dùng; không đặt biến này cho môi trường không có proxy tin cậy.
 
 ## Cấu trúc repo
 
