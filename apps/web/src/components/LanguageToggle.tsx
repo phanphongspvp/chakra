@@ -13,7 +13,7 @@ export function LanguageToggle() {
       title={label}
       onClick={() => setLanguage(next)}
     >
-      {next.toUpperCase()}
+      {next}
     </button>
   );
 }
