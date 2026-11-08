@@ -110,13 +110,13 @@ typography:
     fontSize: 0.75rem
     fontWeight: '600'
     lineHeight: 1rem
-    letterSpacing: 0.04em
+    letterSpacing: 0.02em
   label-sm:
     fontFamily: Manrope
-    fontSize: 0.6875rem
+    fontSize: 0.75rem
     fontWeight: '600'
-    lineHeight: 0.875rem
-    letterSpacing: 0.05em
+    lineHeight: 1rem
+    letterSpacing: 0.02em
   transcript:
     fontFamily: Newsreader
     fontSize: 1.25rem
@@ -169,6 +169,7 @@ The typographic hierarchy juxtaposes the editorial prestige of **Newsreader** wi
 
 - **Newsreader (Editorial Voice):** Used for primary headings, prompt passages, spoken transcript playback, and pronunciation guides. Its italic variations signal phonetic spelling, stress patterns, and speaker turns.
 - **Manrope (System Voice):** Engineered for UI feedback, controls, analytics, grammar tags, and secondary metadata. Its neutral proportions offer effortless scanning and legibility across low-contrast surfaces.
+- **Labels:** UI labels use sentence case, a minimum of 12px (`label-sm`/`label-md`) and letter spacing no wider than 0.02em. Do not ship 11px uppercase labels with wide tracking.
 
 ## Layout & Spacing
 
@@ -208,6 +209,6 @@ The interface embraces a **Soft (Level 1)** architectural discipline:
 - **Conversation & Transcript Cards:**
   - Elevated using `#ECECE8` backgrounds with 1px `rgba(30, 56, 60, 0.06)` borders. Spoken words are rendered in Newsreader with interactive tapping targets for inline pronunciation breakdown and phoneme stress highlights.
 - **Form Fields:**
-  - Flat off-white canvas with an ambient inner inset border. Focus state replaces generic glow effects with a precise 1.5px `#1E383C` outline.
+  - Flat white canvas (`#ffffff`) with a 1px `#727879` border (4.27:1 against the page surface, above the 3:1 minimum for input boundaries). Focus state replaces generic glow effects with a precise 1.5px `#1E383C` outline.
 - **Checkboxes & Radios:**
   - Sharp, compact indicators with a subtle 2px border radius. Filled entirely with `#1E383C` when active, using linen-toned glyph marks.

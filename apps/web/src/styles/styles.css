@@ -34,7 +34,7 @@
   --text-body-lg: 1.125rem;
   --text-body: 1rem;
   --text-body-sm: 0.875rem;
-  --text-label: 0.6875rem;
+  --text-label: 0.75rem;
 
   /* Spacing trên nền 8px */
   --space-1: 0.25rem;
@@ -178,8 +178,7 @@ a {
   padding: var(--space-6);
   color: var(--color-on-surface-variant);
   font-size: var(--text-body-sm);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .app-shell {
@@ -235,8 +234,7 @@ a {
   color: var(--color-secondary);
   font-size: var(--text-label);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .brand-title {
@@ -275,8 +273,7 @@ a {
   color: var(--color-primary);
   font-size: var(--text-label);
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   transition: background-color 160ms ease, border-color 160ms ease;
 }
 
@@ -324,8 +321,7 @@ a {
   color: var(--color-secondary);
   font-size: var(--text-label);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .lede {
@@ -384,7 +380,7 @@ a {
   color: var(--color-on-surface-variant);
   font-size: var(--text-label);
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   transition: background-color 160ms ease, color 160ms ease;
 }
 
@@ -509,7 +505,7 @@ select {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.65rem var(--space-3);
-  border: 1px solid var(--color-outline-variant);
+  border: 1px solid var(--color-outline);
   border-radius: var(--radius);
   background: var(--color-surface-container-lowest);
   font-size: var(--text-body);
@@ -572,9 +568,8 @@ select:disabled {
   color: var(--color-on-secondary-fixed);
   font-size: var(--text-label);
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   line-height: 1.4;
-  text-transform: uppercase;
 }
 
 .pill-icon {
@@ -863,8 +858,7 @@ select:disabled {
   color: var(--color-secondary);
   font-size: var(--text-label);
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   transform: translateY(-50%);
 }
 
@@ -892,9 +886,8 @@ select:disabled {
   padding: var(--space-4) var(--margin) var(--space-6);
   color: var(--color-on-surface-variant);
   font-size: var(--text-label);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   text-align: center;
-  text-transform: uppercase;
 }
 
 /* ---------- Hồ sơ ---------- */
@@ -985,8 +978,7 @@ select:disabled {
   flex-direction: column;
   gap: var(--space-1);
   font-size: var(--text-label);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .select-wrap {
@@ -1094,9 +1086,8 @@ select:disabled {
   font-family: var(--font-body);
   font-size: var(--text-label);
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   line-height: 1.4;
-  text-transform: uppercase;
 }
 
 .bubble-text {
@@ -1169,8 +1160,7 @@ select:disabled {
   color: var(--color-secondary);
   font-size: var(--text-label);
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .hint-text {
@@ -1241,8 +1231,7 @@ select:disabled {
 
 .composer label {
   font-size: var(--text-label);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--color-secondary);
 }
 
@@ -1280,7 +1269,7 @@ select:disabled {
   .nav-item {
     min-width: 3rem;
     padding-inline: var(--space-1);
-    font-size: 0.625rem;
+    font-size: var(--text-label);
   }
 
   .nav-icon {
