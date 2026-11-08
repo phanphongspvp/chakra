@@ -119,11 +119,61 @@ export function checkWorkflow(root) {
   if (!hasSafetyNet(claude.plugins) || !hasSafetyNet(opencode.plugin)) {
     errors.push('cc-safety-net: phải bật ở cả .claude/settings.json (enabledPlugins) và opencode.json (plugin).');
   }
-  for (const file of ['.claude/hooks/lint-file.sh', '.opencode/plugins/chakra-lint.js']) {
+  for (const file of ['.claude/hooks/lint-file.sh', '.opencode/plugins/chakra-lint.js', '.agents/hooks/lint-file.sh']) {
     const path = resolve(root, file);
     if (!existsSync(path) || !readFileSync(path, 'utf8').includes('scripts/agent-hooks/lint-file.sh')) {
       errors.push(`${file}: phải tồn tại và gọi script lint dùng chung scripts/agent-hooks/lint-file.sh.`);
     }
+  }
+  errors.push(...checkAntigravity(root, rules));
+  return errors;
+}
+
+// Antigravity tự nhận AGENTS.md và .agents/skills; phần còn lại phải khớp với Claude/OpenCode.
+function checkAntigravity(root, claudeRules) {
+  const errors = [];
+  const body = (content) => content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
+  for (const claudeFile of claudeRules) {
+    const file = claudeFile.replace('.claude/rules/', '.agents/rules/');
+    const path = resolve(root, file);
+    if (!existsSync(path)) {
+      errors.push(`${file}: thiếu quy tắc Antigravity tương ứng ${claudeFile}.`);
+      continue;
+    }
+    const claude = readFileSync(resolve(root, claudeFile), 'utf8');
+    const agy = readFileSync(path, 'utf8');
+    const paths = claude.match(/^paths: (.+)$/m)?.[1]?.trim();
+    if (body(agy) !== body(claude)) errors.push(`${file}: nội dung phải giống ${claudeFile} (chỉ khác frontmatter).`);
+    if (!/^trigger: glob$/m.test(agy) || agy.match(/^globs: "?\*\*\/(.+?)"?$/m)?.[1] !== paths) {
+      errors.push(`${file}: frontmatter phải là trigger: glob và globs: "**/${paths}" như ${claudeFile}.`);
+    }
+  }
+
+  const hooksPath = resolve(root, '.agents/hooks.json');
+  const commands = existsSync(hooksPath)
+    ? JSON.stringify(JSON.parse(readFileSync(hooksPath, 'utf8')))
+    : '';
+  const requiredHooks = [
+    [/cc-safety-net(?:@[\w.-]+)? hook --agy-cli/, 'cc-safety-net hook --agy-cli', 'cc-safety-net'],
+    [/\.\/hooks\/guard-tool\.mjs/, './hooks/guard-tool.mjs', 'quyền ask/deny từ .claude/settings.json'],
+    [/\.\/hooks\/lint-file\.sh collect/, './hooks/lint-file.sh collect', 'lint sau khi sửa file'],
+    [/\.\/hooks\/lint-file\.sh inject/, './hooks/lint-file.sh inject', 'đưa lỗi lint vào lần gọi model kế tiếp'],
+  ];
+  for (const [pattern, command, purpose] of requiredHooks) {
+    if (!pattern.test(commands)) errors.push(`.agents/hooks.json: thiếu hook "${command}" (${purpose}).`);
+  }
+  const guard = resolve(root, '.agents/hooks/guard-tool.mjs');
+  if (!existsSync(guard) || !readFileSync(guard, 'utf8').includes('.claude/settings.json')) {
+    errors.push('.agents/hooks/guard-tool.mjs: phải tồn tại và đọc quyền từ .claude/settings.json.');
+  }
+
+  const server = (file) => existsSync(resolve(root, file))
+    ? JSON.parse(readFileSync(resolve(root, file), 'utf8')).mcpServers?.playwright
+    : undefined;
+  const claudeMcp = server('.mcp.json');
+  const agyMcp = server('.agents/plugins/chakra-playwright/mcp_config.json');
+  if (claudeMcp && JSON.stringify([agyMcp?.command, agyMcp?.args]) !== JSON.stringify([claudeMcp.command, claudeMcp.args])) {
+    errors.push('.agents/plugins/chakra-playwright/mcp_config.json: MCP playwright phải khớp command/args với .mcp.json.');
   }
   return errors;
 }
@@ -135,7 +185,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.error(errors.join('\n'));
       process.exitCode = 1;
     } else {
-      console.log(`Đạt: khai báo ${skillNames.length} skill, hướng dẫn bắt buộc, liên kết file, tên script, symlink skill, lệnh OpenCode và cấu hình khớp giữa Claude/OpenCode.`);
+      console.log(`Đạt: khai báo ${skillNames.length} skill, hướng dẫn bắt buộc, liên kết file, tên script, symlink skill, lệnh OpenCode và cấu hình khớp giữa Claude/OpenCode/Antigravity.`);
     }
   } catch (error) {
     console.error(`Không kiểm tra được quy trình: ${error.message}`);
