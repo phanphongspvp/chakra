@@ -182,6 +182,53 @@ describe('hội thoại với AI', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('hiện lần lượt ba mức gợi ý, không gửi lượt hay gọi máy chủ', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByText('Sẵn sàng luyện tập.');
+
+    expect(screen.queryByText('Từ vựng')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý' }));
+    expect(screen.getByText('Từ vựng')).toBeTruthy();
+    expect(screen.getByText('iced latte, oat milk, please, how much')).toBeTruthy();
+    expect(screen.queryByText('Cấu trúc câu')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý thêm' }));
+    expect(screen.getByText('Cấu trúc câu')).toBeTruthy();
+    expect(screen.queryByText('Câu trả lời mẫu')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý thêm' }));
+    expect(screen.getByText('Câu trả lời mẫu')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gợi ý thêm' })).toBeNull();
+    expect(screen.getByText('Đã hiện đủ gợi ý.')).toBeTruthy();
+
+    const hide = screen.getByRole('button', { name: 'Ẩn gợi ý' });
+    expect(hide.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(hide);
+    expect(screen.queryByText('Từ vựng')).toBeNull();
+    expect(screen.queryByText('Đã hiện đủ gợi ý.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý' }));
+    expect(screen.getByText('Đã hiện đủ gợi ý.')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Ẩn gợi ý' }), { key: 'Escape' });
+    expect(screen.queryByText('Đã hiện đủ gợi ý.')).toBeNull();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('list', { name: 'Nội dung hội thoại' })).toBeNull();
+    expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('ẩn nút gợi ý khi buổi cũ không có chủ đề', async () => {
+    const oldSummary = { ...summary, topic: null, topicTitle: null };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([oldSummary]))
+      .mockResolvedValueOnce(response({ ...oldSummary, turns: [] })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByText('Sẵn sàng luyện tập.');
+    expect(screen.queryByRole('button', { name: 'Gợi ý' })).toBeNull();
+    expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
+  });
+
   it('unmount hủy request và không hiển thị phản hồi muộn', async () => {
     let signal: AbortSignal | undefined;
     vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => {
