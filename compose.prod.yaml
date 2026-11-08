@@ -52,7 +52,8 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgres://chakra:${POSTGRES_PASSWORD}@postgres:5432/chakra}
       APP_ORIGIN: https://${DOMAIN:?set in .env}
-      # Only Caddy (same Docker network) can reach the API, so trust its X-Forwarded-For.
+      # Only Caddy (same Docker network) can reach the API. Caddy rewrites
+      # X-Forwarded-For with the client IP verified against Cloudflare ranges.
       TRUST_PROXY: 172.29.0.0/24
       # Production uses the real AI providers. A missing key aborts Compose
       # instead of silently falling back to fake STT/LLM/TTS.

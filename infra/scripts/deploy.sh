@@ -317,6 +317,14 @@ if ! IMAGE_TAG="$target_tag" docker compose --env-file .env -f compose.prod.yaml
   exit 1
 fi
 
+# Kiểm tra Caddyfile trước khi thay container: lỗi cấu hình sẽ làm Caddy không lên,
+# nên dừng tại đây thay vì để gián đoạn rồi mới rollback.
+if ! IMAGE_TAG="$target_tag" docker compose --env-file .env -f compose.prod.yaml \
+  run --rm -T --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
+  echo "Caddy configuration is invalid; running containers were not changed" >&2
+  exit 1
+fi
+
 if ! apply_tag "$target_tag"; then
   rollback_or_fail "Applying $target_tag failed."
 fi
