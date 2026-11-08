@@ -68,8 +68,11 @@ Lưu ý: không xóa database/volume PostgreSQL cũ ngay; giữ ít nhất một
 
 - Pages: `apps/web/public/_headers` đặt HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, CSP report-only và cache cho `/assets/*`. HTML dùng mặc định của Pages (`max-age=0, must-revalidate`), không khai báo riêng.
 - CSP report-only chưa có endpoint nhận báo cáo: xem vi phạm trong console trình duyệt (trên điện thoại cần remote debugging), thêm `report-to` khi có nơi thu thập.
-- API: bypass cache cho `api.fanfong.cloud` (API đã trả `no-store`); thêm Cache Rule/`Cache-Control` nếu cần.
-- Cloudflare WAF: bật managed rules; rate limit cho `/api/auth/login` (ví dụ 20–30 request/phút/IP) và kiểm tra không chặn upload audio 5 MB.
+- API: Cache Rule bypass cho `api.fanfong.cloud`; kiểm tra `cf-cache-status: DYNAMIC`. API vẫn trả `no-store`.
+- Cloudflare WAF (gói Free): bật ruleset managed mặc định của gói Free; bản Cloudflare Managed Ruleset đầy đủ cần gói Pro.
+- Rate limiting (gói Free): host `api.fanfong.cloud`, path `/api/auth/login`, 6 request/10 giây/IP, chặn 10 giây. Gói Free chỉ cho chu kỳ/thời gian này nên rule chỉ làm chậm brute force; lớp chính vẫn là giới hạn 5 lần/phút trong API.
+- Upload: Cloudflare và Caddy không chặn; API từ chối body quá lớn (khoảng >5 MB) với “Dữ liệu gửi lên quá lớn”. Bản ghi hợp lệ 1–120 giây nằm trong giới hạn.
+- Monitor: dùng GET `https://api.fanfong.cloud/api/health`. HEAD trả 401 do hook xác thực; không dùng HEAD để kiểm tra.
 - Cookie phiên vẫn là `__Host-`, `Secure`, `SameSite=Strict`; `app` và `api` cùng site nên vẫn gửi được.
 
 ## IP người dùng

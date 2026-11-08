@@ -1,6 +1,6 @@
 # ADR-009 — Chuyển stack sang Cloudflare + Supabase + Prisma
 
-**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã gộp vào `main` qua [PR #60](https://github.com/phanphongspvp/chakra/pull/60) và deploy production. Giai đoạn 2: project Supabase đã tạo, baseline + `session_locks` áp dụng qua session pooler; API production đã chuyển sang Supabase ngày 07/11/2026, bắt đầu với database trống (người dùng xác nhận dữ liệu cũ chỉ là test, không dump/restore). Còn xác nhận backup/PITR, diễn tập rollback database và bỏ PostgreSQL nội bộ. Giai đoạn 3 đã hoàn tất ngày 07/11/2026: web ở Cloudflare Pages (custom domain `app.fanfong.cloud`), API ở `api.fanfong.cloud`, Caddy chỉ còn reverse proxy API. Còn lại: WAF/rate limit/cache, xác nhận backup/PITR và bỏ PostgreSQL nội bộ.
+**Trạng thái:** **Đã được người dùng chấp nhận ngày 07/11/2026** cho [CHAKRA-59](https://github.com/phanphongspvp/chakra/issues/59). Giai đoạn 1 (Prisma + baseline + `session_locks`) đã gộp vào `main` qua [PR #60](https://github.com/phanphongspvp/chakra/pull/60) và deploy production. Giai đoạn 2: project Supabase `chakra-prod` đã tạo, baseline + `session_locks` áp dụng qua session pooler; API production đã chuyển sang Supabase ngày 07/11/2026, bắt đầu với database trống (người dùng xác nhận dữ liệu cũ chỉ là test, không dump/restore). Gói Free không có scheduled backup/PITR; người dùng đã chấp nhận rủi ro cho dữ liệu cá nhân. Chưa diễn tập rollback database; PostgreSQL nội bộ vẫn giữ và chưa bỏ. Giai đoạn 3 đã hoàn tất ngày 07/11/2026: web ở Cloudflare Pages (custom domain `app.fanfong.cloud`), API ở `api.fanfong.cloud`, Caddy chỉ còn reverse proxy API; Cloudflare Free dùng managed rules mặc định, rate limit 6 request/10 giây/IP cho `/api/auth/login` và cache bypass `api.*`. Kiểm tra trên điện thoại thật đạt ngày 08/11/2026. Còn lại: backup/PITR hoặc `pg_dump` định kỳ, diễn tập rollback và bỏ PostgreSQL nội bộ khi đủ điều kiện.
 
 **Ngày soạn:** 07/11/2026
 
@@ -142,12 +142,12 @@ Giai đoạn 1 không đổi schema hiện có (ngoài bảng `session_locks` n�
 
 ## Giai đoạn 2 — Supabase
 
-**Tình trạng:** đã deploy production ngày 07/11/2026 theo hướng bắt đầu mới: database Supabase trống, baseline + `session_locks` áp dụng, API kết nối qua session pooler, `db:status` báo schema up to date. Database PostgreSQL nội bộ vẫn giữ để rollback. Còn lại: xác nhận backup/PITR của Supabase, diễn tập rollback database và bỏ service `postgres` sau thời gian theo dõi. Các bước chuyển dữ liệu dưới đây giữ lại cho tương lai nếu cần giữ dữ liệu thật.
+**Tình trạng:** đã deploy production ngày 07/11/2026 theo hướng bắt đầu mới: database Supabase trống, baseline + `session_locks` áp dụng, API kết nối qua session pooler, `db:status` báo schema up to date. Gói Free không có scheduled backup/PITR; người dùng đã chấp nhận rủi ro cho dữ liệu cá nhân. Chưa diễn tập rollback database. Database PostgreSQL nội bộ vẫn giữ và chưa bỏ service `postgres`. Các bước chuyển dữ liệu dưới đây giữ lại cho tương lai nếu cần giữ dữ liệu thật.
 
 ### Tạo project và bảo mật
 
 - Tạo project Supabase ở region gần VPS nhất (ví dụ Singapore nếu VPS ở khu vực đó); đo độ trễ API → database trước khi chốt.
-- Chọn gói phù hợp với production. Gói miễn phí có thể tạm dừng project khi không hoạt động và giới hạn sao lưu/kết nối; **không dùng gói miễn phí cho dữ liệu thật** nếu chưa xác minh.
+- Chọn gói phù hợp với production. Gói miễn phí có thể tạm dừng project khi không hoạt động và giới hạn sao lưu/kết nối; **không dùng gói miễn phí cho dữ liệu thật** nếu chưa xác minh. (Hiện project cá nhân dùng gói Free và đã chấp nhận rủi ro; không áp dụng khi mở cho người dùng khác.)
 - Bật TLS bắt buộc; dùng connection string từ dashboard, không tự đoán.
 - Giới hạn IP nếu gói hỗ trợ (chỉ IP VPS); nếu không, dùng mật khẩu mạnh, TLS và luân chuyển định kỳ.
 - **Tắt Data API/PostgREST nếu không dùng**, hoặc bật RLS và không cấp quyền cho `anon`/`authenticated`. API dự án kết nối bằng role quản trị riêng, không dùng anon key trong web. Đây là lớp bảo vệ bắt buộc vì Supabase có thể expose schema `public` qua PostgREST.
@@ -175,8 +175,9 @@ Dùng **session pooler** cho API và migration trong MVP:
 
 ### Sao lưu và khôi phục
 
-- Bật backup/PITR của Supabase nếu gói hỗ trợ; ghi rõ thời hạn lưu và giới hạn.
-- Bổ sung `pg_dump` định kỳ (mã hóa, lưu ngoài Supabase) nếu gói không đủ; kiểm tra khôi phục định kỳ.
+- **Hiện trạng 08/11/2026:** gói Free không có scheduled backup/PITR và không có thời hạn lưu; chưa có `pg_dump` định kỳ. Người dùng đã chấp nhận rủi ro mất dữ liệu cho mục đích sử dụng cá nhân.
+- Bật backup/PITR của Supabase nếu gói hỗ trợ; ghi rõ thời hạn lưu và giới hạn. Gói Pro có backup hằng ngày lưu 7 ngày; PITR là add-on trả phí riêng.
+- Bổ sung `pg_dump` định kỳ (mã hóa, lưu ngoài Supabase) nếu gói không đủ; kiểm tra khôi phục định kỳ. Đây là phương án bù trước khi mở cho người dùng khác.
 - Không đưa connection string, mật khẩu hoặc nội dung dump vào Git, log, ảnh chụp hay issue.
 
 ### Quay lại
@@ -293,7 +294,7 @@ Không triển khai production trong Giai đoạn 0. Các thao tác DNS, tạo p
 
 1. **Prisma migration:** dùng Prisma Migrate + baseline từ 9 migration SQL (phương án ưu tiên), hay giữ SQL migration và chỉ dùng Prisma Client?
 2. **Khóa theo buổi:** dùng bảng `session_locks` (phương án ưu tiên), hay dùng transaction dài + advisory lock?
-3. **Supabase:** gói nào, region nào, có bật backup/PITR không, có cần giới hạn IP không?
+3. **Supabase:** đã chốt gói Free cho mục đích cá nhân (không backup/PITR); khi mở cho người dùng khác cần chốt gói trả phí hoặc phương án `pg_dump` định kỳ và giới hạn IP.
 4. **Pooler:** dùng session pooler cho MVP (phương án ưu tiên), hay muốn transaction pooler/direct?
 5. **Cloudflare:** giữ Caddy + Origin CA (phương án ưu tiên), hay chuyển sang Cloudflare Tunnel/nginx theo hướng PR #58 (đã đóng)?
 6. **Web gọi API:** CORS + `credentials: 'include'` (phương án ưu tiên), hay Worker cùng origin?
