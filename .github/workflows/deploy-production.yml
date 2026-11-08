@@ -33,8 +33,19 @@ jobs:
             echo "::error::Production deploys only from release-prd; got ${GITHUB_REF}." >&2
             exit 1
           fi
-          count="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${COMMIT_SHA}/pulls" \
-            --jq '[.[] | select(.merged_at != null and .base.ref == "release-prd" and .head.ref == "main")] | length')"
+          count=0
+          # GitHub can take a few seconds to link a merge commit to its pull request,
+          # so retry instead of failing a release on that eventual consistency.
+          for attempt in {1..12}; do
+            count="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${COMMIT_SHA}/pulls" \
+              --jq '[.[] | select(.merged_at != null and .base.ref == "release-prd" and .head.ref == "main")] | length' \
+              || echo 0)"
+            if [ "$count" -gt 0 ]; then
+              break
+            fi
+            echo "Pull request association not visible yet (attempt ${attempt}/12); retrying in 5s."
+            sleep 5
+          done
           if [ "$count" -eq 0 ]; then
             echo "::error::Commit ${COMMIT_SHA} is not from a merged pull request from main into release-prd; refusing to deploy." >&2
             exit 1
