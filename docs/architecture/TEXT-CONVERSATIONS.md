@@ -17,16 +17,44 @@ Các đường dẫn bên dưới là đường dẫn backend. Trình duyệt th
 | Phương thức và đường dẫn | Nội dung yêu cầu | Kết quả |
 | --- | --- | --- |
 | `GET /topics/today` | Không có | 200, `{ date, topicId }` — chủ đề gợi ý ổn định theo người dùng và ngày UTC |
-| `POST /conversations` | `{ topicId }` | 201, `{ id, createdAt, topic, topicTitle }` |
-| `GET /conversations` | Không có | 200, danh sách `{ id, createdAt, topic, topicTitle }` của chính người dùng, mới nhất trước |
-| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, topic, topicTitle, turns }` |
+| `POST /conversations` | `{ topicId }` | 201, `{ id, createdAt, topic, topicTitle, endedAt }` |
+| `GET /conversations` | Không có | 200, danh sách `{ id, createdAt, topic, topicTitle, endedAt }` của chính người dùng, mới nhất trước |
+| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, topic, topicTitle, endedAt, turns, feedback }` |
 | `POST /conversations/:sessionId/turns` | `{ turnId, input }` | 200, `{ turnId, input, status, answer }` |
+| `POST /conversations/:sessionId/end` | `{}` | 200, `{ id, endedAt, feedback }` — kết thúc idempotent và tạo tối đa một góp ý |
+| `POST /conversations/:sessionId/feedback/retry` | `{}` | 200, `{ id, endedAt, feedback }` — chỉ khi góp ý thất bại an toàn |
 
 `sessionId` và `turnId` là UUID. `input` được cắt khoảng trắng hai đầu, dài 1–2000 ký tự theo schema JavaScript. Mỗi lượt có trạng thái `replied` với câu trả lời không rỗng (tối đa 2000 ký tự), `failed` với `answer: null` (chắc chắn chưa có kết quả), hoặc `unknown` với `answer: null` (không rõ nhà cung cấp đã xử lý/tính phí chưa; gửi lại cùng ID không gọi lại, cần gửi tin mới với ID mới). Lỗi nhà cung cấp giả lập được lưu dưới dạng `failed`; HTTP 200 lúc đó cho biết kết quả lượt đã được lưu, không có nghĩa đã có câu trả lời.
 
-Mã lỗi: 400 khi dữ liệu không hợp lệ; 401 khi thiếu/hết hạn phiên; 403 khi POST không đáp ứng kiểm tra Origin/Content-Type; 404 cho buổi không tồn tại hoặc không thuộc người dùng; 409 khi dùng lại ID lượt với nội dung khác; 429 khi vượt hạn mức sử dụng AI (không lưu lượt). Lỗi hệ thống trả thông báo chung, không trả nội dung lỗi PostgreSQL hoặc nhà cung cấp. Các API dùng `Cache-Control: no-store` theo hook xác thực hiện có.
+Mã lỗi: 400 khi dữ liệu không hợp lệ; 401 khi thiếu/hết hạn phiên; 403 khi POST không đáp ứng kiểm tra Origin/Content-Type; 404 cho buổi không tồn tại hoặc không thuộc người dùng; 409 khi dùng lại ID lượt với nội dung khác, khi gửi lượt vào buổi đã kết thúc hoặc khi thử lại góp ý không an toàn; 429 khi vượt hạn mức sử dụng AI (không lưu lượt). Lỗi hệ thống trả thông báo chung, không trả nội dung lỗi PostgreSQL hoặc nhà cung cấp. Các API dùng `Cache-Control: no-store` theo hook xác thực hiện có.
 
 **Chủ đề:** `topicId` phải là một mã trong danh sách tĩnh `packages/shared/src/topics.ts`; mã lạ hoặc thiếu trường trả 400. Buổi học lưu mã ở `topic` và lưu tiêu đề tại thời điểm tạo ở `topicTitle` (cột `conversations.topic_title`), nên lịch sử vẫn hiện đúng tên khi danh sách chủ đề đổi. Buổi cũ có thể có `topic`/`topicTitle` là `null` (dữ liệu trước CHAKRA-35) và vẫn đọc/ghi lượt bình thường. Mỗi lượt gửi thêm chủ đề vào chỉ dẫn hệ thống gửi LLM, cắt tối đa 80 ký tự tiêu đề và 160 ký tự mô tả và tính trong `LLM_MAX_INPUT_TOKENS`; không đổi nhà cung cấp hay hạn mức. Giao diện lấy gợi ý từ `GET /topics/today`, cho đổi sang chủ đề khác trong danh sách tĩnh và gửi mã đã chọn khi tạo buổi.
+
+## Kết thúc buổi và góp ý cuối buổi
+
+Từ CHAKRA-37, `conversations.ended_at` đánh dấu buổi đã kết thúc và `conversation_feedback` lưu tối đa một góp ý cho mỗi buổi. Chỉ lời gọi `POST /conversations/:sessionId/end` do người dùng bấm **Kết thúc buổi** mới tạo góp ý; gửi lượt bình thường không bao giờ gọi tạo góp ý.
+
+Góp ý dùng lớp LLM hiện có với chủ đề và các lượt đã trả lời gần nhất, cùng `LLM_TIMEOUT_MS`, hạn mức ngày và ngân sách token như hội thoại. Mô hình chỉ trả một JSON gồm `priority` (điểm sửa ưu tiên bằng tiếng Việt), `explanation` (giải thích ngắn bằng tiếng Việt) và `example` (một câu tiếng Anh đã sửa). Không có điểm số, CEFR hay nhận xét phát âm. Độ dài được kiểm tra bằng schema dùng chung; JSON sai hoặc quá dài không được lưu thành góp ý.
+
+`feedback` trong phản hồi có các trạng thái:
+
+| Trạng thái | Ý nghĩa | `retryable` |
+| --- | --- | --- |
+| `pending` | Đang gọi LLM hoặc tiến trình dừng trước khi lưu kết quả | `false` |
+| `done` | Có đủ `priority`, `explanation`, `example` | `false` |
+| `failed` + `quota`/`provider` | Chắc chắn chưa xử lý hoặc chưa tính phí | `true` |
+| `failed` + `empty` | Buổi chưa có lượt trả lời nào để góp ý | `false` |
+| `unknown` + `timeout`/`invalid`/`error` | Không rõ nhà cung cấp đã xử lý chưa | `false` |
+
+Quy tắc kết thúc:
+
+- `end` idempotent và dùng khóa buổi; gọi lại trả góp ý đã lưu, không gọi LLM lần hai. Gọi đồng thời chỉ tạo một hàng góp ý.
+- Hết hạn mức trước khi gọi: buổi vẫn kết thúc, bản chép lời còn nguyên, góp ý `failed` + `quota`.
+- LLM từ chối rõ ràng: góp ý `failed` + `provider`, được phép thử lại.
+- Timeout, lỗi mạng hoặc JSON không dùng được: góp ý `unknown`, không tự gọi lại để tránh tính phí hai lần.
+- `POST /conversations/:sessionId/feedback/retry` chỉ chạy khi góp ý `failed` và `retryable: true`; trạng thái khác trả 409. Mỗi lần thử lại giữ nguyên buổi, bản chép lời và tạo một yêu cầu hạn mức mới.
+- Buổi đã kết thúc từ chối gửi lượt mới hoặc tải âm thanh mới (409); vẫn đọc được bản chép lời và phát lại câu trả lời đã lưu. Giao diện ẩn ô nhập, hiện thẻ góp ý và nút **Kết thúc buổi** có bước xác nhận.
+- Không ghi bản chép lời, nội dung góp ý, cookie hoặc khóa vào log; chỉ ghi loại lỗi và mã HTTP.
 
 ## Chống trùng, thứ tự và phục hồi
 
@@ -41,8 +69,10 @@ Mã lỗi: 400 khi dữ liệu không hợp lệ; 401 khi thiếu/hết hạn ph
 
 Chạy `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Chạy `pnpm test:integration` với `TEST_DATABASE_URL` trỏ tới PostgreSQL thử có hậu tố `_test` theo README. Các bộ tích hợp tự tạo/xóa database ngẫu nhiên của riêng mình; không dùng database có dữ liệu thật.
 
-Bộ kiểm thử hội thoại dùng PostgreSQL thật cho quyền A/B, ba lượt và mở lại app, chống trùng/gửi đồng thời, nội dung xung đột, lỗi/timeout và phục hồi, ràng buộc database và log không chứa dữ liệu riêng tư. Bộ giao diện kiểm tra tạo buổi, ba lượt, tải lại, giữ ID khi lỗi mạng, phục hồi lượt thất bại và xóa nội dung khi phiên bị thu hồi.
+Bộ kiểm thử hội thoại dùng PostgreSQL thật cho quyền A/B, ba lượt và mở lại app, chống trùng/gửi đồng thời, nội dung xung đột, lỗi/timeout và phục hồi, ràng buộc database và log không chứa dữ liệu riêng tư. Bộ giao diện kiểm tra tạo buổi, ba lượt, tải lại, giữ ID khi lỗi mạng, phục hồi lượt thất bại và xóa nội dung khi phiên bị thu hồi. Từ CHAKRA-37 có thêm bộ tích hợp cho kết thúc/góp ý: một góp ý duy nhất, gọi lại không gọi LLM, A/B, lỗi an toàn/unknown, hết hạn mức, timeout, log riêng tư; bộ giao diện kiểm tra xác nhận, hiện góp ý, thử lại, unknown và mở lại buổi đã kết thúc.
 
-Từ CHAKRA-35, mỗi buổi mới gắn với một chủ đề tĩnh và chủ đề được gửi trong chỉ dẫn LLM; không có AI thật, âm thanh, góp ý cuối buổi, phân trang lịch sử hoặc PWA. Danh sách và nội dung buổi được tải toàn bộ, phù hợp lượng dữ liệu thử nhỏ. (Đã xử lý ở CHAKRA-16: không còn giữ giao dịch trong lúc chờ AI.) Việc tự thử lại bản giả lập là an toàn vì không có phí/tác dụng phụ; điều này không cho phép tự thử lại lời gọi nhà cung cấp thật khi kết quả chưa rõ.
+Từ CHAKRA-35, mỗi buổi mới gắn với một chủ đề tĩnh và chủ đề được gửi trong chỉ dẫn LLM; không có AI thật, phân trang lịch sử hoặc PWA. Danh sách và nội dung buổi được tải toàn bộ, phù hợp lượng dữ liệu thử nhỏ. (Đã xử lý ở CHAKRA-16: không còn giữ giao dịch trong lúc chờ AI.) Việc tự thử lại bản giả lập là an toàn vì không có phí/tác dụng phụ; điều này không cho phép tự thử lại lời gọi nhà cung cấp thật khi kết quả chưa rõ.
+
+Từ CHAKRA-37, kết thúc buổi dùng `POST /conversations/:sessionId/end` để đánh dấu `ended_at` và tạo góp ý bằng LLM với chủ đề + các lượt gần đây. Góp ý có một điểm sửa, giải thích tiếng Việt và một câu ví dụ tiếng Anh; không chấm điểm, CEFR hay phát âm. Buổi đã kết thúc chỉ để xem; gửi lượt/âm thanh mới trả 409, còn đọc bản chép lời và phát lại câu trả lời vẫn được. LLM lỗi an toàn (`quota`/`provider`) cho thử lại; timeout/JSON sai là `unknown` và không tự thử lại. Hợp đồng chi tiết ở phần kết thúc/góp ý phía trên.
 
 Từ CHAKRA-36, màn Luyện tập có nút **Gợi ý** mở bảng nổi phía trên cụm nhập liệu, hiện lần lượt ba mức tĩnh của chủ đề: từ vựng, cấu trúc câu và câu trả lời mẫu. Bảng có nút ẩn, đóng bằng Escape và tự đóng khi đổi buổi; cụm nhập liệu dính đáy giữ nguyên chiều cao. Kho gợi ý nằm trong `packages/shared/src/hints.ts`; bấm gợi ý không gửi lượt, không gọi LLM/TTS và không làm đổi dữ liệu buổi học. Buổi cũ không có chủ đề hoặc chủ đề chưa có gợi ý thì ẩn nút. Không thay đổi hợp đồng API hay cơ sở dữ liệu, nên không cần chạy `pnpm test:integration` cho thay đổi này. Dịch câu hỏi của AI sang tiếng Việt được hoãn: chỉ làm ở issue sau khi chốt cách tính hạn mức, chống trùng và không tự thử lại khi kết quả chưa rõ.

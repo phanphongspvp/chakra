@@ -175,7 +175,7 @@ Danh sách chủ đề nằm trong `packages/shared/src/topics.ts` (8 chủ đ�
 
 Backend trả chủ đề gợi ý qua `GET /topics/today`; tạo buổi bằng `POST /conversations` với `{ "topicId": "<mã chủ đề>" }`. Chủ đề được thêm vào chỉ dẫn hệ thống gửi LLM, có cắt độ dài và tính trong ngân sách token đầu vào; không đổi nhà cung cấp AI. Kiểm thử dùng nhà cung cấp giả lập, không gọi dịch vụ có phí. Hợp đồng chi tiết ở [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
 
-Chủ đề là nội dung luyện tiếng Anh nên không đi qua từ điển i18n; nhãn giao diện (“Chủ đề hôm nay”, “Đổi chủ đề”, “Bắt đầu buổi”) có đủ tiếng Việt và tiếng Anh. Gợi ý tăng dần, góp ý cuối buổi và lịch sử/tiến bộ vẫn thuộc issue khác.
+Chủ đề là nội dung luyện tiếng Anh nên không đi qua từ điển i18n; nhãn giao diện (“Chủ đề hôm nay”, “Đổi chủ đề”, “Bắt đầu buổi”) có đủ tiếng Việt và tiếng Anh. Gợi ý tăng dần và góp ý cuối buổi đã có; lịch sử/tiến bộ vẫn thuộc issue khác.
 
 ### Dùng Gemini thay bản giả lập (CHAKRA-16)
 

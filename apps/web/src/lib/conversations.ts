@@ -1,5 +1,6 @@
 import {
-  conversationListSchema, conversationSchema, conversationSummarySchema, dailyTopicResponseSchema, turnSchema, type SendTurn,
+  conversationEndResponseSchema, conversationListSchema, conversationSchema, conversationSummarySchema,
+  dailyTopicResponseSchema, turnSchema, type SendTurn,
 } from '@companion/shared';
 import { apiUrl } from './api';
 
@@ -22,6 +23,13 @@ export const listConversations = async (signal: AbortSignal) => conversationList
 export const createConversation = async (signal: AbortSignal, topicId: string) => conversationSummarySchema.parse(await request('', signal, { topicId }));
 export const readConversation = async (id: string, signal: AbortSignal) => conversationSchema.parse(await request(`/${id}`, signal));
 export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => turnSchema.parse(await request(`/${id}/turns`, signal, body, 20000));
+
+// Kết thúc buổi có thể gọi lại an toàn; backend chỉ gọi LLM khi chưa có góp ý.
+// Chờ cả khóa buổi (tối đa 20 giây) và LLM (tối đa 15 giây).
+export const endConversation = async (id: string, signal: AbortSignal) => conversationEndResponseSchema.parse(await request(`/${id}/end`, signal, {}, 40000));
+
+// Chỉ dùng khi góp ý thất bại an toàn (quota/provider); unknown sẽ bị backend từ chối.
+export const retryConversationFeedback = async (id: string, signal: AbortSignal) => conversationEndResponseSchema.parse(await request(`/${id}/feedback/retry`, signal, {}, 40000));
 
 // Chủ đề gợi ý hôm nay do backend chọn ổn định theo ngày và người dùng; trình duyệt không tự chọn.
 export async function fetchTodayTopic(signal: AbortSignal) {
