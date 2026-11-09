@@ -1,5 +1,5 @@
 /*
- * Token giao diện lấy từ mockup/quiet_fluency/DESIGN.md.
+ * Token giao diện lấy từ docs/design/DESIGN.md và được kiểm tra bởi pnpm check:design.
  * Palette petrol/linen, typography Newsreader + Manrope, spacing 8px.
  */
 :root {
@@ -24,6 +24,11 @@
   --color-error: #ba1a1a;
   --color-error-container: #ffdad6;
   --color-on-error-container: #93000a;
+  --color-surface-overlay: rgba(246, 250, 252, 0.94);
+  --color-surface-overlay-strong: rgba(246, 250, 252, 0.97);
+  --color-primary-border: rgba(6, 35, 38, 0.16);
+  --color-primary-border-strong: rgba(6, 35, 38, 0.28);
+  --color-secondary-fixed-wash: rgba(210, 230, 234, 0.55);
 
   /* Typography */
   --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
@@ -197,7 +202,7 @@ a {
   justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-3) var(--margin);
-  background: rgba(246, 250, 252, 0.94);
+  background: var(--color-surface-overlay);
   border-bottom: var(--border-hairline);
   backdrop-filter: blur(10px);
 }
@@ -267,7 +272,7 @@ a {
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: 0 var(--space-2);
-  border: 1px solid rgba(6, 35, 38, 0.16);
+  border: 1px solid var(--color-primary-border);
   border-radius: var(--radius);
   background: var(--color-surface-container-low);
   color: var(--color-primary);
@@ -279,7 +284,7 @@ a {
 
 .language-toggle:hover {
   background: var(--color-surface-container);
-  border-color: rgba(6, 35, 38, 0.28);
+  border-color: var(--color-primary-border-strong);
 }
 
 .avatar-large {
@@ -351,7 +356,7 @@ a {
   z-index: 30;
   height: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: rgba(246, 250, 252, 0.97);
+  background: var(--color-surface-overlay-strong);
   border-top: var(--border-hairline);
 }
 
@@ -456,7 +461,7 @@ a {
 }
 
 .button-secondary {
-  border-color: rgba(6, 35, 38, 0.16);
+  border-color: var(--color-primary-border);
   background: var(--color-surface-container-low);
   color: var(--color-primary);
 }
@@ -466,7 +471,7 @@ a {
 }
 
 .button-ghost {
-  border-color: rgba(6, 35, 38, 0.16);
+  border-color: var(--color-primary-border);
   background: transparent;
 }
 
@@ -917,7 +922,7 @@ select:disabled {
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(circle at 85% 0%, rgba(210, 230, 234, 0.55), transparent 38%),
+    radial-gradient(circle at 85% 0%, var(--color-secondary-fixed-wash), transparent 38%),
     var(--color-surface);
 }
 
