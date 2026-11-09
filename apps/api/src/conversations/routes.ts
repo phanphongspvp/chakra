@@ -1,4 +1,7 @@
-import { audioMimeTypes, conversationIdSchema, createConversationSchema, emptyJsonBodySchema, sendTurnSchema, turnIdSchema } from '@companion/shared';
+import {
+  audioMimeTypes, conversationIdSchema, conversationListQuerySchema, createConversationSchema, emptyJsonBodySchema,
+  saveConversationNoteSchema, sendTurnSchema, turnIdSchema,
+} from '@companion/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../db/database.js';
 import { conversationService, type ConversationDeps } from './service.js';
@@ -14,7 +17,12 @@ export function registerConversations(app: FastifyInstance, database: Database, 
   }
   // Khai báo sau hook xác thực và plugin auth trên cùng app.
   app.after(() => {
-    app.get('/conversations', (request) => service.list(request.authenticatedSession!.user.id));
+    app.get('/conversations', (request, reply) => {
+      const query = conversationListQuerySchema.safeParse(request.query);
+      if (!query.success) return reply.code(400).send({ message: 'Tham số lịch sử không hợp lệ.' });
+      return service.list(request.authenticatedSession!.user.id, query.data);
+    });
+    app.get('/progress', (request) => service.progress(request.authenticatedSession!.user.id));
     app.get('/topics/today', (request) => service.topicToday(request.authenticatedSession!.user.id));
     app.post('/conversations', { bodyLimit: 256 }, async (request, reply) => {
       const body = createConversationSchema.safeParse(request.body);
@@ -26,11 +34,42 @@ export function registerConversations(app: FastifyInstance, database: Database, 
       if (!id.success) return reply.code(400).send({ message: 'Mã buổi không hợp lệ.' });
       return service.read(request.authenticatedSession!.user.id, id.data);
     });
+    // Một ghi chú cho mỗi buổi: PUT tạo mới hoặc cập nhật, DELETE xóa nhưng giữ buổi.
+    app.put<{ Params: { sessionId: string } }>('/conversations/:sessionId/note', { bodyLimit: 16384 }, async (request, reply) => {
+      const id = conversationIdSchema.safeParse(request.params.sessionId);
+      const body = saveConversationNoteSchema.safeParse(request.body);
+      if (!id.success || !body.success) return reply.code(400).send({ message: 'Ghi chú không hợp lệ.' });
+      return service.saveNote(request.authenticatedSession!.user.id, id.data, body.data.content);
+    });
+    app.delete<{ Params: { sessionId: string } }>('/conversations/:sessionId/note', { bodyLimit: 256 }, async (request, reply) => {
+      const id = conversationIdSchema.safeParse(request.params.sessionId);
+      if (!id.success || !emptyJsonBodySchema.safeParse(request.body).success) {
+        return reply.code(400).send({ message: 'Ghi chú cần xóa không hợp lệ.' });
+      }
+      await service.deleteNote(request.authenticatedSession!.user.id, id.data);
+      return reply.code(204).send();
+    });
     app.post<{ Params: { sessionId: string } }>('/conversations/:sessionId/turns', { bodyLimit: 16384 }, async (request, reply) => {
       const id = conversationIdSchema.safeParse(request.params.sessionId);
       const body = sendTurnSchema.safeParse(request.body);
       if (!id.success || !body.success) return reply.code(400).send({ message: 'Lượt hội thoại không hợp lệ.' });
       return service.send(request.authenticatedSession!.user.id, id.data, body.data);
+    });
+    // Kết thúc buổi là idempotent: gọi lại trả góp ý đã lưu, không gọi LLM lần hai.
+    app.post<{ Params: { sessionId: string } }>('/conversations/:sessionId/end', { bodyLimit: 256 }, async (request, reply) => {
+      const id = conversationIdSchema.safeParse(request.params.sessionId);
+      if (!id.success || !emptyJsonBodySchema.safeParse(request.body).success) {
+        return reply.code(400).send({ message: 'Buổi cần kết thúc không hợp lệ.' });
+      }
+      return service.end(request.authenticatedSession!.user.id, id.data);
+    });
+    // Chỉ gọi lại khi lần trước thất bại an toàn; unknown không được tự thử lại để tránh phí hai lần.
+    app.post<{ Params: { sessionId: string } }>('/conversations/:sessionId/feedback/retry', { bodyLimit: 256 }, async (request, reply) => {
+      const id = conversationIdSchema.safeParse(request.params.sessionId);
+      if (!id.success || !emptyJsonBodySchema.safeParse(request.body).success) {
+        return reply.code(400).send({ message: 'Buổi cần thử lại góp ý không hợp lệ.' });
+      }
+      return service.retryFeedback(request.authenticatedSession!.user.id, id.data);
     });
     app.post<{ Params: { sessionId: string; turnId: string } }>('/conversations/:sessionId/turns/:turnId/audio', { bodyLimit: stt.config.maxBytes }, async (request, reply) => {
       const sessionId = conversationIdSchema.safeParse(request.params.sessionId);

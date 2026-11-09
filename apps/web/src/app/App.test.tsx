@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
 const conversationId = '00000000-0000-4000-8000-000000000015';
@@ -28,16 +28,17 @@ function stubApi(options: {
     if (url === '/api/topics/today') {
       return options.topics === false ? new Response(null, { status: 503 }) : json({ date: '2026-11-04', topicId: todayTopicId });
     }
-    if (url === '/api/conversations') {
+    if (url === '/api/conversations' || url.startsWith('/api/conversations?')) {
       if (init?.method === 'POST') {
         return json({ id: createdConversationId, createdAt: '2026-11-04T00:00:00.000Z', topic: JSON.parse(String(init.body)).topicId, topicTitle: 'Travel plans' }, 201);
       }
-      return json(conversations);
+      return json({ items: conversations, total: conversations.length, nextCursor: null });
     }
     if (url.startsWith('/api/conversations/')) {
       return json(options.detail ?? { id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId, topicTitle: 'Ordering coffee', turns: [] });
     }
     if (url === '/api/health') return json({ status: 'ok' });
+    if (url === '/api/progress') return json({ endedSessions: 0, totalTurns: 0, practiceDays: 0, lastPracticedAt: null });
     throw new Error(`Unexpected request: ${url}`);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -155,6 +156,10 @@ describe('khung ứng dụng', () => {
           : new Promise<Response>((resolve) => { resolveRefresh = resolve; });
       }
       if (url === '/api/health') return Promise.resolve(json({ status: 'ok' }));
+      if (url === '/api/progress') return Promise.resolve(json({ endedSessions: 0, totalTurns: 0, practiceDays: 0, lastPracticedAt: null }));
+      if (url === '/api/conversations' || url.startsWith('/api/conversations?')) {
+        return Promise.resolve(json({ items: [], total: 0, nextCursor: null }));
+      }
       return Promise.resolve(json([]));
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -252,4 +257,19 @@ describe('khung ứng dụng', () => {
       String(url) === '/api/conversations' && (init as RequestInit | undefined)?.method === 'POST');
     expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: 'travel-plans' });
   });
+
+  it('hiện thông báo ngoại tuyến ở mọi màn hình', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    stubApi();
+    render(<App />);
+
+    expect(await screen.findByText(/Bạn đang ngoại tuyến\. Khung ứng dụng vẫn mở/)).toBeTruthy();
+    expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
+  });
 });
+
+function restoreOnline() {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+}
+
+afterEach(restoreOnline);

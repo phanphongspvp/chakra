@@ -12,6 +12,8 @@ type VoiceRecorderProps = {
   audioError: TranslationKey | null;
   busy: boolean;
   pending: boolean;
+  /** Ngoại tuyến: không cho bắt đầu ghi âm vì bản ghi không gửi được. */
+  offline: boolean;
   onStart: () => void;
   onStop: () => void;
   onCancel: () => void;
@@ -21,14 +23,14 @@ type VoiceRecorderProps = {
 
 /** Ghi âm câu trả lời, gửi lại hoặc bỏ bản ghi chưa được xác nhận. */
 export function VoiceRecorder({
-  recording, seconds, audioBusy, pendingAudio, audioError, busy, pending, onStart, onStop, onCancel, onResend, onDiscard,
+  recording, seconds, audioBusy, pendingAudio, audioError, busy, pending, offline, onStart, onStop, onCancel, onResend, onDiscard,
 }: VoiceRecorderProps) {
   const { t } = useI18n();
   return (
     <div className="voice-recorder" role="group" aria-label={t('practice.recorderLabel')}>
       {!recording && !pendingAudio && (
         <>
-          <button type="button" className="button button-primary record-button" disabled={busy || audioBusy || !!pending} onClick={onStart}>
+          <button type="button" className="button button-primary record-button" disabled={offline || busy || audioBusy || !!pending} onClick={onStart}>
             <MicIcon />
             {t('practice.record')}
           </button>

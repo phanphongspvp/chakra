@@ -25,7 +25,7 @@ Máy chạy CI kiểm tra mã ở bên ngoài VPS; VPS tự build ảnh producti
 ```text
 ai-speaking-companion/
 ├── apps/
-│   ├── web/                 # React + Vite; file tĩnh, PWA ở giai đoạn sau
+│   ├── web/                 # React + Vite; file tĩnh, PWA (CHAKRA-39)
 │   └── api/                 # Fastify; nghiệp vụ và điều phối AI ở giai đoạn sau
 ├── packages/
 │   └── shared/              # Hợp đồng dữ liệu và schema không gây tác dụng phụ
@@ -74,13 +74,19 @@ Repo private trên GitHub Free không bật được branch protection, nên job
 
 Mô hình production hiện tại: web tĩnh ở Cloudflare Pages (`app.fanfong.cloud`); một VPS chạy Caddy chỉ reverse proxy API (`api.fanfong.cloud`) và API Fastify + Prisma; PostgreSQL ở Supabase managed, API kết nối qua session pooler có TLS. Cloudflare quản lý DNS/TLS và đứng trước cả web và API. Chi tiết ở [ADR-009](../decisions/ADR-009-cloudflare-supabase-prisma.md).
 
-Giai đoạn 1–3 đã deploy production ngày 07/11/2026: Prisma thay `pg`, database Supabase (bắt đầu trống, dữ liệu cũ chỉ là test), web sang Cloudflare Pages, Caddy chỉ còn API. Còn lại: WAF/cache, xác nhận backup/PITR, diễn tập rollback database và bỏ service `postgres`. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 mô tả lịch sử hoặc phần chưa thay thế.
+Giai đoạn 1–3 đã deploy production ngày 07/11/2026: Prisma thay `pg`, database Supabase (bắt đầu trống, dữ liệu cũ chỉ là test), web sang Cloudflare Pages, Caddy chỉ còn API. Cloudflare Free dùng managed rules mặc định, rate limit 6 request/10 giây/IP cho đăng nhập và bypass cache API. Supabase Free không có scheduled backup/PITR; người dùng đã chấp nhận rủi ro cho dữ liệu cá nhân. Chưa diễn tập rollback database; service `postgres` vẫn giữ. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 mô tả lịch sử hoặc phần chưa thay thế.
 
 ## Giao diện dùng chung — CHAKRA-41
 
 `apps/web` dùng một **app shell** (header, vùng nội dung, bottom navigation Trang chủ/Luyện tập/Lịch sử/Hồ sơ) và điều hướng bằng state React, không thêm thư viện router. Phiên đăng nhập nằm trong `useSession` ở cấp app để mọi màn hình dùng chung; tải lại trang quay về Trang chủ, deep link từng màn hình chưa được hỗ trợ.
 
-Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mockup/quiet_fluency/DESIGN.md`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Các tính năng gợi ý, góp ý, chi tiết lịch sử và PWA vẫn thuộc issue riêng.
+Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `docs/design/DESIGN.md`; `pnpm check:design` báo lỗi khi token trong mã lệch tài liệu hoặc khi mã dùng màu/font literal ngoài `:root`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Gợi ý tăng dần và góp ý cuối buổi đã có từ CHAKRA-36/37, lịch sử/ghi chú/tiến bộ từ CHAKRA-38; PWA có từ CHAKRA-39.
+
+## PWA cài được trên điện thoại — CHAKRA-39
+
+`apps/web/public/manifest.webmanifest` khai báo tên, `start_url`, `display: standalone`, màu Quiet Fluency và biểu tượng 192/512 kèm bản maskable; `index.html` thêm manifest, biểu tượng Apple và meta cho iOS. Service worker nguồn ở `apps/web/public/sw.js`; khi build, plugin trong `apps/web/vite.config.ts` chép danh sách precache cùng mã phiên bản vào `dist/sw.js` để mỗi bản có cache riêng và dọn cache cũ khi kích hoạt.
+
+Service worker chỉ đăng ký ở bản production (`import.meta.env.PROD`), không cache request `/api` hay request khác origin, và không giữ phản hồi API, cookie, bản chép lời hay âm thanh. Bản mới được tải sẵn nhưng chờ người dùng bấm **Tải lại** (thông báo toàn ứng dụng) rồi mới kích hoạt, tránh đổi mã giữa lúc đang ghi âm hoặc gửi lượt. Khi ngoại tuyến, khung giao diện mở từ cache, băng thông báo nêu phần cần mạng, và nút gửi/ghi âm bị khóa. Hướng dẫn cài, kiểm tra và giới hạn ở [runbook PWA](../runbooks/pwa-install.md).
 
 ## Song ngữ Anh–Việt — CHAKRA-43
 
@@ -89,6 +95,22 @@ Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mocku
 ## Chủ đề hằng ngày — CHAKRA-35
 
 Danh sách chủ đề tĩnh (A1–B1, tiêu đề/mô tả tiếng Anh) nằm trong `packages/shared/src/topics.ts`; không gọi AI để chọn. Backend chọn chủ đề gợi ý ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, trả qua `GET /topics/today`. Buổi học mới lưu mã chủ đề ở cột `conversations.topic` và tiêu đề lúc tạo ở `conversations.topic_title` (có thể `NULL` cho dữ liệu cũ); danh sách/chi tiết buổi trả `topic` và `topicTitle`. Mỗi lượt gửi thêm tiêu đề/mô tả chủ đề (cắt độ dài) vào chỉ dẫn hệ thống gửi LLM và tính trong ngân sách `LLM_MAX_INPUT_TOKENS`, không đổi nhà cung cấp AI. Giao diện web hiện chủ đề hôm nay ở Trang chủ, cho đổi chủ đề trước khi bắt đầu, và hiện chủ đề trong Luyện tập/Lịch sử; buổi cũ không có chủ đề hiện “Không có chủ đề”. Chi tiết hợp đồng ở [TEXT-CONVERSATIONS](TEXT-CONVERSATIONS.md).
+
+## Gợi ý tăng dần — CHAKRA-36
+
+Kho gợi ý tĩnh theo chủ đề nằm trong `packages/shared/src/hints.ts`, gồm ba mức tăng dần: từ vựng, cấu trúc câu và câu trả lời mẫu (blueprint 2.4). Nội dung là tiếng Anh để người học dùng trực tiếp; nhãn mức đi qua từ điển giao diện. Giao diện Luyện tập hiện nút **Gợi ý**; bấm mở bảng gợi ý nổi phía trên cụm nhập liệu, mỗi lần bấm mở thêm một mức và không tự bật. Bảng có nút ẩn, đóng bằng phím Escape và tự đóng khi đổi buổi; cụm nhập liệu dính đáy giữ nguyên chiều cao khi mở gợi ý. Gợi ý chỉ là trạng thái cục bộ trên trình duyệt: không gửi lượt hội thoại, không gọi LLM/TTS và không đổi dữ liệu buổi học. Chủ đề cũ, mã lạ hoặc chủ đề chưa có gợi ý thì ẩn nút, không làm lỗi giao diện. Không thay đổi API, cơ sở dữ liệu hay hạn mức AI. Dịch câu hỏi của AI sang tiếng Việt được hoãn khỏi issue này; muốn làm sau phải tính hạn mức, chống trùng và không tự thử lại khi kết quả chưa rõ.
+
+## Kết thúc buổi và góp ý — CHAKRA-37
+
+`conversations.ended_at` đánh dấu buổi đã kết thúc; bảng `conversation_feedback` lưu tối đa một góp ý cho mỗi buổi cùng `request_id` dùng làm khóa giữ chỗ hạn mức LLM. Chỉ `POST /conversations/:sessionId/end` do người dùng bấm **Kết thúc buổi** mới gọi LLM; gửi lượt bình thường không tạo góp ý. Prompt dùng chủ đề và các lượt đã trả lời gần nhất, cùng `LLM_TIMEOUT_MS`, hạn mức ngày và ngân sách token như hội thoại; mô hình chỉ trả JSON gồm một điểm sửa tiếng Việt, giải thích tiếng Việt và một câu ví dụ tiếng Anh. Không có điểm số, CEFR hay nhận xét phát âm.
+
+Kết thúc idempotent và dùng khóa buổi: gọi lại trả góp ý đã lưu, không gọi LLM lần hai. Hết hạn mức hoặc LLM từ chối rõ ràng tạo trạng thái `failed` an toàn để thử lại; timeout/lỗi mạng/JSON sai tạo `unknown` và không tự gọi lại. `POST /conversations/:sessionId/feedback/retry` chỉ nhận `failed` + `retryable: true`. Buổi đã kết thúc từ chối gửi lượt/âm thanh mới (409) nhưng vẫn đọc bản chép lời và phát lại câu trả lời. Giao diện có xác nhận, trạng thái đang tạo, thẻ góp ý và nút thử lại; log không chứa bản chép lời hay nội dung góp ý. Chi tiết ở [TEXT-CONVERSATIONS](TEXT-CONVERSATIONS.md).
+
+## Lịch sử, ghi chú và tiến bộ — CHAKRA-38
+
+`GET /conversations` trả một trang `{ items, nextCursor, total }` thay vì toàn bộ lịch sử. Mỗi mục có chủ đề, thời điểm bắt đầu, `endedAt`, `turnCount` và `feedbackStatus`; phân trang bằng con trỏ là mã buổi cuối trang (mặc định 20, tối đa 50). Con trỏ phải thuộc người đang đăng nhập. `GET /progress` tính từ dữ liệu đã lưu: số buổi đã kết thúc, tổng số lượt, số ngày UTC có ít nhất một lượt và buổi gần nhất có lượt; không suy ra CEFR hay chấm điểm.
+
+Bảng `conversation_notes` lưu tối đa một ghi chú cho mỗi buổi, nội dung 1–2000 ký tự sau khi cắt khoảng trắng, xóa theo buổi bằng khóa ngoại cascade. `GET /conversations/:sessionId` trả thêm `note`; `PUT` và `DELETE /conversations/:sessionId/note` tạo/sửa/xóa. Mọi truy vấn kiểm tra chủ sở hữu qua `conversations`; người khác nhận 404 và không đọc/sửa được ghi chú. Không ghi nội dung ghi chú hoặc bản chép lời vào log. Giao diện Lịch sử có khung tiến bộ ghi rõ đây là mức luyện tập, nút tải thêm và trạng thái buổi; màn Luyện tập hiện ghi chú đã lưu để sửa hoặc xóa. Không lưu âm thanh gốc lâu dài.
 
 ## Quy tắc phụ thuộc
 
@@ -129,4 +151,4 @@ Các trạng thái gợi ý, chưa phải schema cuối cùng: `received`, `tran
 
 ## Chi tiết chờ triển khai
 
-Phiên bản công cụ cụ thể; định dạng âm thanh/giới hạn tải lên và model STT đã có [ADR-006](../decisions/ADR-006-gemini-stt.md) (chờ review); model/giọng TTS ở [ADR-007](../decisions/ADR-007-gemini-tts.md) (chờ review); cấu trúc prompt (chỉ dẫn cho AI); giới hạn token và chi phí; nơi lưu/thời hạn giữ bản sao lưu; cơ chế service worker của PWA; công cụ giám sát; thay đổi cấu trúc cơ sở dữ liệu. Quy trình triển khai/quay lại production đã có ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md) (chờ review).
+Phiên bản công cụ cụ thể; định dạng âm thanh/giới hạn tải lên và model STT đã có [ADR-006](../decisions/ADR-006-gemini-stt.md) (chờ review); model/giọng TTS ở [ADR-007](../decisions/ADR-007-gemini-tts.md) (chờ review); cấu trúc prompt (chỉ dẫn cho AI); giới hạn token và chi phí; nơi lưu/thời hạn giữ bản sao lưu; công cụ giám sát; thay đổi cấu trúc cơ sở dữ liệu. Quy trình triển khai/quay lại production đã có ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md) (chờ review). Cơ chế service worker đã có từ CHAKRA-39, chi tiết ở phần PWA phía trên và [runbook cài đặt](../runbooks/pwa-install.md).

@@ -11,10 +11,11 @@ const topic: Topic = {
   level: 'A2',
 };
 const json = (value: unknown) => new Response(JSON.stringify(value));
+const page = (items: unknown[], total = items.length) => ({ items, total, nextCursor: null });
 
 describe('Trang chủ', () => {
   it('hiện chủ đề hôm nay, cho đổi chủ đề và bắt đầu buổi với chủ đề đang chọn', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: topic.id, topicTitle: topic.title }])));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: topic.id, topicTitle: topic.title }]))));
     const onStartPractice = vi.fn().mockResolvedValue(undefined);
     const onRotateTopic = vi.fn();
     render(<HomeScreen username="learner_a" topic={topic} topicState="ready" onRotateTopic={onRotateTopic}
@@ -34,7 +35,7 @@ describe('Trang chủ', () => {
   });
 
   it('hiển thị trạng thái rỗng thật và bắt đầu buổi đầu tiên với chủ đề hôm nay', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([])));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([]))));
     const onStartPractice = vi.fn().mockResolvedValue(undefined);
     render(<HomeScreen username="learner_a" topic={topic} topicState="ready" onRotateTopic={vi.fn()}
       onReloadTopic={vi.fn()} onStartPractice={onStartPractice} onOpenSession={vi.fn()} />);
@@ -45,7 +46,7 @@ describe('Trang chủ', () => {
   });
 
   it('báo lỗi tải chủ đề và cho thử lại, không bắt đầu buổi khi chưa có chủ đề', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([])));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([]))));
     const onReloadTopic = vi.fn();
     render(<HomeScreen username="learner_a" topic={null} topicState="error" onRotateTopic={vi.fn()}
       onReloadTopic={onReloadTopic} onStartPractice={vi.fn()} onOpenSession={vi.fn()} />);

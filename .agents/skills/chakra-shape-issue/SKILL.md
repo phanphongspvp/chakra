@@ -1,6 +1,6 @@
 ---
 name: chakra-shape-issue
-description: Làm rõ mục tiêu, phương án và tiêu chí nghiệm thu của một issue trước khi viết mã; dùng khi yêu cầu còn mơ hồ, có nhiều cách làm hoặc cần chốt thiết kế trong AI Speaking Companion.
+description: Dùng khi yêu cầu hoặc issue trong AI Speaking Companion còn mơ hồ về mục tiêu/phạm vi, có nhiều cách làm, hoặc cần chốt thiết kế và tiêu chí nghiệm thu trước khi viết mã.
 argument-hint: "[mã issue hoặc mô tả tính năng]"
 ---
 

@@ -15,10 +15,20 @@ export interface ConversationProvider {
   reply(messages: ChatMessage[], signal: AbortSignal, systemPrompt: string): Promise<ProviderReply>;
 }
 
+export const fakeFeedbackReply = {
+  priority: 'Dùng câu ngắn và rõ ràng',
+  explanation: 'Câu trả lời nên có một ý chính và một động từ rõ ràng.',
+  example: 'I usually practice English in the evening.',
+};
+
 // Chỉ giả lập; không có SDK, khóa hoặc lời gọi mạng tới nhà cung cấp.
 export const fakeConversationProvider: ConversationProvider = {
-  async reply(messages, signal) {
+  async reply(messages, signal, systemPrompt) {
     signal.throwIfAborted();
+    if (systemPrompt.includes('English writing coach')) {
+      const text = JSON.stringify(fakeFeedbackReply);
+      return { text, tokens: messages.reduce((sum, message) => sum + estimateTokens(message.content), estimateTokens(text)) };
+    }
     const input = messages.at(-1)?.content ?? '';
     const text = input.toLowerCase().includes('hello')
       ? 'Hello! What do you like to do in your free time?'

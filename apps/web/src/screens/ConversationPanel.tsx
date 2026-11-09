@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Conversation, ConversationSummary, SendTurn, Turn } from '@companion/shared';
+import { hintsByTopicId, type Conversation, type ConversationListItem, type SendTurn, type Turn } from '@companion/shared';
 import {
-  ConversationRequestError, createConversation, listConversations, readConversation, sendConversationAudio, sendConversationTurn,
-  speakConversationTurn,
+  ConversationRequestError, createConversation, endConversation, listConversations, readConversation, retryConversationFeedback,
+  sendConversationAudio, sendConversationTurn, speakConversationTurn,
 } from '../lib/conversations';
 import { RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from '../lib/audio-recorder';
 import { ConversationComposer } from '../components/ConversationComposer';
+import { ConversationHints } from '../components/ConversationHints';
 import { ConversationTranscript } from '../components/ConversationTranscript';
+import { PracticeEndPanel } from '../components/PracticeEndPanel';
 import { PracticeHeader } from '../components/PracticeHeader';
+import { SessionNote } from '../components/SessionNote';
 import { VoiceRecorder } from '../components/VoiceRecorder';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { isOnline } from '../lib/network';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
 
@@ -56,16 +61,30 @@ function withTurn(current: Conversation | null, sessionId: string, result: Turn)
   };
 }
 
+function textInputDisabled(ended: boolean, busy: boolean, pending: boolean, failed: boolean, recording: boolean, audioBusy: boolean, pendingAudio: boolean) {
+  return ended || busy || pending || failed || recording || audioBusy || pendingAudio;
+}
+
+function submitButtonDisabled(ended: boolean, busy: boolean, audioBusy: boolean, recording: boolean, pendingAudio: boolean) {
+  return ended || busy || audioBusy || recording || pendingAudio;
+}
+
 type ConversationPanelProps = {
   /** Mở đúng buổi được chọn từ Lịch sử; để trống thì mở buổi gần nhất. */
   initialConversationId?: string | null;
+  /** Số thứ tự của buổi được chọn, dùng khi buổi đó nằm ngoài trang đầu. */
+  initialSessionNumber?: number | null;
   /** Chủ đề cho buổi tạo mới tại đây; `null` khi chưa có gợi ý hôm nay. */
   newSessionTopicId: string | null;
 };
 
-export function ConversationPanel({ initialConversationId = null, newSessionTopicId }: ConversationPanelProps) {
+type SessionOption = ConversationListItem & { number: number };
+
+export function ConversationPanel({ initialConversationId = null, initialSessionNumber = null, newSessionTopicId }: ConversationPanelProps) {
   const { t } = useI18n();
-  const [sessions, setSessions] = useState<ConversationSummary[]>([]);
+  const online = useOnlineStatus();
+  const [sessions, setSessions] = useState<SessionOption[]>([]);
+  const [sessionTotal, setSessionTotal] = useState(0);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<SendTurn | null>(null);
@@ -77,9 +96,13 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
   const [audioBusy, setAudioBusy] = useState(false);
   const [audioError, setAudioError] = useState<TranslationKey | null>(null);
   const [pendingAudio, setPendingAudio] = useState<{ turnId: string; blob: Blob; seconds: number } | null>(null);
+  const [ending, setEnding] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<TranslationKey | null>(null);
   const controller = useRef<AbortController | null>(null);
   // Chỉ dùng ID mở từ Lịch sử cho lần tải đầu; các lần "Tải lại" sau đó mở buổi gần nhất.
   const startupId = useRef(initialConversationId);
+  const startupNumber = useRef(initialSessionNumber);
   const audioController = useRef<AbortController | null>(null);
   const recordingRef = useRef<Recording | null>(null);
   const secondsRef = useRef(0);
@@ -95,22 +118,36 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
     controller.current = active;
     inFlight.current = true;
     setBusy(true);
-    void listConversations(active.signal).then(async (items) => {
+    void listConversations(active.signal).then(async (page) => {
+      const items = page.items;
       const targetId = startupId.current ?? items[0]?.id;
       const latest = targetId ? await readConversation(targetId, active.signal) : null;
-      if (!active.signal.aborted) { setSessions(items); setConversation(latest); setMessageKey(null); }
+      const options: SessionOption[] = items.map((item, index) => ({ ...item, number: page.total - index }));
+      // Buổi quá cũ có thể nằm ngoài trang đầu; thêm vào bộ chọn để không hiện ô trống.
+      if (latest && !options.some((item) => item.id === latest.id)) {
+        options.push({
+          id: latest.id, createdAt: latest.createdAt, topic: latest.topic, topicTitle: latest.topicTitle,
+          endedAt: latest.endedAt, turnCount: latest.turns.length,
+          feedbackStatus: latest.feedback?.status ?? null, number: startupNumber.current ?? page.total + 1,
+        });
+      }
+      if (!active.signal.aborted) {
+        setSessions(options); setSessionTotal(page.total); setConversation(latest); setMessageKey(null);
+        setConfirmEnd(false); setFeedbackError(null);
+      }
     }).catch((error: unknown) => {
       if (!active.signal.aborted) {
         if (error instanceof ConversationRequestError && error.status === 401) {
           setConversation(null); setSessions([]); setPending(null); setInput('');
           setMessageKey('auth.sessionExpired');
         } else {
-          setMessageKey('conversationError.loadFailed');
+          setMessageKey(isOnline() ? 'conversationError.loadFailed' : 'conversationError.offline');
         }
       }
     }).finally(() => {
       if (!active.signal.aborted) {
         startupId.current = null;
+        startupNumber.current = null;
         setBusy(false);
         inFlight.current = false;
       }
@@ -145,6 +182,8 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
           setMessageKey('auth.sessionExpired');
         } else if (error instanceof ConversationRequestError && error.status === 429) {
           setMessageKey('conversationError.quota');
+        } else if (!isOnline()) {
+          setMessageKey('practice.offline');
         } else {
           setMessageKey('conversationError.generic');
         }
@@ -154,7 +193,41 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
     }
   }
 
+  async function finish(action: 'end' | 'retry') {
+    if (!conversation || inFlight.current || !controller.current) return;
+    const sessionId = conversation.id;
+    const signal = controller.current.signal;
+    inFlight.current = true;
+    setBusy(true);
+    setEnding(true);
+    setConfirmEnd(false);
+    setFeedbackError(null);
+    setMessageKey(null);
+    try {
+      const result = action === 'end'
+        ? await endConversation(sessionId, signal)
+        : await retryConversationFeedback(sessionId, signal);
+      if (!signal.aborted) {
+        setConversation((current) => current && current.id === result.id
+          ? { ...current, endedAt: result.endedAt, feedback: result.feedback }
+          : current);
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        if (error instanceof ConversationRequestError && error.status === 401) {
+          setConversation(null); setSessions([]); setPending(null); setInput(''); setPendingAudio(null);
+          setMessageKey('auth.sessionExpired');
+        } else {
+          setFeedbackError('feedbackError.endFailed');
+        }
+      }
+    } finally {
+      if (!signal.aborted) { setBusy(false); setEnding(false); inFlight.current = false; }
+    }
+  }
+
   function createNew() {
+    setConfirmEnd(false); setFeedbackError(null);
     const topicId = newSessionTopicId;
     if (!topicId) {
       setMessageKey('practice.topicUnavailable');
@@ -163,20 +236,25 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
     void operate(async (signal) => {
       const created = await createConversation(signal, topicId);
       if (!signal.aborted) {
-        setSessions([created, ...sessions]); setConversation({ ...created, turns: [] }); setInput('');
-        setPendingAudio(null); setAudioError(null);
+        setSessions([{ ...created, turnCount: 0, feedbackStatus: null, number: sessionTotal + 1 }, ...sessions]); setSessionTotal((value) => value + 1); setConversation({ ...created, turns: [], feedback: null, note: null }); setInput('');
+        setPendingAudio(null); setAudioError(null); setConfirmEnd(false); setFeedbackError(null);
       }
     });
   }
 
   function reload() {
-    setPending(null); setInput(''); setPendingAudio(null); setAudioError(null); setAttempt((value) => value + 1);
+    setPending(null); setInput(''); setPendingAudio(null); setAudioError(null);
+    setConfirmEnd(false); setFeedbackError(null); setAttempt((value) => value + 1);
   }
 
   function openSession(id: string) {
+    setConfirmEnd(false); setFeedbackError(null);
     void operate(async (signal) => {
       const value = await readConversation(id, signal);
-      if (!signal.aborted) { setConversation(value); setInput(''); setPendingAudio(null); setAudioError(null); }
+      if (!signal.aborted) {
+        setConversation(value); setInput(''); setPendingAudio(null); setAudioError(null);
+        setConfirmEnd(false); setFeedbackError(null);
+      }
     });
   }
 
@@ -186,7 +264,11 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
 
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!conversation || !input.trim() || recording || pendingAudio) return;
+    if (!online) {
+      setMessageKey('practice.offline');
+      return;
+    }
+    if (!conversation || conversation.endedAt || !input.trim() || recording || pendingAudio) return;
     const turn = pending ?? { turnId: crypto.randomUUID(), input: input.trim() };
     void operate(async (signal) => {
       setPending(turn);
@@ -204,7 +286,11 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
   }
 
   async function beginRecording() {
-    if (!conversation || recording || pendingAudio) return;
+    if (!online) {
+      setMessageKey('practice.offline');
+      return;
+    }
+    if (!conversation || conversation.endedAt || recording || pendingAudio) return;
     setAudioError(null);
     setMessageKey(null);
     try {
@@ -340,7 +426,7 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
       if (request.signal.aborted) return;
       setSpeech(null);
       const status = error instanceof ConversationRequestError ? error.status : 0;
-      const key = SPEECH_ERRORS[status] ?? 'speechError.generic';
+      const key = !isOnline() ? 'speechError.offline' : SPEECH_ERRORS[status] ?? 'speechError.generic';
       setSpeechError({ turnId, key });
     } finally {
       if (speechController.current === request) speechController.current = null;
@@ -353,37 +439,56 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
   }
 
   function practiceStatus() {
+    if (ending) return t('practice.ending');
     if (busy) return t('practice.statusBusy');
+    if (conversation?.endedAt) return t('practice.ended');
     if (audioBusy) return t('practice.statusAudioBusy');
     if (!newSessionTopicId) return t('practice.topicUnavailable');
     return conversation ? t('practice.statusReady') : t('practice.statusNoSession');
   }
 
+  const ended = conversation?.endedAt != null;
   const failed = conversation?.turns.find((turn) => turn.status === 'failed' || turn.status === 'transcribed');
-  const textDisabled = busy || !!pending || !!failed || !!recording || audioBusy || !!pendingAudio;
-  const submitDisabled = busy || audioBusy || !!recording || !!pendingAudio;
+  const textDisabled = textInputDisabled(ended, busy, !!pending, !!failed, !!recording, audioBusy, !!pendingAudio);
+  const submitDisabled = submitButtonDisabled(ended, busy, audioBusy, !!recording, !!pendingAudio) || !online;
   return (
     <section className="practice" aria-labelledby="conversation-title">
       <PracticeHeader sessions={sessions} conversation={conversation} status={practiceStatus()} busy={busy}
-        audioBusy={audioBusy} pending={!!pending} recording={!!recording} topicReady={newSessionTopicId !== null}
-        onCreate={createNew} onReload={reload} onOpenSession={openSession} />
+        audioBusy={audioBusy} pending={!!pending} recording={!!recording} ended={ended} ending={ending}
+        topicReady={newSessionTopicId !== null}
+        onCreate={createNew} onReload={reload} onOpenSession={openSession} onEnd={() => setConfirmEnd(true)} />
+
+      <PracticeEndPanel conversation={conversation} confirmEnd={confirmEnd} ending={ending} feedbackError={feedbackError}
+        onCancel={() => setConfirmEnd(false)} onConfirm={() => { void finish('end'); }}
+        onRetry={() => { void finish('retry'); }} onCheck={() => { void finish('end'); }} />
 
       {conversation ? (
         <>
+          <SessionNote
+            key={conversation.id}
+            conversationId={conversation.id}
+            note={conversation.note}
+            onChange={(note) => setConversation((current) => current && current.id === conversation.id ? { ...current, note } : current)}
+          />
           <ConversationTranscript turns={conversation.turns} busy={busy} pending={!!pending} audioBusy={audioBusy}
             recording={!!recording} speech={speech} speechError={speechError} speechLabel={speechLabel}
             onPlay={(turnId) => { void playSpeech(turnId); }} onPrepareRetry={prepareRetry} />
 
-          <div className="practice-dock">
-            {messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>}
+          {!ended && (
+            <div className="practice-dock">
+              {messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>}
+              {!online && messageKey !== 'practice.offline' && <p className="form-alert" role="status">{t('practice.offline')}</p>}
 
-            <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
-              audioError={audioError} busy={busy} pending={!!pending} onStart={() => { void beginRecording(); }}
-              onStop={stopRecording} onCancel={cancelRecording} onResend={resendAudio} onDiscard={discardAudio} />
+              <ConversationHints key={conversation.id} hints={hintsByTopicId(conversation.topic)} />
 
-            <ConversationComposer input={input} pending={!!pending} textDisabled={textDisabled} submitDisabled={submitDisabled}
-              onChange={setInput} onSubmit={send} />
-          </div>
+              <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
+                audioError={audioError} busy={busy} pending={!!pending} offline={!online} onStart={() => { void beginRecording(); }}
+                onStop={stopRecording} onCancel={cancelRecording} onResend={resendAudio} onDiscard={discardAudio} />
+
+              <ConversationComposer input={input} pending={!!pending} textDisabled={textDisabled} submitDisabled={submitDisabled}
+                onChange={setInput} onSubmit={send} />
+            </div>
+          )}
 
           <audio ref={player} hidden onEnded={() => setSpeech(null)} onError={handlePlayerError} />
         </>
