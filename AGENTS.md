@@ -54,6 +54,7 @@ Các thuật ngữ thường dùng: **agent** là trợ lý AI; **skill** là h�
 
 - CI kiểm tra chất lượng PR chỉ chạy khi PR sẵn sàng review, gồm lúc chuyển sang `Ready for review` và các lần cập nhật commit sau đó; bỏ qua PR nháp.
 - Mỗi thay đổi cần được kiểm tra phù hợp với mức rủi ro. Với M1-001: kiểm thử đường dẫn kiểm tra hoạt động của API và kiểm tra kết nối web/API tối thiểu.
+- Kiểm thử không tự lặp lại: giá trị mong đợi là giá trị cụ thể, ví dụ tính tay hoặc giá trị trong đặc tả, không tính lại theo cách mã tính. Kiểm thử qua giao diện công khai của đối tượng; không mock thành phần nội bộ hay đọc thẳng cơ sở dữ liệu khi đã có API để gọi.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` phải chạy được từ thư mục gốc và cho kết quả đạt.
 - Không gọi AI thật có tính phí trong kiểm tra CI thông thường; dùng phản hồi giả lập để kiểm thử có kết quả ổn định.
 - Cập nhật tài liệu khi giao diện lập trình hoặc lệnh thay đổi; báo cáo chính xác lệnh đã chạy và phần chưa kiểm chứng.

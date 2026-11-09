@@ -1,6 +1,6 @@
 ---
 name: chakra-github-delivery
-description: Chuẩn bị nhánh và bàn giao thay đổi của AI Speaking Companion bằng Git/GitHub CLI; commit, push, tạo hoặc cập nhật PR nháp khi đã được cho phép, xử lý feedback review hoặc chạy thử không ghi bên ngoài.
+description: Dùng khi cần tạo nhánh, commit, push, tạo/cập nhật PR nháp, xử lý feedback review hoặc chạy thử không ghi bên ngoài cho thay đổi của AI Speaking Companion; chỉ ghi lên GitHub khi đã được cho phép.
 argument-hint: "[mã issue]"
 disable-model-invocation: true
 ---

@@ -1,6 +1,6 @@
 ---
 name: chakra-code-review
-description: Chế độ ủy quyền (delegation) của open-code-review (OCR). Thay vì để OCR gọi endpoint LLM, skill này hướng dẫn agent đang chạy tự review mã, chỉ dùng OCR cho phần xử lý có tính xác định: chọn file và xác định quy tắc. Dùng khi agent cần tự điều khiển việc review bằng năng lực LLM của chính mình.
+description: Dùng khi cần review mã hoặc diff bằng chính agent đang chạy, với CLI `ocr` (open-code-review) ở chế độ ủy quyền; không cấu hình hay gọi endpoint LLM của OCR.
 license: Apache-2.0
 compatibility: >
   Cần cài CLI `ocr` (qua `npm install -g

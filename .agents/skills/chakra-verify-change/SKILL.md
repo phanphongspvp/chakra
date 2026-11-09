@@ -1,6 +1,6 @@
 ---
 name: chakra-verify-change
-description: Kiểm chứng thay đổi trong AI Speaking Companion bằng bốn lệnh gốc, kiểm tra theo rủi ro và báo cáo bằng chứng trung thực; dùng độc lập hoặc trước review và bàn giao issue/sửa lỗi.
+description: Dùng khi cần kiểm chứng một thay đổi trong AI Speaking Companion, độc lập hoặc trước review và bàn giao issue/sửa lỗi; không ghi đạt khi chưa chạy lệnh.
 allowed-tools: Bash(pnpm lint), Bash(pnpm typecheck), Bash(pnpm test), Bash(pnpm build), Bash(pnpm check:agents)
 ---
 
