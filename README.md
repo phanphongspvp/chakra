@@ -228,7 +228,7 @@ Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm d
 
 ## Giao diện và design token (CHAKRA-41)
 
-Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
+Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Nguồn sự thật của hệ thiết kế là [docs/design/DESIGN.md](docs/design/DESIGN.md); `pnpm check:design` (chạy trong `pnpm lint`) đối chiếu token `--color-*`/`--font-*` với tài liệu và chặn màu/font literal ngoài `:root`. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
 
 Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, thẻ chủ đề, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi, chủ đề hôm nay), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
 
