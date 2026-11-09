@@ -18,8 +18,11 @@ Các đường dẫn bên dưới là đường dẫn backend. Trình duyệt th
 | --- | --- | --- |
 | `GET /topics/today` | Không có | 200, `{ date, topicId }` — chủ đề gợi ý ổn định theo người dùng và ngày UTC |
 | `POST /conversations` | `{ topicId }` | 201, `{ id, createdAt, topic, topicTitle, endedAt }` |
-| `GET /conversations` | Không có | 200, danh sách `{ id, createdAt, topic, topicTitle, endedAt }` của chính người dùng, mới nhất trước |
-| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, topic, topicTitle, endedAt, turns, feedback }` |
+| `GET /conversations?limit=20&cursor=<id>` | `limit` 1–50 (mặc định 20), `cursor` là mã buổi cuối trang trước | 200, `{ items: [{ id, createdAt, topic, topicTitle, endedAt, turnCount, feedbackStatus }], nextCursor, total }` của chính người dùng, mới nhất trước |
+| `GET /progress` | Không có | 200, `{ endedSessions, totalTurns, practiceDays, lastPracticedAt }` |
+| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, topic, topicTitle, endedAt, turns, feedback, note }` |
+| `PUT /conversations/:sessionId/note` | `{ content }`, 1–2000 ký tự sau khi cắt khoảng trắng | 200, `{ content, createdAt, updatedAt }` — tạo mới hoặc cập nhật |
+| `DELETE /conversations/:sessionId/note` | `{}` | 204, xóa ghi chú nhưng giữ buổi |
 | `POST /conversations/:sessionId/turns` | `{ turnId, input }` | 200, `{ turnId, input, status, answer }` |
 | `POST /conversations/:sessionId/end` | `{}` | 200, `{ id, endedAt, feedback }` — kết thúc idempotent và tạo tối đa một góp ý |
 | `POST /conversations/:sessionId/feedback/retry` | `{}` | 200, `{ id, endedAt, feedback }` — chỉ khi góp ý thất bại an toàn |
@@ -56,6 +59,14 @@ Quy tắc kết thúc:
 - Buổi đã kết thúc từ chối gửi lượt mới hoặc tải âm thanh mới (409); vẫn đọc được bản chép lời và phát lại câu trả lời đã lưu. Giao diện ẩn ô nhập, hiện thẻ góp ý và nút **Kết thúc buổi** có bước xác nhận.
 - Không ghi bản chép lời, nội dung góp ý, cookie hoặc khóa vào log; chỉ ghi loại lỗi và mã HTTP.
 
+## Lịch sử, ghi chú và tiến bộ — CHAKRA-38
+
+`GET /conversations` không còn tải toàn bộ lịch sử. Mỗi trang mặc định 20 buổi, tối đa 50; `nextCursor` là mã buổi cuối trang và là `null` khi hết dữ liệu. `total` là tổng số buổi của người dùng. Con trỏ phải là UUID của một buổi thuộc chính người đang đăng nhập; con trỏ lạ hoặc của người khác trả 400, tham số `limit`/`cursor` sai cũng trả 400. `turnCount` đếm mọi lượt đã lưu, gồm cả `failed`/`unknown`; `feedbackStatus` là trạng thái góp ý hoặc `null` khi chưa có.
+
+`conversation_notes` lưu tối đa một ghi chú cho mỗi buổi. `PUT` là idempotent: tạo mới hoặc cập nhật nội dung; `DELETE` xóa ghi chú nhưng không xóa buổi và gọi lại vẫn trả 204. Nội dung được cắt khoảng trắng hai đầu, phải dài 1–2000 ký tự; ràng buộc tương tự được kiểm tra trong PostgreSQL. Quyền sở hữu lấy từ `conversations.user_id`; người khác nhận 404 khi đọc buổi hoặc gọi PUT/DELETE, không tiết lộ ghi chú có tồn tại hay không. Nội dung ghi chú và bản chép lời không bao giờ được ghi log.
+
+`GET /progress` chỉ đếm dữ liệu đã lưu: `endedSessions` là số buổi có `ended_at`; `totalTurns` là tổng lượt của người dùng; `practiceDays` là số ngày UTC có ít nhất một buổi có lượt; `lastPracticedAt` là buổi gần nhất có lượt hoặc `null`. Khung này không suy ra CEFR, không chấm điểm và không dùng số liệu mẫu. Giao diện Lịch sử hiện các con số này, nhãn trạng thái kết thúc/góp ý và nút tải thêm; màn Luyện tập hiện ghi chú đã lưu để sửa hoặc xóa. Buổi cũ thiếu chủ đề, góp ý hoặc ghi chú vẫn mở được với giá trị `null`.
+
 ## Chống trùng, thứ tự và phục hồi
 
 - Backend lấy `userId` từ phiên, không nhận chủ sở hữu từ body/query/header. Truy vấn buổi đều có điều kiện người sở hữu.
@@ -71,8 +82,10 @@ Chạy `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Chạy `pnpm te
 
 Bộ kiểm thử hội thoại dùng PostgreSQL thật cho quyền A/B, ba lượt và mở lại app, chống trùng/gửi đồng thời, nội dung xung đột, lỗi/timeout và phục hồi, ràng buộc database và log không chứa dữ liệu riêng tư. Bộ giao diện kiểm tra tạo buổi, ba lượt, tải lại, giữ ID khi lỗi mạng, phục hồi lượt thất bại và xóa nội dung khi phiên bị thu hồi. Từ CHAKRA-37 có thêm bộ tích hợp cho kết thúc/góp ý: một góp ý duy nhất, gọi lại không gọi LLM, A/B, lỗi an toàn/unknown, hết hạn mức, timeout, log riêng tư; bộ giao diện kiểm tra xác nhận, hiện góp ý, thử lại, unknown và mở lại buổi đã kết thúc.
 
-Từ CHAKRA-35, mỗi buổi mới gắn với một chủ đề tĩnh và chủ đề được gửi trong chỉ dẫn LLM; không có AI thật, phân trang lịch sử hoặc PWA. Danh sách và nội dung buổi được tải toàn bộ, phù hợp lượng dữ liệu thử nhỏ. (Đã xử lý ở CHAKRA-16: không còn giữ giao dịch trong lúc chờ AI.) Việc tự thử lại bản giả lập là an toàn vì không có phí/tác dụng phụ; điều này không cho phép tự thử lại lời gọi nhà cung cấp thật khi kết quả chưa rõ.
+Từ CHAKRA-35, mỗi buổi mới gắn với một chủ đề tĩnh và chủ đề được gửi trong chỉ dẫn LLM. Từ CHAKRA-38, danh sách lịch sử phân trang và chi tiết buổi trả thêm ghi chú; không còn tải toàn bộ lịch sử. Không có PWA hoặc AI thật trong các bộ kiểm thử thường. (Đã xử lý ở CHAKRA-16: không còn giữ giao dịch trong lúc chờ AI.) Việc tự thử lại bản giả lập là an toàn vì không có phí/tác dụng phụ; điều này không cho phép tự thử lại lời gọi nhà cung cấp thật khi kết quả chưa rõ.
 
 Từ CHAKRA-37, kết thúc buổi dùng `POST /conversations/:sessionId/end` để đánh dấu `ended_at` và tạo góp ý bằng LLM với chủ đề + các lượt gần đây. Góp ý có một điểm sửa, giải thích tiếng Việt và một câu ví dụ tiếng Anh; không chấm điểm, CEFR hay phát âm. Buổi đã kết thúc chỉ để xem; gửi lượt/âm thanh mới trả 409, còn đọc bản chép lời và phát lại câu trả lời vẫn được. LLM lỗi an toàn (`quota`/`provider`) cho thử lại; timeout/JSON sai là `unknown` và không tự thử lại. Hợp đồng chi tiết ở phần kết thúc/góp ý phía trên.
+
+Từ CHAKRA-38, bộ tích hợp lịch sử kiểm tra phân trang bằng con trỏ không lặp buổi, tham số/con trỏ sai, số liệu danh sách, ghi chú tạo/sửa/xóa và quyền A/B, cùng khung tiến bộ khớp truy vấn PostgreSQL và không lộ nội dung ghi chú trong log. Bộ giao diện kiểm tra tải thêm, trạng thái kết thúc/góp ý, khung tiến bộ lỗi không chặn danh sách và luồng ghi chú. Chưa có kiểm thử trình duyệt thật trên điện thoại; cần kiểm tra giao diện ở chiều rộng điện thoại và máy tính khi bàn giao.
 
 Từ CHAKRA-36, màn Luyện tập có nút **Gợi ý** mở bảng nổi phía trên cụm nhập liệu, hiện lần lượt ba mức tĩnh của chủ đề: từ vựng, cấu trúc câu và câu trả lời mẫu. Bảng có nút ẩn, đóng bằng Escape và tự đóng khi đổi buổi; cụm nhập liệu dính đáy giữ nguyên chiều cao. Kho gợi ý nằm trong `packages/shared/src/hints.ts`; bấm gợi ý không gửi lượt, không gọi LLM/TTS và không làm đổi dữ liệu buổi học. Buổi cũ không có chủ đề hoặc chủ đề chưa có gợi ý thì ẩn nút. Không thay đổi hợp đồng API hay cơ sở dữ liệu, nên không cần chạy `pnpm test:integration` cho thay đổi này. Dịch câu hỏi của AI sang tiếng Việt được hoãn: chỉ làm ở issue sau khi chốt cách tính hạn mức, chống trùng và không tự thử lại khi kết quả chưa rõ.

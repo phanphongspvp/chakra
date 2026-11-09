@@ -1,6 +1,6 @@
 import {
-  conversationEndResponseSchema, conversationListSchema, conversationSchema, conversationSummarySchema,
-  dailyTopicResponseSchema, turnSchema, type SendTurn,
+  conversationEndResponseSchema, conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
+  dailyTopicResponseSchema, practiceProgressSchema, turnSchema, type ConversationPage, type SendTurn,
 } from '@companion/shared';
 import { apiUrl } from './api';
 
@@ -8,28 +8,61 @@ export class ConversationRequestError extends Error {
   constructor(public status: number) { super('Không thể kết nối buổi hội thoại.'); }
 }
 
+type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: object;
+  timeoutMs?: number;
+};
+
 // Lượt gửi chờ lâu hơn timeout 15 giây của backend để không bỏ ngang khi AI trả lời chậm.
-async function request(path: string, signal: AbortSignal, body?: object, timeoutMs = 7000) {
+async function request(path: string, signal: AbortSignal, options: RequestOptions = {}) {
+  const method = options.method ?? (options.body ? 'POST' : 'GET');
   const response = await fetch(apiUrl(`/conversations${path}`), {
-    credentials: 'include', cache: 'no-store',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
-    ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    method, credentials: 'include', cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs ?? 7000)]),
+    ...(options.body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(options.body) } : {}),
   });
   if (!response.ok) throw new ConversationRequestError(response.status);
+  if (response.status === 204) return undefined;
   return response.json();
 }
 
-export const listConversations = async (signal: AbortSignal) => conversationListSchema.parse(await request('', signal));
-export const createConversation = async (signal: AbortSignal, topicId: string) => conversationSummarySchema.parse(await request('', signal, { topicId }));
+type ListOptions = { limit?: number; cursor?: string | null };
+
+// Lịch sử có phân trang: trang đầu không truyền con trỏ, các trang sau dùng nextCursor.
+export async function listConversations(signal: AbortSignal, options: ListOptions = {}): Promise<ConversationPage> {
+  const params = new URLSearchParams();
+  if (options.limit !== undefined) params.set('limit', String(options.limit));
+  if (options.cursor) params.set('cursor', options.cursor);
+  const query = params.toString() ? `?${params.toString()}` : '';
+  return conversationPageSchema.parse(await request(query, signal));
+}
+export const createConversation = async (signal: AbortSignal, topicId: string) => conversationSummarySchema.parse(await request('', signal, { body: { topicId } }));
 export const readConversation = async (id: string, signal: AbortSignal) => conversationSchema.parse(await request(`/${id}`, signal));
-export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => turnSchema.parse(await request(`/${id}/turns`, signal, body, 20000));
+export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => turnSchema.parse(await request(`/${id}/turns`, signal, { body, timeoutMs: 20000 }));
+
+// Ghi chú học tập: PUT tạo mới hoặc cập nhật, DELETE xóa nhưng giữ buổi.
+export const saveConversationNote = async (id: string, content: string, signal: AbortSignal) => conversationNoteSchema.parse(await request(`/${id}/note`, signal, { method: 'PUT', body: { content } }));
+export async function deleteConversationNote(id: string, signal: AbortSignal) {
+  await request(`/${id}/note`, signal, { method: 'DELETE', body: {} });
+}
 
 // Kết thúc buổi có thể gọi lại an toàn; backend chỉ gọi LLM khi chưa có góp ý.
 // Chờ cả khóa buổi (tối đa 20 giây) và LLM (tối đa 15 giây).
-export const endConversation = async (id: string, signal: AbortSignal) => conversationEndResponseSchema.parse(await request(`/${id}/end`, signal, {}, 40000));
+export const endConversation = async (id: string, signal: AbortSignal) => conversationEndResponseSchema.parse(await request(`/${id}/end`, signal, { body: {}, timeoutMs: 40000 }));
 
 // Chỉ dùng khi góp ý thất bại an toàn (quota/provider); unknown sẽ bị backend từ chối.
-export const retryConversationFeedback = async (id: string, signal: AbortSignal) => conversationEndResponseSchema.parse(await request(`/${id}/feedback/retry`, signal, {}, 40000));
+export const retryConversationFeedback = async (id: string, signal: AbortSignal) => conversationEndResponseSchema.parse(await request(`/${id}/feedback/retry`, signal, { body: {}, timeoutMs: 40000 }));
+
+// Khung tiến bộ tối giản; lỗi tải không chặn phần còn lại của Lịch sử.
+export async function fetchProgress(signal: AbortSignal) {
+  const response = await fetch(apiUrl('/progress'), {
+    credentials: 'include', cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(7000)]),
+  });
+  if (!response.ok) throw new ConversationRequestError(response.status);
+  return practiceProgressSchema.parse(await response.json());
+}
 
 // Chủ đề gợi ý hôm nay do backend chọn ổn định theo ngày và người dùng; trình duyệt không tự chọn.
 export async function fetchTodayTopic(signal: AbortSignal) {

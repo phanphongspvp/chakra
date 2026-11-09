@@ -26,6 +26,7 @@ function AppContent() {
   const session = useSession();
   const [screen, setScreen] = useState<Screen>('home');
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationNumber, setConversationNumber] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
   const shownScreen = useRef<Screen>(screen);
   const topics = useTopicSuggestion(!session.checking && session.session !== null);
@@ -45,6 +46,7 @@ function AppContent() {
     if (!session.checking && !session.session) {
       setScreen('home');
       setConversationId(null);
+      setConversationNumber(null);
     }
   }, [session.checking, session.session]);
 
@@ -68,8 +70,9 @@ function AppContent() {
     );
   }
 
-  const openPractice = (id: string | null) => {
+  const openPractice = (id: string | null, number: number | null = null) => {
     setConversationId(id);
+    setConversationNumber(number);
     setScreen('practice');
   };
 
@@ -77,6 +80,7 @@ function AppContent() {
   const startPractice = async (topicId: string) => {
     const created = await createConversation(new AbortController().signal, topicId);
     setConversationId(created.id);
+    setConversationNumber(null);
     setScreen('practice');
   };
 
@@ -99,6 +103,7 @@ function AppContent() {
         {screen === 'practice' && (
           <PracticeScreen
             initialConversationId={conversationId}
+            initialSessionNumber={conversationNumber}
             // Chưa có gợi ý hôm nay thì chưa cho tạo buổi mới thay vì tự chọn chủ đề khác.
             newSessionTopicId={topics.topic?.id ?? null}
           />
@@ -115,7 +120,10 @@ function AppContent() {
         current={screen}
         onNavigate={(next) => {
           // Mục Luyện tập luôn mở buổi gần nhất; Lịch sử mới mở buổi cụ thể.
-          if (next === 'practice') setConversationId(null);
+          if (next === 'practice') {
+            setConversationId(null);
+            setConversationNumber(null);
+          }
           setScreen(next);
         }}
       />

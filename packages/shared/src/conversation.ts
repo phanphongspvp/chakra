@@ -26,6 +26,39 @@ export const conversationSummarySchema = z.object({
   // Buổi cũ trước CHAKRA-37 không có trường này; đọc thành null để không phá dữ liệu đã lưu.
   endedAt: z.iso.datetime().nullable().default(null),
 }).strict();
+// Ghi chú học tập do người dùng tự nhập. Mỗi buổi có tối đa một ghi chú;
+// nội dung được cắt khoảng trắng hai đầu trước khi lưu.
+export const conversationNoteContentSchema = z.string().trim().min(1).max(2000);
+export const conversationNoteSchema = z.object({
+  content: z.string().min(1).max(2000),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+}).strict();
+export const saveConversationNoteSchema = z.object({ content: conversationNoteContentSchema }).strict();
+// Danh sách lịch sử có phân trang và thêm số liệu tóm tắt để không tải toàn bộ buổi.
+export const conversationFeedbackStatusSchema = z.enum(['pending', 'done', 'failed', 'unknown']);
+export const conversationListItemSchema = conversationSummarySchema.extend({
+  turnCount: z.number().int().nonnegative().default(0),
+  // null khi buổi chưa có góp ý; buổi cũ trước CHAKRA-37 cũng đọc được.
+  feedbackStatus: conversationFeedbackStatusSchema.nullable().default(null),
+}).strict();
+export const conversationPageSchema = z.object({
+  items: z.array(conversationListItemSchema),
+  // Con trỏ là mã buổi cuối trang; null khi đã hết dữ liệu.
+  nextCursor: conversationIdSchema.nullable(),
+  total: z.number().int().nonnegative(),
+}).strict();
+export const conversationListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: conversationIdSchema.optional(),
+}).strict();
+// Khung tiến bộ tối giản, tính từ dữ liệu đã lưu. Không suy ra CEFR hay chấm điểm.
+export const practiceProgressSchema = z.object({
+  endedSessions: z.number().int().nonnegative(),
+  totalTurns: z.number().int().nonnegative(),
+  practiceDays: z.number().int().nonnegative(),
+  lastPracticedAt: z.iso.datetime().nullable(),
+}).strict();
 export const turnSchema = z.discriminatedUnion('status', [
   sendTurnSchema.extend({ status: z.literal('replied'), answer: z.string().min(1).max(2000) }).strict(),
   sendTurnSchema.extend({ status: z.literal('failed'), answer: z.null() }).strict(),
@@ -76,8 +109,9 @@ export const conversationFeedbackSchema = feedbackBaseSchema.superRefine((value,
 export const conversationSchema = conversationSummarySchema.extend({
   turns: z.array(turnSchema),
   feedback: conversationFeedbackSchema.nullable().default(null),
+  // Buổi cũ hoặc buổi chưa có ghi chú đọc thành null.
+  note: conversationNoteSchema.nullable().default(null),
 }).strict();
-export const conversationListSchema = z.array(conversationSummarySchema);
 export const conversationEndResponseSchema = z.object({
   id: conversationIdSchema,
   endedAt: z.iso.datetime(),
@@ -85,6 +119,10 @@ export const conversationEndResponseSchema = z.object({
 }).strict();
 export type Conversation = z.infer<typeof conversationSchema>;
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;
+export type ConversationListItem = z.infer<typeof conversationListItemSchema>;
+export type ConversationPage = z.infer<typeof conversationPageSchema>;
+export type ConversationNote = z.infer<typeof conversationNoteSchema>;
+export type PracticeProgress = z.infer<typeof practiceProgressSchema>;
 export type ConversationFeedback = z.infer<typeof conversationFeedbackSchema>;
 export type FeedbackContent = z.infer<typeof feedbackContentSchema>;
 export type ConversationEndResponse = z.infer<typeof conversationEndResponseSchema>;

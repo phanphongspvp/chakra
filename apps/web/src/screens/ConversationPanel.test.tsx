@@ -8,11 +8,12 @@ const topicId = 'ordering-coffee';
 const summary = { id, createdAt: '2026-10-21T00:00:00.000Z', topic: topicId, topicTitle: 'Ordering coffee' };
 const turn = { turnId, input: 'Hello!', status: 'replied', answer: 'Hello! What do you like?' };
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+const page = (items: unknown[], total = items.length) => ({ items, total, nextCursor: null });
 const fill = (value = 'Hello!') => fireEvent.change(screen.getByLabelText('Tin nhắn tiếng Anh'), { target: { value } });
 
 describe('hội thoại với AI', () => {
   it('tạo buổi, gửi 3 lượt và giữ đúng thứ tự', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([])).mockResolvedValueOnce(response(summary))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([]))).mockResolvedValueOnce(response(summary))
       .mockImplementation(async (_url: string, init: RequestInit) => {
         const request = JSON.parse(init.body as string);
         return response({ ...request, status: 'replied', answer: 'Tell me more.' });
@@ -37,7 +38,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('tải lại mở buổi gần nhất và hiển thị nội dung đã lưu', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
     expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
@@ -45,7 +46,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('giữ cụm ghi âm và ô nhập chữ trong khối dính đáy', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [] })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
 
@@ -58,9 +59,9 @@ describe('hội thoại với AI', () => {
 
   it('mở đúng buổi được chọn từ Lịch sử thay vì buổi gần nhất', async () => {
     const older = { id: '00000000-0000-4000-8000-000000000014', createdAt: '2026-10-20T00:00:00.000Z', topic: null, topicTitle: null };
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary, older]))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary, older])))
       .mockResolvedValueOnce(response({ ...older, turns: [{ ...turn, input: 'Old message' }] }))
-      .mockResolvedValueOnce(response([summary, older]))
+      .mockResolvedValueOnce(response(page([summary, older])))
       .mockResolvedValueOnce(response({ ...summary, turns: [{ ...turn, input: 'Latest message' }] }));
     vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel initialConversationId={older.id} newSessionTopicId={topicId} />);
@@ -73,9 +74,22 @@ describe('hội thoại với AI', () => {
     expect(fetchMock.mock.calls[3]?.[0]).toBe(`/api/conversations/${summary.id}`);
   });
 
+  it('mở buổi ngoài trang đầu vẫn hiện đúng số thứ tự trong bộ chọn', async () => {
+    const older = { id: '00000000-0000-4000-8000-000000000014', createdAt: '2026-10-20T00:00:00.000Z', topic: null, topicTitle: null };
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(response(page([summary], 21)))
+      .mockResolvedValueOnce(response({ ...older, turns: [{ ...turn, input: 'Old message' }] })));
+    render(<ConversationPanel initialConversationId={older.id} initialSessionNumber={5} newSessionTopicId={topicId} />);
+
+    expect(await screen.findByText('Old message')).toBeTruthy();
+    const select = screen.getByRole('combobox', { name: 'Buổi hội thoại' }) as HTMLSelectElement;
+    expect(select.value).toBe(older.id);
+    expect(select.selectedOptions[0]?.textContent).toContain('Buổi 5');
+  });
+
   it('lỗi mạng giữ cùng turnId và nội dung khi thử lại, không gửi kép', async () => {
     let finish!: (value: Response) => void;
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [] }))
       .mockRejectedValueOnce(new TypeError('network'))
       .mockImplementationOnce((_url: string, init: RequestInit) => new Promise<Response>((resolve) => {
@@ -96,7 +110,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('khôi phục lượt failed sau tải lại bằng đúng ID cũ', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [{ ...turn, status: 'failed', answer: null }] }))
       .mockResolvedValueOnce(response(turn));
     vi.stubGlobal('fetch', fetchMock);
@@ -109,7 +123,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('lượt unknown không bắt thử lại cùng ID, giữ nội dung để gửi như tin mới', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [] }))
       .mockImplementationOnce(async (_url: string, init: RequestInit) => response({ ...JSON.parse(init.body as string), status: 'unknown', answer: null }));
     vi.stubGlobal('fetch', fetchMock);
@@ -126,7 +140,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('hết hạn mức (429) hiện thông báo riêng', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [] }))
       .mockResolvedValueOnce(response({}, 429)));
     render(<ConversationPanel newSessionTopicId={topicId} />);
@@ -137,7 +151,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('phiên bị thu hồi khi gửi sẽ xóa nội dung và thông báo đăng nhập lại', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
       .mockResolvedValueOnce(response({}, 401)));
     render(<ConversationPanel newSessionTopicId={topicId} />);
@@ -149,7 +163,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('phiên bị thu hồi khi tải lại sẽ xóa nội dung và danh sách buổi', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
       .mockResolvedValueOnce(response({}, 401)));
     render(<ConversationPanel newSessionTopicId={topicId} />);
@@ -163,7 +177,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('lỗi tải ban đầu cho phép tải lại và phục hồi', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(response([])));
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(response(page([]))));
     render(<ConversationPanel newSessionTopicId={topicId} />);
     await screen.findByRole('alert');
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại hội thoại' }));
@@ -172,7 +186,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('không tạo buổi mới khi chưa có chủ đề hôm nay', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(response([]));
+    const fetchMock = vi.fn().mockResolvedValue(response(page([])));
     vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel newSessionTopicId={null} />);
 
@@ -183,7 +197,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('hiện lần lượt ba mức gợi ý, không gửi lượt hay gọi máy chủ', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [] }));
     vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel newSessionTopicId={topicId} />);
@@ -221,7 +235,7 @@ describe('hội thoại với AI', () => {
 
   it('ẩn nút gợi ý khi buổi cũ không có chủ đề', async () => {
     const oldSummary = { ...summary, topic: null, topicTitle: null };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([oldSummary]))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([oldSummary])))
       .mockResolvedValueOnce(response({ ...oldSummary, turns: [] })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
     await screen.findByText('Sẵn sàng luyện tập.');
@@ -236,7 +250,7 @@ describe('hội thoại với AI', () => {
       priority: 'Dùng thì quá khứ', explanation: 'Hành động đã xong cần thì quá khứ.',
       example: 'I went home.',
     };
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
       .mockResolvedValueOnce(response({ id, endedAt, feedback }));
     vi.stubGlobal('fetch', fetchMock);
@@ -256,7 +270,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('hủy xác nhận kết thúc thì không gọi máy chủ', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] }));
     vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel newSessionTopicId={topicId} />);
@@ -271,7 +285,7 @@ describe('hội thoại với AI', () => {
     const endedAt = '2026-11-08T10:00:00.000Z';
     const failed = { status: 'failed', reason: 'provider', retryable: true, priority: null, explanation: null, example: null };
     const done = { ...failed, status: 'done', reason: null, retryable: false, priority: 'Sửa thì', explanation: 'Giải thích.', example: 'Fixed sentence.' };
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
       .mockResolvedValueOnce(response({ id, endedAt, feedback: failed }))
       .mockResolvedValueOnce(response({ id, endedAt, feedback: done }));
@@ -290,7 +304,7 @@ describe('hội thoại với AI', () => {
   it('góp ý unknown không cho thử lại', async () => {
     const endedAt = '2026-11-08T10:00:00.000Z';
     const unknown = { status: 'unknown', reason: 'timeout', retryable: false, priority: null, explanation: null, example: null };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
       .mockResolvedValueOnce(response({ id, endedAt, feedback: unknown })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
@@ -304,7 +318,7 @@ describe('hội thoại với AI', () => {
   it('mở lại buổi đã kết thúc thì hiện góp ý đã lưu và chỉ để xem', async () => {
     const endedAt = '2026-11-08T10:00:00.000Z';
     const feedback = { status: 'done', reason: null, retryable: false, priority: 'Góp ý đã lưu', explanation: 'Giải thích.', example: 'Example.' };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, endedAt, feedback, turns: [turn] })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
     expect(await screen.findByText('Góp ý đã lưu')).toBeTruthy();
@@ -314,7 +328,7 @@ describe('hội thoại với AI', () => {
   });
 
   it('lỗi mạng khi kết thúc giữ bản chép lời và báo rõ', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([summary]))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
       .mockRejectedValueOnce(new TypeError('network')));
     render(<ConversationPanel newSessionTopicId={topicId} />);
@@ -330,7 +344,7 @@ describe('hội thoại với AI', () => {
     const endedAt = '2026-11-08T10:00:00.000Z';
     const pending = { status: 'pending', reason: null, retryable: false, priority: null, explanation: null, example: null };
     const unknown = { status: 'unknown', reason: 'timeout', retryable: false, priority: null, explanation: null, example: null };
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary]))
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, endedAt, feedback: pending, turns: [turn] }))
       .mockResolvedValueOnce(response({ id, endedAt, feedback: unknown }));
     vi.stubGlobal('fetch', fetchMock);

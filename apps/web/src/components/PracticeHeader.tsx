@@ -1,4 +1,4 @@
-import type { Conversation, ConversationSummary } from '@companion/shared';
+import type { Conversation, ConversationListItem } from '@companion/shared';
 import { HistoryIcon, MicIcon } from './icons';
 import { SessionTopic } from './SessionTopic';
 import { useI18n } from '../i18n/useI18n';
@@ -8,7 +8,7 @@ function actionsBusy(busy: boolean, pending: boolean, recording: boolean, audioB
 }
 
 type PracticeHeaderProps = {
-  sessions: ConversationSummary[];
+  sessions: Array<ConversationListItem & { number: number }>;
   conversation: Conversation | null;
   status: string;
   busy: boolean;
@@ -77,8 +77,8 @@ export function PracticeHeader({
             <HistoryIcon className="select-icon" />
             <select aria-label={t('practice.sessionLabel')} value={conversation?.id ?? ''} disabled={selectDisabled}
               onChange={(event) => onOpenSession(event.target.value)}>
-              {sessions.map((session, index) => <option key={session.id} value={session.id}>
-                {t('practice.sessionOption', { number: sessions.length - index, date: formatDate(session.createdAt) })}
+              {sessions.map((session) => <option key={session.id} value={session.id}>
+                {t('practice.sessionOption', { number: session.number, date: formatDate(session.createdAt) })}
               </option>)}
             </select>
           </span>

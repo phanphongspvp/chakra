@@ -80,7 +80,7 @@ Giai đoạn 1–3 đã deploy production ngày 07/11/2026: Prisma thay `pg`, da
 
 `apps/web` dùng một **app shell** (header, vùng nội dung, bottom navigation Trang chủ/Luyện tập/Lịch sử/Hồ sơ) và điều hướng bằng state React, không thêm thư viện router. Phiên đăng nhập nằm trong `useSession` ở cấp app để mọi màn hình dùng chung; tải lại trang quay về Trang chủ, deep link từng màn hình chưa được hỗ trợ.
 
-Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mockup/quiet_fluency/DESIGN.md`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Gợi ý tăng dần và góp ý cuối buổi đã có từ CHAKRA-36/37; chi tiết lịch sử và PWA vẫn thuộc issue riêng.
+Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `mockup/quiet_fluency/DESIGN.md`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Gợi ý tăng dần và góp ý cuối buổi đã có từ CHAKRA-36/37, lịch sử/ghi chú/tiến bộ từ CHAKRA-38; PWA vẫn thuộc issue riêng.
 
 ## Song ngữ Anh–Việt — CHAKRA-43
 
@@ -99,6 +99,12 @@ Kho gợi ý tĩnh theo chủ đề nằm trong `packages/shared/src/hints.ts`, 
 `conversations.ended_at` đánh dấu buổi đã kết thúc; bảng `conversation_feedback` lưu tối đa một góp ý cho mỗi buổi cùng `request_id` dùng làm khóa giữ chỗ hạn mức LLM. Chỉ `POST /conversations/:sessionId/end` do người dùng bấm **Kết thúc buổi** mới gọi LLM; gửi lượt bình thường không tạo góp ý. Prompt dùng chủ đề và các lượt đã trả lời gần nhất, cùng `LLM_TIMEOUT_MS`, hạn mức ngày và ngân sách token như hội thoại; mô hình chỉ trả JSON gồm một điểm sửa tiếng Việt, giải thích tiếng Việt và một câu ví dụ tiếng Anh. Không có điểm số, CEFR hay nhận xét phát âm.
 
 Kết thúc idempotent và dùng khóa buổi: gọi lại trả góp ý đã lưu, không gọi LLM lần hai. Hết hạn mức hoặc LLM từ chối rõ ràng tạo trạng thái `failed` an toàn để thử lại; timeout/lỗi mạng/JSON sai tạo `unknown` và không tự gọi lại. `POST /conversations/:sessionId/feedback/retry` chỉ nhận `failed` + `retryable: true`. Buổi đã kết thúc từ chối gửi lượt/âm thanh mới (409) nhưng vẫn đọc bản chép lời và phát lại câu trả lời. Giao diện có xác nhận, trạng thái đang tạo, thẻ góp ý và nút thử lại; log không chứa bản chép lời hay nội dung góp ý. Chi tiết ở [TEXT-CONVERSATIONS](TEXT-CONVERSATIONS.md).
+
+## Lịch sử, ghi chú và tiến bộ — CHAKRA-38
+
+`GET /conversations` trả một trang `{ items, nextCursor, total }` thay vì toàn bộ lịch sử. Mỗi mục có chủ đề, thời điểm bắt đầu, `endedAt`, `turnCount` và `feedbackStatus`; phân trang bằng con trỏ là mã buổi cuối trang (mặc định 20, tối đa 50). Con trỏ phải thuộc người đang đăng nhập. `GET /progress` tính từ dữ liệu đã lưu: số buổi đã kết thúc, tổng số lượt, số ngày UTC có ít nhất một lượt và buổi gần nhất có lượt; không suy ra CEFR hay chấm điểm.
+
+Bảng `conversation_notes` lưu tối đa một ghi chú cho mỗi buổi, nội dung 1–2000 ký tự sau khi cắt khoảng trắng, xóa theo buổi bằng khóa ngoại cascade. `GET /conversations/:sessionId` trả thêm `note`; `PUT` và `DELETE /conversations/:sessionId/note` tạo/sửa/xóa. Mọi truy vấn kiểm tra chủ sở hữu qua `conversations`; người khác nhận 404 và không đọc/sửa được ghi chú. Không ghi nội dung ghi chú hoặc bản chép lời vào log. Giao diện Lịch sử có khung tiến bộ ghi rõ đây là mức luyện tập, nút tải thêm và trạng thái buổi; màn Luyện tập hiện ghi chú đã lưu để sửa hoặc xóa. Không lưu âm thanh gốc lâu dài.
 
 ## Quy tắc phụ thuộc
 
