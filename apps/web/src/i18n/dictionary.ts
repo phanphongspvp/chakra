@@ -6,6 +6,10 @@ const vi = {
   'app.skipToContent': 'Bỏ qua tới nội dung',
   'app.accountLabel': 'Tài khoản {username}',
 
+  'pwa.offline': 'Bạn đang ngoại tuyến. Khung ứng dụng vẫn mở; hội thoại, ghi âm và dữ liệu học tập cần mạng.',
+  'pwa.updateAvailable': 'Đã có bản mới của ứng dụng.',
+  'pwa.reload': 'Tải lại',
+
   'common.retry': 'Thử lại',
 
   'nav.label': 'Điều hướng chính',
@@ -37,6 +41,7 @@ const vi = {
   'login.supportBody': 'Liên hệ chủ hệ thống để được cấp lại mật khẩu.',
 
   'auth.connectError': 'Không thể kết nối. Vui lòng thử lại.',
+  'auth.offline': 'Bạn đang ngoại tuyến. Cần mạng để kiểm tra phiên đăng nhập.',
   'auth.sessionExpired': 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
   'auth.tooManyAttempts': 'Bạn đã thử quá nhiều lần. Vui lòng chờ một phút.',
   'auth.loginFailed': 'Không thể đăng nhập. Kiểm tra tài khoản và mật khẩu, rồi thử lại.',
@@ -205,6 +210,7 @@ const vi = {
   'practice.hintSample': 'Câu trả lời mẫu',
   'practice.recordingCanceled': 'Đã hủy bản ghi.',
   'practice.audioDiscarded': 'Đã bỏ bản ghi chưa gửi.',
+  'practice.offline': 'Cần mạng để gửi câu trả lời. Câu trả lời chưa được gửi.',
 
   'recordingError.denied': 'Bạn đã từ chối quyền micro. Hãy cho phép micro trong cài đặt trình duyệt rồi thử lại.',
   'recordingError.missing': 'Không tìm thấy micro trên thiết bị này.',
@@ -219,8 +225,10 @@ const vi = {
   'speechError.generic': 'Không tải được âm thanh. Câu trả lời văn bản vẫn có sẵn.',
   'speechError.playbackBlocked': 'Trình duyệt chặn phát âm thanh. Hãy bấm Phát để nghe.',
   'speechError.playFailed': 'Không phát được âm thanh. Câu trả lời văn bản vẫn có sẵn.',
+  'speechError.offline': 'Cần mạng để tạo hoặc phát giọng nói.',
 
   'conversationError.loadFailed': 'Không tải được hội thoại. Hãy thử tải lại.',
+  'conversationError.offline': 'Cần mạng để tải hội thoại. Hãy kết nối lại rồi thử tải lại.',
   'conversationError.quota': 'Đã hết hạn mức sử dụng AI. Hãy thử lại sau.',
   'conversationError.generic': 'Không thể xử lý. Hãy thử lại với cùng lượt hoặc tải lại hội thoại.',
   'conversationError.unknown': 'Chưa rõ AI đã xử lý lượt này chưa. Để tránh tính phí hai lần, hãy gửi lại như một tin nhắn mới.',
@@ -245,6 +253,10 @@ const en: Record<TranslationKey, string> = {
   'app.checkingSession': 'Checking your session…',
   'app.skipToContent': 'Skip to content',
   'app.accountLabel': 'Account {username}',
+
+  'pwa.offline': 'You are offline. The app shell still opens; conversations, recording and learning data need a network.',
+  'pwa.updateAvailable': 'A new version of the app is available.',
+  'pwa.reload': 'Reload',
 
   'common.retry': 'Try again',
 
@@ -277,6 +289,7 @@ const en: Record<TranslationKey, string> = {
   'login.supportBody': 'Contact the system owner to reset your password.',
 
   'auth.connectError': 'Could not connect. Please try again.',
+  'auth.offline': 'You are offline. A network is needed to check your sign-in session.',
   'auth.sessionExpired': 'Your session has expired. Please sign in again.',
   'auth.tooManyAttempts': 'You tried too many times. Please wait one minute.',
   'auth.loginFailed': 'Could not sign in. Check your account and password, then try again.',
@@ -445,6 +458,7 @@ const en: Record<TranslationKey, string> = {
   'practice.hintSample': 'Sample answer',
   'practice.recordingCanceled': 'Recording discarded.',
   'practice.audioDiscarded': 'Unsent recording discarded.',
+  'practice.offline': 'A network is needed to send your answer. It was not sent.',
 
   'recordingError.denied': 'Microphone permission was denied. Allow the microphone in your browser settings and try again.',
   'recordingError.missing': 'No microphone was found on this device.',
@@ -459,8 +473,10 @@ const en: Record<TranslationKey, string> = {
   'speechError.generic': 'Could not load the audio. The text reply is still available.',
   'speechError.playbackBlocked': 'The browser blocked audio playback. Press Play to listen.',
   'speechError.playFailed': 'Could not play the audio. The text reply is still available.',
+  'speechError.offline': 'A network is needed to create or play speech.',
 
   'conversationError.loadFailed': 'Could not load the conversation. Try reloading it.',
+  'conversationError.offline': 'A network is needed to load the conversation. Reconnect and try reloading.',
   'conversationError.quota': 'The AI quota is used up. Try again later.',
   'conversationError.generic': 'Could not process the turn. Retry it or reload the conversation.',
   'conversationError.unknown': 'It is unclear whether the AI processed this turn. To avoid being charged twice, send it again as a new message.',

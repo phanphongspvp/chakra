@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
+import { AppNotices } from '../components/AppNotices';
 import { BottomNav } from '../components/BottomNav';
 import { HomeScreen } from '../screens/HomeScreen';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { PracticeScreen } from '../screens/PracticeScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useSession } from '../hooks/useSession';
 import { useTopicSuggestion } from '../hooks/useTopicSuggestion';
 import { createConversation } from '../lib/conversations';
+import { usePwaUpdate } from '../pwa/usePwaUpdate';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { useI18n } from '../i18n/useI18n';
 import type { Screen } from './navigation';
@@ -24,12 +27,15 @@ export function App() {
 function AppContent() {
   const { t } = useI18n();
   const session = useSession();
+  const online = useOnlineStatus();
+  const pwa = usePwaUpdate();
   const [screen, setScreen] = useState<Screen>('home');
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversationNumber, setConversationNumber] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
   const shownScreen = useRef<Screen>(screen);
   const topics = useTopicSuggestion(!session.checking && session.session !== null);
+  const notices = <AppNotices online={online} updateAvailable={pwa.updateAvailable} onReload={pwa.applyUpdate} />;
 
   // Đổi màn hình bằng state nên trình duyệt không tự chuyển focus như khi mở trang mới.
   // Đưa focus vào vùng nội dung để bàn phím và trình đọc màn hình bắt đầu từ trang mới.
@@ -52,21 +58,27 @@ function AppContent() {
 
   if (session.checking) {
     return (
-      <div className="app-loading" role="status">
-        {t('app.checkingSession')}
-      </div>
+      <>
+        {notices}
+        <div className="app-loading" role="status">
+          {t('app.checkingSession')}
+        </div>
+      </>
     );
   }
 
   if (!session.session) {
     return (
-      <LoginScreen
-        busy={session.busy}
-        message={session.message}
-        logoutFailed={session.logoutFailed}
-        onLogin={session.login}
-        onRetryLogout={session.logout}
-      />
+      <>
+        {notices}
+        <LoginScreen
+          busy={session.busy}
+          message={session.message}
+          logoutFailed={session.logoutFailed}
+          onLogin={session.login}
+          onRetryLogout={session.logout}
+        />
+      </>
     );
   }
 
@@ -86,6 +98,7 @@ function AppContent() {
 
   return (
     <div className="app-shell">
+      {notices}
       <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <AppHeader current={screen} username={session.session.user.username} />
       <main id="main-content" ref={mainRef} className="app-main" tabIndex={-1}>

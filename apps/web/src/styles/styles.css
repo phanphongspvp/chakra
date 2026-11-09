@@ -188,6 +188,32 @@ a {
   padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
 }
 
+.app-notices {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--margin);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+}
+
+.app-notice-update {
+  background: var(--color-secondary-fixed);
+  color: var(--color-on-secondary-fixed);
+}
+
+.app-notice .button {
+  flex-shrink: 0;
+}
+
 .app-header {
   position: sticky;
   top: 0;

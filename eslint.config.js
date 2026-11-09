@@ -11,6 +11,11 @@ export default [
     languageOptions: { globals: globals.node },
   },
   {
+    // Service worker chạy trong worker toàn cục, không có `window`/`document`.
+    files: ['apps/web/public/sw.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     rules: {

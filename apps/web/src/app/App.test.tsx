@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
 const conversationId = '00000000-0000-4000-8000-000000000015';
@@ -257,4 +257,19 @@ describe('khung ứng dụng', () => {
       String(url) === '/api/conversations' && (init as RequestInit | undefined)?.method === 'POST');
     expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: 'travel-plans' });
   });
+
+  it('hiện thông báo ngoại tuyến ở mọi màn hình', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    stubApi();
+    render(<App />);
+
+    expect(await screen.findByText(/Bạn đang ngoại tuyến\. Khung ứng dụng vẫn mở/)).toBeTruthy();
+    expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
+  });
 });
+
+function restoreOnline() {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+}
+
+afterEach(restoreOnline);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sessionResponseSchema, type SessionResponse } from '@companion/shared';
 import { AuthError, authRequest, currentSession } from '../lib/auth';
+import { isOnline } from '../lib/network';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
 
@@ -49,7 +50,11 @@ export function useSession(): SessionController {
       }).catch((error: unknown) => {
         if (!controller.signal.aborted && generation.current === current) {
           setSession(null);
-          setMessageKey(error instanceof AuthError && error.status === 401 ? null : 'auth.connectError');
+          if (error instanceof AuthError && error.status === 401) {
+            setMessageKey(null);
+          } else {
+            setMessageKey(isOnline() ? 'auth.connectError' : 'auth.offline');
+          }
         }
       }).finally(() => {
         refreshPending.current = false;
@@ -93,9 +98,15 @@ export function useSession(): SessionController {
       const value = sessionResponseSchema.parse(await response.json());
       if (generation.current === current) setSession(value);
     } catch (error) {
-      if (generation.current === current) setMessageKey(error instanceof AuthError && error.status === 429
-        ? 'auth.tooManyAttempts'
-        : 'auth.loginFailed');
+      if (generation.current === current) {
+        if (!isOnline()) {
+          setMessageKey('auth.offline');
+        } else if (error instanceof AuthError && error.status === 429) {
+          setMessageKey('auth.tooManyAttempts');
+        } else {
+          setMessageKey('auth.loginFailed');
+        }
+      }
     } finally {
       authPending.current = false;
       setBusy(false);
