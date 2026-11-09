@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { conversationEndResponseSchema, conversationSchema, conversationSummarySchema, topicIds } from '@companion/shared';
+import { conversationEndResponseSchema, conversationPageSchema, conversationSchema, conversationSummarySchema, topicIds } from '@companion/shared';
 import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
@@ -135,7 +135,7 @@ describe('kết thúc buổi và góp ý trên PostgreSQL thật', () => {
     expect((await read(id)).feedback).toMatchObject({ status: 'done', priority: feedbackContent.priority });
 
     const listed = await app.inject({ url: '/conversations', headers: headers() });
-    expect(conversationSummarySchema.parse(listed.json()[0]).endedAt).toBe(result.endedAt);
+    expect(conversationPageSchema.parse(listed.json()).items[0]?.endedAt).toBe(result.endedAt);
   });
 
   it('người B không kết thúc, thử lại hoặc đọc góp ý của A', async () => {

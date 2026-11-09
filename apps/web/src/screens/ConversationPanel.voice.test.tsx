@@ -13,11 +13,12 @@ const id = '00000000-0000-4000-8000-000000000015';
 const summary = { id, createdAt: '2026-10-21T00:00:00.000Z', topic: 'ordering-coffee', topicTitle: 'Ordering coffee' };
 const answered = { turnId: '00000000-0000-4000-8000-000000000016', input: 'Hello! I would like to practice speaking English.', status: 'replied', answer: 'Hi! Tell me more.' };
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+const page = (items: unknown[], total = items.length) => ({ items, total, nextCursor: null });
 const blob = () => new Blob(['fake-audio'], { type: 'audio/webm' });
 const audioCalls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url]) => String(url).includes('/audio'));
 
 const setup = async (fetchMock = vi.fn()) => {
-  fetchMock.mockResolvedValueOnce(response([summary])).mockResolvedValueOnce(response({ ...summary, turns: [] }));
+  fetchMock.mockResolvedValueOnce(response(page([summary]))).mockResolvedValueOnce(response({ ...summary, turns: [] }));
   vi.stubGlobal('fetch', fetchMock);
   render(<ConversationPanel newSessionTopicId="ordering-coffee" />);
   await screen.findByLabelText('Tin nhắn tiếng Anh');
@@ -99,7 +100,7 @@ describe('ghi âm trong hội thoại', () => {
   });
 
   it('lượt transcribed hiện bản chép lời và cho thử lại câu trả lời', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(response([summary])).mockResolvedValueOnce(response({
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary]))).mockResolvedValueOnce(response({
       ...summary,
       turns: [{ ...answered, status: 'transcribed', answer: null }],
     }));

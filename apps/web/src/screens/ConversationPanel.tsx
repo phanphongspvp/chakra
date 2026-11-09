@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { hintsByTopicId, type Conversation, type ConversationSummary, type SendTurn, type Turn } from '@companion/shared';
+import { hintsByTopicId, type Conversation, type ConversationListItem, type SendTurn, type Turn } from '@companion/shared';
 import {
   ConversationRequestError, createConversation, endConversation, listConversations, readConversation, retryConversationFeedback,
   sendConversationAudio, sendConversationTurn, speakConversationTurn,
@@ -10,6 +10,7 @@ import { ConversationHints } from '../components/ConversationHints';
 import { ConversationTranscript } from '../components/ConversationTranscript';
 import { PracticeEndPanel } from '../components/PracticeEndPanel';
 import { PracticeHeader } from '../components/PracticeHeader';
+import { SessionNote } from '../components/SessionNote';
 import { VoiceRecorder } from '../components/VoiceRecorder';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
@@ -69,13 +70,18 @@ function submitButtonDisabled(ended: boolean, busy: boolean, audioBusy: boolean,
 type ConversationPanelProps = {
   /** Mở đúng buổi được chọn từ Lịch sử; để trống thì mở buổi gần nhất. */
   initialConversationId?: string | null;
+  /** Số thứ tự của buổi được chọn, dùng khi buổi đó nằm ngoài trang đầu. */
+  initialSessionNumber?: number | null;
   /** Chủ đề cho buổi tạo mới tại đây; `null` khi chưa có gợi ý hôm nay. */
   newSessionTopicId: string | null;
 };
 
-export function ConversationPanel({ initialConversationId = null, newSessionTopicId }: ConversationPanelProps) {
+type SessionOption = ConversationListItem & { number: number };
+
+export function ConversationPanel({ initialConversationId = null, initialSessionNumber = null, newSessionTopicId }: ConversationPanelProps) {
   const { t } = useI18n();
-  const [sessions, setSessions] = useState<ConversationSummary[]>([]);
+  const [sessions, setSessions] = useState<SessionOption[]>([]);
+  const [sessionTotal, setSessionTotal] = useState(0);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<SendTurn | null>(null);
@@ -93,6 +99,7 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
   const controller = useRef<AbortController | null>(null);
   // Chỉ dùng ID mở từ Lịch sử cho lần tải đầu; các lần "Tải lại" sau đó mở buổi gần nhất.
   const startupId = useRef(initialConversationId);
+  const startupNumber = useRef(initialSessionNumber);
   const audioController = useRef<AbortController | null>(null);
   const recordingRef = useRef<Recording | null>(null);
   const secondsRef = useRef(0);
@@ -108,11 +115,21 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
     controller.current = active;
     inFlight.current = true;
     setBusy(true);
-    void listConversations(active.signal).then(async (items) => {
+    void listConversations(active.signal).then(async (page) => {
+      const items = page.items;
       const targetId = startupId.current ?? items[0]?.id;
       const latest = targetId ? await readConversation(targetId, active.signal) : null;
+      const options: SessionOption[] = items.map((item, index) => ({ ...item, number: page.total - index }));
+      // Buổi quá cũ có thể nằm ngoài trang đầu; thêm vào bộ chọn để không hiện ô trống.
+      if (latest && !options.some((item) => item.id === latest.id)) {
+        options.push({
+          id: latest.id, createdAt: latest.createdAt, topic: latest.topic, topicTitle: latest.topicTitle,
+          endedAt: latest.endedAt, turnCount: latest.turns.length,
+          feedbackStatus: latest.feedback?.status ?? null, number: startupNumber.current ?? page.total + 1,
+        });
+      }
       if (!active.signal.aborted) {
-        setSessions(items); setConversation(latest); setMessageKey(null);
+        setSessions(options); setSessionTotal(page.total); setConversation(latest); setMessageKey(null);
         setConfirmEnd(false); setFeedbackError(null);
       }
     }).catch((error: unknown) => {
@@ -127,6 +144,7 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
     }).finally(() => {
       if (!active.signal.aborted) {
         startupId.current = null;
+        startupNumber.current = null;
         setBusy(false);
         inFlight.current = false;
       }
@@ -213,7 +231,7 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
     void operate(async (signal) => {
       const created = await createConversation(signal, topicId);
       if (!signal.aborted) {
-        setSessions([created, ...sessions]); setConversation({ ...created, turns: [], feedback: null }); setInput('');
+        setSessions([{ ...created, turnCount: 0, feedbackStatus: null, number: sessionTotal + 1 }, ...sessions]); setSessionTotal((value) => value + 1); setConversation({ ...created, turns: [], feedback: null, note: null }); setInput('');
         setPendingAudio(null); setAudioError(null); setConfirmEnd(false); setFeedbackError(null);
       }
     });
@@ -433,6 +451,12 @@ export function ConversationPanel({ initialConversationId = null, newSessionTopi
 
       {conversation ? (
         <>
+          <SessionNote
+            key={conversation.id}
+            conversationId={conversation.id}
+            note={conversation.note}
+            onChange={(note) => setConversation((current) => current && current.id === conversation.id ? { ...current, note } : current)}
+          />
           <ConversationTranscript turns={conversation.turns} busy={busy} pending={!!pending} audioBusy={audioBusy}
             recording={!!recording} speech={speech} speechError={speechError} speechLabel={speechLabel}
             onPlay={(turnId) => { void playSpeech(turnId); }} onPrepareRetry={prepareRetry} />

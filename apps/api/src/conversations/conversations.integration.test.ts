@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { conversationSchema, conversationSummarySchema, dailyTopicResponseSchema, topicIds, topics } from '@companion/shared';
+import { conversationPageSchema, conversationSchema, conversationSummarySchema, dailyTopicResponseSchema, topicIds, topics } from '@companion/shared';
 import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
@@ -87,7 +87,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     await openApp();
     expect((await read(id)).turns.map((turn) => turn.input)).toEqual(['Hello!', 'I like music.', 'I play guitar.']);
     const listed = await app.inject({ url: '/conversations', headers: headers() });
-    expect(listed.json().some((item: { id: string }) => item.id === id)).toBe(true);
+    expect(conversationPageSchema.parse(listed.json()).items.some((item) => item.id === id)).toBe(true);
     expect((await send(id)).statusCode).toBe(200);
   });
 
@@ -106,7 +106,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     const id = await create();
     expect((await app.inject({ url: `/conversations/${id}?userId=chat_user_a`, headers: { cookie: cookieB, 'x-user-id': 'chat_user_a' } })).statusCode).toBe(404);
     expect((await app.inject({ method: 'POST', url: `/conversations/${id}/turns`, headers: { ...headers(), cookie: cookieB }, payload: { turnId: randomUUID(), input: 'Hello!' } })).statusCode).toBe(404);
-    expect((await app.inject({ url: '/conversations', headers: { cookie: cookieB } })).json()).toEqual([]);
+    expect(conversationPageSchema.parse((await app.inject({ url: '/conversations', headers: { cookie: cookieB } })).json())).toMatchObject({ items: [], total: 0, nextCursor: null });
     expect((await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: { userId: randomUUID() } })).statusCode).toBe(400);
     expect(reply).not.toHaveBeenCalled();
   });
@@ -124,7 +124,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect((await read(id)).topic).toBe(chosen.id);
     expect((await read(id)).topicTitle).toBe(chosen.title);
     const listed = await app.inject({ url: '/conversations', headers: headers() });
-    expect(conversationSummarySchema.parse(listed.json()[0]).topicTitle).toBe(chosen.title);
+    expect(conversationPageSchema.parse(listed.json()).items[0]?.topicTitle).toBe(chosen.title);
 
     expect((await send(id, randomUUID(), 'Hello!')).statusCode).toBe(200);
     expect(reply).toHaveBeenCalledTimes(1);

@@ -20,8 +20,8 @@ const upgradeUrl = isolatedUrl(base.href, upgradeName).href;
 const mismatchUrl = isolatedUrl(base.href, mismatchName).href;
 
 const tableNames = [
-  'auth_sessions', 'conversation_feedback', 'conversation_turns', 'conversations', 'llm_usage',
-  'session_locks', 'stt_usage', 'tts_usage', 'user_accounts', 'users',
+  'auth_sessions', 'conversation_feedback', 'conversation_notes', 'conversation_turns', 'conversations',
+  'llm_usage', 'session_locks', 'stt_usage', 'tts_usage', 'user_accounts', 'users',
 ];
 
 // Dữ liệu giả dựng trước khi nâng cấp: dùng để chắc chắn baseline không đụng tới dữ liệu thật.
@@ -104,7 +104,7 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
     expect(rows.rows.map((row) => row.table_name)).toEqual(expect.arrayContaining(tableNames));
     const history = await emptySql.query<{ n: number }>('SELECT count(*)::int AS n FROM "_prisma_migrations"');
-    expect(history.rows[0]!.n).toBe(3);
+    expect(history.rows[0]!.n).toBe(4);
   });
 
   it('giữ CHECK constraint, partial index và identity của schema cũ', async () => {
@@ -157,10 +157,12 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
     expect(await upgradeDatabase.ttsUsage.count()).toBe(1);
     expect(await upgradeDatabase.sessionLock.count()).toBe(0);
     expect(await upgradeDatabase.conversationFeedback.count()).toBe(0);
+    expect(await upgradeDatabase.conversationNote.count()).toBe(0);
     const history = await upgradeSql.query<{ migration_name: string }>(
       'SELECT migration_name FROM "_prisma_migrations" ORDER BY migration_name');
     expect(history.rows.map((row) => row.migration_name)).toEqual([
       BASELINE_MIGRATION, '20261107000100_session_locks', '20261108010000_conversation_feedback',
+      '20261109020000_conversation_notes',
     ]);
     expect((await upgradeSql.query('SELECT count(*)::int AS n FROM pgmigrations')).rows[0]!.n).toBe(1);
     const next = await upgradeSql.query<{ position: string }>(

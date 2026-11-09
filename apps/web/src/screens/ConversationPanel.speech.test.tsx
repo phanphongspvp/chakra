@@ -11,13 +11,14 @@ const answered = {
   answer: 'Hello! What do you like to do in your free time?',
 };
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+const page = (items: unknown[], total = items.length) => ({ items, total, nextCursor: null });
 const audio = (status = 200) => new Response('RIFF0000WAVE', { status, headers: { 'content-type': 'audio/wav' } });
 const speechCalls = (fetchMock: ReturnType<typeof vi.fn>) =>
   fetchMock.mock.calls.filter(([url]) => String(url).includes('/speech')) as [string, RequestInit][];
 
 const setup = async (turns: unknown[] = [answered]) => {
   const fetchMock = vi.fn()
-    .mockResolvedValueOnce(response([summary]))
+    .mockResolvedValueOnce(response(page([summary])))
     .mockResolvedValueOnce(response({ ...summary, turns }));
   vi.stubGlobal('fetch', fetchMock);
   render(<ConversationPanel newSessionTopicId="ordering-coffee" />);

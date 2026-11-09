@@ -175,11 +175,19 @@ Danh sách chủ đề nằm trong `packages/shared/src/topics.ts` (8 chủ đ�
 
 Backend trả chủ đề gợi ý qua `GET /topics/today`; tạo buổi bằng `POST /conversations` với `{ "topicId": "<mã chủ đề>" }`. Chủ đề được thêm vào chỉ dẫn hệ thống gửi LLM, có cắt độ dài và tính trong ngân sách token đầu vào; không đổi nhà cung cấp AI. Kiểm thử dùng nhà cung cấp giả lập, không gọi dịch vụ có phí. Hợp đồng chi tiết ở [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
 
-Chủ đề là nội dung luyện tiếng Anh nên không đi qua từ điển i18n; nhãn giao diện (“Chủ đề hôm nay”, “Đổi chủ đề”, “Bắt đầu buổi”) có đủ tiếng Việt và tiếng Anh. Gợi ý tăng dần và góp ý cuối buổi đã có; lịch sử/tiến bộ vẫn thuộc issue khác.
+Chủ đề là nội dung luyện tiếng Anh nên không đi qua từ điển i18n; nhãn giao diện (“Chủ đề hôm nay”, “Đổi chủ đề”, “Bắt đầu buổi”) có đủ tiếng Việt và tiếng Anh. Gợi ý tăng dần, góp ý cuối buổi và lịch sử/ghi chú/tiến bộ đã có lần lượt từ CHAKRA-36/37/38.
 
 ### Dùng Gemini thay bản giả lập (CHAKRA-16)
 
 Mặc định `LLM_PROVIDER=fake`. Để thử Gemini trên máy, đặt `LLM_PROVIDER=gemini` và `GEMINI_API_KEY` trong `.env` (file này không được commit), rồi khởi động lại `pnpm dev`. Model mặc định là `gemini-3.5-flash-lite`. Các model dòng 2.5 (`gemini-2.5-flash`, `gemini-2.5-flash-lite`) chỉ mở cho project đã dùng trước đó và có thể trả 404 với project mới; khi cần đổi, dùng `LLM_MODEL=gemini-3.8-flash` và tăng `LLM_MAX_OUTPUT_TOKENS` nếu câu trả lời bị cụt. Model, giới hạn token, timeout, hạn mức theo ngày, cách tính chi phí và hành vi lỗi nằm trong [ADR-005](docs/decisions/ADR-005-gemini-llm.md). CI và `pnpm test`/`pnpm test:integration` chỉ dùng nhà cung cấp giả lập; gọi Gemini thật cần quyền riêng. Chỉ nhập nội dung luyện tập giả cho đến khi điều khoản dữ liệu gói miễn phí được xác minh.
+
+## Lịch sử, ghi chú và tiến bộ (CHAKRA-38)
+
+Màn hình **Lịch sử** tải buổi theo trang (mặc định 20, nút **Tải thêm buổi cũ** khi còn dữ liệu) và hiện chủ đề, ngày, số lượt, trạng thái kết thúc cùng trạng thái góp ý. Khung **Tiến bộ của bạn** chỉ đếm dữ liệu đã lưu: số buổi đã kết thúc, tổng số lượt, số ngày UTC có luyện tập và lần luyện gần nhất; đây không phải điểm CEFR hay kết luận trình độ. Trang chủ chỉ tải ba buổi gần nhất và vẫn hiện tổng số buổi.
+
+Mở một buổi từ Lịch sử để xem bản chép lời, góp ý và ghi chú học tập. Ghi chú do người dùng tự nhập, tối đa 2000 ký tự, lưu theo chủ sở hữu; bấm **Thêm ghi chú** / **Sửa ghi chú** để lưu và **Xóa ghi chú** để xóa nhưng giữ buổi. Người dùng khác nhận 404 khi đọc hoặc sửa buổi/ghi chú của bạn. Không ghi bản chép lời hay nội dung ghi chú vào log và không lưu âm thanh gốc lâu dài.
+
+Hợp đồng API mới: `GET /conversations?limit=&cursor=` trả `{ items, nextCursor, total }`; `GET /progress` trả bốn con số tiến bộ; `GET /conversations/:sessionId` trả thêm `note`; `PUT`/`DELETE /conversations/:sessionId/note` tạo/sửa/xóa ghi chú. Chi tiết, quy tắc con trỏ và cách kiểm chứng ở [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
 
 ## Ghi âm và chuyển giọng nói thành chữ (CHAKRA-17)
 
@@ -233,7 +241,7 @@ Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `sc
 | Đăng nhập trong `AccountPanel` | `mockup/login_ai_speaking_companion` | Màn hình đăng nhập riêng, token, lỗi/đang xử lý | Không thêm chức năng mới |
 | Trang chủ gồm intro, health, hội thoại | `mockup/home_dashboard_ai_speaking_companion` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Goal/streak/XP: ngoài phạm vi MVP |
 | `ConversationPanel` một thẻ lớn | `mockup/conversation_practice_ai_speaking_companion` | Bubble người học/AI, ghi âm, phát TTS, lỗi và thử lại | Gợi ý #36; kết thúc/góp ý #37 |
-| Chọn buổi bằng `<select>` | `mockup/conversation_history_ai_speaking_companion` | Màn hình Lịch sử dạng thẻ, trạng thái rỗng thật | Bộ lọc/ghi chú/tiến bộ #38 |
+| Chọn buổi bằng `<select>` | `mockup/conversation_history_ai_speaking_companion` | Màn hình Lịch sử dạng thẻ, trạng thái rỗng thật | Bộ lọc: ngoài phạm vi; ghi chú/tiến bộ đã làm ở #38 |
 | Không có điều hướng | Bottom nav bốn mục | State điều hướng, trạng thái active, giữ phiên | PWA #39 |
 | Thẻ trạng thái API trên trang | Không có trong mockup | Chuyển vào Hồ sơ | Không |
 

@@ -1,13 +1,16 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import {
-  conversationSchema, conversationSummarySchema, dailyTopicResponseSchema, topicById, dailyTopicId, turnSchema, type SendTurn,
+  conversationListItemSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
+  dailyTopicResponseSchema, topicById, dailyTopicId, turnSchema, type SendTurn,
 } from '@companion/shared';
 import { acquireSessionLock, releaseSessionLock } from '../db/session-locks.js';
 import { buildContext } from './context.js';
 import { ConversationError } from './errors.js';
 import { conversationFeedbackService, feedbackSelect, feedbackView } from './feedback-service.js';
 import { createLlm, type Llm } from './llm.js';
+import { conversationNoteService, noteSelect, noteView } from './note-service.js';
+import { conversationProgressService } from './progress-service.js';
 import { ProviderError } from './provider.js';
 import { reserveUsage } from './usage.js';
 import { hasAudioSignature } from '../stt/audio.js';
@@ -27,6 +30,13 @@ type SummaryRow = { id: string; createdAt: Date; topic: string | null; topicTitl
 const toSummary = (row: SummaryRow) => conversationSummarySchema.parse({
   id: row.id, createdAt: row.createdAt.toISOString(), topic: row.topic, topicTitle: row.topicTitle,
   endedAt: row.endedAt?.toISOString() ?? null,
+});
+
+type ListRow = SummaryRow & { _count: { turns: number }; feedback: { status: string } | null };
+const toListItem = (row: ListRow) => conversationListItemSchema.parse({
+  ...toSummary(row),
+  turnCount: row._count.turns,
+  feedbackStatus: row.feedback?.status ?? null,
 });
 
 type Outcome = { status: 'replied'; answer: string; used: number } | { status: 'failed'; used: number } | { status: 'unknown' };
@@ -96,14 +106,37 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
   let activeSends = 0;
   const waitingSends: (() => void)[] = [];
   const feedback = conversationFeedbackService(database, log, { provider, config }, withSlot);
+  const notes = conversationNoteService(database);
+  const progress = conversationProgressService(database);
 
-  async function list(userId: string) {
-    const rows = await database.conversation.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      select: { id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true },
+  async function list(userId: string, query: { limit: number; cursor?: string | undefined }) {
+    // Con trỏ phải thuộc người dùng; nếu không, trả lỗi thay vì dùng vị trí của người khác.
+    if (query.cursor) {
+      const owned = await database.conversation.findFirst({
+        where: { id: query.cursor, userId }, select: { id: true },
+      });
+      if (!owned) throw new ConversationError(400, 'Con trỏ lịch sử không hợp lệ.');
+    }
+    const [rows, total] = await Promise.all([
+      database.conversation.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: query.limit + 1,
+        ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+        select: {
+          id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true,
+          _count: { select: { turns: true } },
+          feedback: { select: { status: true } },
+        },
+      }),
+      database.conversation.count({ where: { userId } }),
+    ]);
+    const visible = rows.slice(0, query.limit);
+    return conversationPageSchema.parse({
+      items: visible.map(toListItem),
+      nextCursor: rows.length > query.limit ? visible.at(-1)!.id : null,
+      total,
     });
-    return rows.map(toSummary);
   }
 
   async function create(userId: string, topicId: string) {
@@ -128,6 +161,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
       select: {
         id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true,
         feedback: { select: feedbackSelect },
+        note: { select: noteSelect },
         turns: {
           orderBy: { position: 'asc' },
           select: { turnId: true, input: true, status: true, answer: true },
@@ -140,6 +174,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
       ...summary,
       turns: row.turns,
       feedback: row.feedback ? feedbackView(row.feedback) : null,
+      note: row.note ? noteView(row.note) : null,
     });
   }
 
@@ -494,5 +529,12 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     return { wav: outcome.wav, cached: false };
   }
 
-  return { list, create, read, topicToday, send, transcribe, speech, end: feedback.end, retryFeedback: feedback.retryFeedback };
+  return {
+    list, create, read, topicToday, send, transcribe, speech,
+    progress: progress.get,
+    saveNote: notes.save,
+    deleteNote: notes.remove,
+    end: feedback.end,
+    retryFeedback: feedback.retryFeedback,
+  };
 }
