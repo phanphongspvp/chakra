@@ -25,7 +25,7 @@ Máy chạy CI kiểm tra mã ở bên ngoài VPS; VPS tự build ảnh producti
 ```text
 ai-speaking-companion/
 ├── apps/
-│   ├── web/                 # React + Vite; file tĩnh, PWA ở giai đoạn sau
+│   ├── web/                 # React + Vite; file tĩnh, PWA (CHAKRA-39)
 │   └── api/                 # Fastify; nghiệp vụ và điều phối AI ở giai đoạn sau
 ├── packages/
 │   └── shared/              # Hợp đồng dữ liệu và schema không gây tác dụng phụ
@@ -80,7 +80,13 @@ Giai đoạn 1–3 đã deploy production ngày 07/11/2026: Prisma thay `pg`, da
 
 `apps/web` dùng một **app shell** (header, vùng nội dung, bottom navigation Trang chủ/Luyện tập/Lịch sử/Hồ sơ) và điều hướng bằng state React, không thêm thư viện router. Phiên đăng nhập nằm trong `useSession` ở cấp app để mọi màn hình dùng chung; tải lại trang quay về Trang chủ, deep link từng màn hình chưa được hỗ trợ.
 
-Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `docs/design/DESIGN.md`; `pnpm check:design` báo lỗi khi token trong mã lệch tài liệu hoặc khi mã dùng màu/font literal ngoài `:root`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Gợi ý tăng dần và góp ý cuối buổi đã có từ CHAKRA-36/37, lịch sử/ghi chú/tiến bộ từ CHAKRA-38; PWA vẫn thuộc issue riêng.
+Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `docs/design/DESIGN.md`; `pnpm check:design` báo lỗi khi token trong mã lệch tài liệu hoặc khi mã dùng màu/font literal ngoài `:root`. Font Newsreader/Manrope tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`; không gọi Google Fonts khi chạy. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Gợi ý tăng dần và góp ý cuối buổi đã có từ CHAKRA-36/37, lịch sử/ghi chú/tiến bộ từ CHAKRA-38; PWA có từ CHAKRA-39.
+
+## PWA cài được trên điện thoại — CHAKRA-39
+
+`apps/web/public/manifest.webmanifest` khai báo tên, `start_url`, `display: standalone`, màu Quiet Fluency và biểu tượng 192/512 kèm bản maskable; `index.html` thêm manifest, biểu tượng Apple và meta cho iOS. Service worker nguồn ở `apps/web/public/sw.js`; khi build, plugin trong `apps/web/vite.config.ts` chép danh sách precache cùng mã phiên bản vào `dist/sw.js` để mỗi bản có cache riêng và dọn cache cũ khi kích hoạt.
+
+Service worker chỉ đăng ký ở bản production (`import.meta.env.PROD`), không cache request `/api` hay request khác origin, và không giữ phản hồi API, cookie, bản chép lời hay âm thanh. Bản mới được tải sẵn nhưng chờ người dùng bấm **Tải lại** (thông báo toàn ứng dụng) rồi mới kích hoạt, tránh đổi mã giữa lúc đang ghi âm hoặc gửi lượt. Khi ngoại tuyến, khung giao diện mở từ cache, băng thông báo nêu phần cần mạng, và nút gửi/ghi âm bị khóa. Hướng dẫn cài, kiểm tra và giới hạn ở [runbook PWA](../runbooks/pwa-install.md).
 
 ## Song ngữ Anh–Việt — CHAKRA-43
 
@@ -145,4 +151,4 @@ Các trạng thái gợi ý, chưa phải schema cuối cùng: `received`, `tran
 
 ## Chi tiết chờ triển khai
 
-Phiên bản công cụ cụ thể; định dạng âm thanh/giới hạn tải lên và model STT đã có [ADR-006](../decisions/ADR-006-gemini-stt.md) (chờ review); model/giọng TTS ở [ADR-007](../decisions/ADR-007-gemini-tts.md) (chờ review); cấu trúc prompt (chỉ dẫn cho AI); giới hạn token và chi phí; nơi lưu/thời hạn giữ bản sao lưu; cơ chế service worker của PWA; công cụ giám sát; thay đổi cấu trúc cơ sở dữ liệu. Quy trình triển khai/quay lại production đã có ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md) (chờ review).
+Phiên bản công cụ cụ thể; định dạng âm thanh/giới hạn tải lên và model STT đã có [ADR-006](../decisions/ADR-006-gemini-stt.md) (chờ review); model/giọng TTS ở [ADR-007](../decisions/ADR-007-gemini-tts.md) (chờ review); cấu trúc prompt (chỉ dẫn cho AI); giới hạn token và chi phí; nơi lưu/thời hạn giữ bản sao lưu; công cụ giám sát; thay đổi cấu trúc cơ sở dữ liệu. Quy trình triển khai/quay lại production đã có ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md) (chờ review). Cơ chế service worker đã có từ CHAKRA-39, chi tiết ở phần PWA phía trên và [runbook cài đặt](../runbooks/pwa-install.md).

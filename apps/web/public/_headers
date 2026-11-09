@@ -8,7 +8,7 @@
   Referrer-Policy: no-referrer
   Permissions-Policy: microphone=(self), camera=(), geolocation=()
   X-Frame-Options: DENY
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.fanfong.cloud; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.fanfong.cloud; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
 
 # File có hash trong tên: cache dài hạn.
 /assets/*
@@ -17,3 +17,7 @@
 # Không khai báo riêng cho /index.html: Pages chuyển đường dẫn này về `/` và đã trả
 # `Cache-Control: public, max-age=0, must-revalidate` cho HTML, tức trình duyệt luôn
 # kiểm tra lại app shell.
+
+# Service worker không có hash trong tên: luôn kiểm tra lại để phát hiện bản mới.
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate

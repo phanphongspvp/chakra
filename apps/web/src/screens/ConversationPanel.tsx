@@ -12,6 +12,8 @@ import { PracticeEndPanel } from '../components/PracticeEndPanel';
 import { PracticeHeader } from '../components/PracticeHeader';
 import { SessionNote } from '../components/SessionNote';
 import { VoiceRecorder } from '../components/VoiceRecorder';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { isOnline } from '../lib/network';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
 
@@ -80,6 +82,7 @@ type SessionOption = ConversationListItem & { number: number };
 
 export function ConversationPanel({ initialConversationId = null, initialSessionNumber = null, newSessionTopicId }: ConversationPanelProps) {
   const { t } = useI18n();
+  const online = useOnlineStatus();
   const [sessions, setSessions] = useState<SessionOption[]>([]);
   const [sessionTotal, setSessionTotal] = useState(0);
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -138,7 +141,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
           setConversation(null); setSessions([]); setPending(null); setInput('');
           setMessageKey('auth.sessionExpired');
         } else {
-          setMessageKey('conversationError.loadFailed');
+          setMessageKey(isOnline() ? 'conversationError.loadFailed' : 'conversationError.offline');
         }
       }
     }).finally(() => {
@@ -179,6 +182,8 @@ export function ConversationPanel({ initialConversationId = null, initialSession
           setMessageKey('auth.sessionExpired');
         } else if (error instanceof ConversationRequestError && error.status === 429) {
           setMessageKey('conversationError.quota');
+        } else if (!isOnline()) {
+          setMessageKey('practice.offline');
         } else {
           setMessageKey('conversationError.generic');
         }
@@ -259,6 +264,10 @@ export function ConversationPanel({ initialConversationId = null, initialSession
 
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!online) {
+      setMessageKey('practice.offline');
+      return;
+    }
     if (!conversation || conversation.endedAt || !input.trim() || recording || pendingAudio) return;
     const turn = pending ?? { turnId: crypto.randomUUID(), input: input.trim() };
     void operate(async (signal) => {
@@ -277,6 +286,10 @@ export function ConversationPanel({ initialConversationId = null, initialSession
   }
 
   async function beginRecording() {
+    if (!online) {
+      setMessageKey('practice.offline');
+      return;
+    }
     if (!conversation || conversation.endedAt || recording || pendingAudio) return;
     setAudioError(null);
     setMessageKey(null);
@@ -413,7 +426,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       if (request.signal.aborted) return;
       setSpeech(null);
       const status = error instanceof ConversationRequestError ? error.status : 0;
-      const key = SPEECH_ERRORS[status] ?? 'speechError.generic';
+      const key = !isOnline() ? 'speechError.offline' : SPEECH_ERRORS[status] ?? 'speechError.generic';
       setSpeechError({ turnId, key });
     } finally {
       if (speechController.current === request) speechController.current = null;
@@ -437,7 +450,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
   const ended = conversation?.endedAt != null;
   const failed = conversation?.turns.find((turn) => turn.status === 'failed' || turn.status === 'transcribed');
   const textDisabled = textInputDisabled(ended, busy, !!pending, !!failed, !!recording, audioBusy, !!pendingAudio);
-  const submitDisabled = submitButtonDisabled(ended, busy, audioBusy, !!recording, !!pendingAudio);
+  const submitDisabled = submitButtonDisabled(ended, busy, audioBusy, !!recording, !!pendingAudio) || !online;
   return (
     <section className="practice" aria-labelledby="conversation-title">
       <PracticeHeader sessions={sessions} conversation={conversation} status={practiceStatus()} busy={busy}
@@ -464,11 +477,12 @@ export function ConversationPanel({ initialConversationId = null, initialSession
           {!ended && (
             <div className="practice-dock">
               {messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>}
+              {!online && messageKey !== 'practice.offline' && <p className="form-alert" role="status">{t('practice.offline')}</p>}
 
               <ConversationHints key={conversation.id} hints={hintsByTopicId(conversation.topic)} />
 
               <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
-                audioError={audioError} busy={busy} pending={!!pending} onStart={() => { void beginRecording(); }}
+                audioError={audioError} busy={busy} pending={!!pending} offline={!online} onStart={() => { void beginRecording(); }}
                 onStop={stopRecording} onCancel={cancelRecording} onResend={resendAudio} onDiscard={discardAudio} />
 
               <ConversationComposer input={input} pending={!!pending} textDisabled={textDisabled} submitDisabled={submitDisabled}
