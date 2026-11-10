@@ -1,6 +1,6 @@
 # AI Speaking Companion
 
-Ứng dụng luyện nói tiếng Anh, ưu tiên sử dụng trên điện thoại. Repo đã triển khai **M1-001: bộ khung chạy trên máy cá nhân** gồm trang React hiển thị trạng thái hoạt động của API Fastify, với cấu trúc dữ liệu dùng chung được kiểm tra bằng Zod.
+Ứng dụng luyện nói tiếng Anh, ưu tiên sử dụng trên điện thoại. Repo đã hoàn thành **MVP (mốc M1–M3)**: đăng nhập riêng, hội thoại văn bản và giọng nói với AI, chủ đề hằng ngày, gợi ý tăng dần, góp ý cuối buổi, lịch sử/ghi chú/tiến bộ và PWA cài được. Bản production: web **https://app.fanfong.cloud**, API **https://api.fanfong.cloud**. Hướng dẫn dưới đây dùng cho máy phát triển; giới hạn còn lại nằm ở [Phạm vi và review](#phạm-vi-và-review).
 
 ## Ngôn ngữ của dự án
 
@@ -44,7 +44,7 @@ API cần `DATABASE_URL` ở môi trường hoặc `.env` gốc. Sao chép `.env
 
 ## PostgreSQL và migration
 
-Compose phát triển dùng PostgreSQL `17.11-bookworm`, chỉ mở `127.0.0.1:55432`, database `chakra` và volume `chakra-dev_postgres-data`. Tài khoản/mật khẩu minh họa trong Compose và `.env.example` chỉ dùng trên máy cá nhân. Chưa có cấu hình triển khai hoặc tài khoản sử dụng thật. `pnpm db:stop` dừng database; `pnpm db:up` chạy lại và giữ dữ liệu trong volume. Không dùng `docker compose down -v` với volume cần giữ. Nếu cổng 55432 bị chiếm, sửa cổng host trong Compose và hai URL tương ứng trên máy.
+Compose phát triển dùng PostgreSQL `17.11-bookworm`, chỉ mở `127.0.0.1:55432`, database `chakra` và volume `chakra-dev_postgres-data`. Tài khoản/mật khẩu minh họa trong Compose và `.env.example` chỉ dùng trên máy cá nhân. Production dùng PostgreSQL managed trên Supabase; xem phần Triển khai production bên dưới. `pnpm db:stop` dừng database; `pnpm db:up` chạy lại và giữ dữ liệu trong volume. Không dùng `docker compose down -v` với volume cần giữ. Nếu cổng 55432 bị chiếm, sửa cổng host trong Compose và hai URL tương ứng trên máy.
 
 `DATABASE_URL` chỉ dành cho backend và lệnh migration. API dùng Prisma Client, kiểm tra kết nối trước khi mở cổng và đóng client khi dừng. `/health` vẫn trả trạng thái của API, chưa kiểm tra database sau khởi động. Schema và migration Prisma nằm ở `apps/api/prisma/`; 9 file SQL cũ trong `apps/api/migrations/` được giữ làm lịch sử/fixture. Mã API chạy production không nhập `pg`; gói này chỉ còn là devDependency cho harness kiểm thử tạo/xóa database. Xem [ADR-002](docs/decisions/ADR-002-postgresql.md) cho lựa chọn ban đầu và [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md) cho hướng chuyển Prisma.
 
@@ -58,7 +58,7 @@ pnpm db:migrate
 
 `db:migrate` đọc `.env` gốc và chạy Prisma Migrate. Với database trống, baseline tạo toàn bộ schema; với database production cũ có `pgmigrations` và đủ 8 bảng, wrapper kiểm tra danh sách cột khớp baseline rồi mới ghi nhận baseline là đã áp dụng và chạy migration tiếp theo; nếu thiếu/thừa bảng hoặc cột, lệnh dừng và in rõ bảng/cột lệch để kiểm tra thủ công. Lịch sử Prisma nằm trong `_prisma_migrations`. Chạy lại khi đã cập nhật sẽ không áp dụng thêm migration. Không sửa hoặc đổi tên migration đã chia sẻ/áp dụng; thêm migration mới để cập nhật tiếp. API không tự chạy migration. Review SQL và thử trên database tạm có dữ liệu trước khi áp dụng; không đưa dữ liệu riêng tư vào SQL migration. Không có lệnh reset database sử dụng thật trong quy trình này.
 
-Khi database là Supabase (Giai đoạn 2), đặt `DATABASE_URL` là session pooler cho API và `DIRECT_URL` là kết nối trực tiếp cho migration; để trống `DIRECT_URL` thì migration dùng `DATABASE_URL` như hiện tại. Quy trình sao lưu, chuyển dữ liệu, kiểm tra và rollback ở [runbook Supabase](docs/runbooks/supabase-cutover.md).
+Khi database là Supabase (production hiện tại), đặt `DATABASE_URL` là session pooler cho API và `DIRECT_URL` là kết nối trực tiếp cho migration; để trống `DIRECT_URL` thì migration dùng `DATABASE_URL` như hiện tại. Quy trình sao lưu, chuyển dữ liệu, kiểm tra và rollback ở [runbook Supabase](docs/runbooks/supabase-cutover.md).
 
 Nếu kết nối lỗi, kiểm tra PostgreSQL đã chạy, tên database và biến môi trường mà không in chuỗi kết nối. Nếu migration lỗi, CLI báo thất bại và không in SQL/thông tin xác thực; đối chiếu file migration và bảng `_prisma_migrations` (hoặc `pgmigrations` của bản cũ) bằng kết nối quản trị riêng. Migration trong transaction lỗi sẽ rollback; kiểm tra nguyên nhân trước khi thử lại, không xóa lịch sử hoặc đánh dấu giả đã chạy. Khi thay đổi đã áp dụng cần sửa, tạo migration tiếp theo; thao tác có thể mất dữ liệu cần kế hoạch và quyền riêng.
 
@@ -75,7 +75,7 @@ Nếu `chakra_test` đã tồn tại thì bỏ qua lệnh `createdb`, không xó
 
 CHAKRA-10 dùng tên tài khoản + mật khẩu do chủ hệ thống cấp, theo lựa chọn của người dùng. Chạy `pnpm db:migrate` trước khi khởi động API để thêm tài khoản/phiên; migration giữ nguyên UUID và dữ liệu người dùng cũ. Không có đăng ký công khai hoặc giao diện quản trị. Xem [ADR-003](docs/decisions/ADR-003-private-login.md) để review chính sách bảo mật.
 
-`APP_ORIGIN` là nguồn giao diện chính xác, không có dấu `/` cuối, mặc định phát triển `http://localhost:5173`. Khi đổi cổng/địa chỉ web cần đổi giá trị này và khởi động lại API. Production yêu cầu khai báo HTTPS; HTTP chỉ được phép trên localhost ngoài production. Web cùng origin gọi API qua proxy; khi web ở origin khác (Cloudflare Pages), API chỉ mở CORS cho đúng `APP_ORIGIN`. Chưa triển khai HTTPS/VPS trong issue này.
+`APP_ORIGIN` là nguồn giao diện chính xác, không có dấu `/` cuối, mặc định phát triển `http://localhost:5173`. Khi đổi cổng/địa chỉ web cần đổi giá trị này và khởi động lại API. Production yêu cầu khai báo HTTPS; HTTP chỉ được phép trên localhost ngoài production. Web cùng origin gọi API qua proxy; khi web ở origin khác (Cloudflare Pages), API chỉ mở CORS cho đúng `APP_ORIGIN`. Production đã chạy HTTPS qua Cloudflare; xem phần Triển khai production bên dưới.
 
 Cấp tài khoản từ terminal Bash/Zsh. Mật khẩu 15–128 ký tự, tên tài khoản 3–32 ký tự gồm chữ thường, số, `.`, `_`, `-`. Đọc mật khẩu ẩn rồi truyền qua stdin để tránh ghi mật khẩu vào lịch sử hoặc đối số tiến trình:
 
@@ -87,7 +87,7 @@ unset chakra_password
 
 Lệnh `read` chờ nhập mật khẩu và Enter mà không hiển thị ký tự; chỉ chạy trong terminal tương tác. Để cấp đăng nhập cho người dùng cũ và giữ liên kết dữ liệu, thêm UUID sau tên: `pnpm account:create learner_a <user-uuid>` (vẫn nhận mật khẩu qua stdin). Không cấp thêm tài khoản nếu tên hoặc UUID đã có thông tin đăng nhập; thao tác lỗi không tạo người dùng thừa. Chỉ dùng tài khoản giả trên database tạm khi kiểm thử.
 
-Vô hiệu hóa tài khoản bằng `pnpm account:disable learner_a`. Dữ liệu người dùng được giữ lại; mọi phiên của tài khoản bị từ chối ở yêu cầu kế tiếp. Issue này chưa có lệnh khôi phục/đổi mật khẩu hay tự phục vụ qua email; không sửa trực tiếp hash để bỏ qua quy trình.
+Vô hiệu hóa tài khoản bằng `pnpm account:disable learner_a`. Dữ liệu người dùng được giữ lại; mọi phiên của tài khoản bị từ chối ở yêu cầu kế tiếp. Hiện chưa có lệnh khôi phục/đổi mật khẩu hay tự phục vụ qua email; không sửa trực tiếp hash để bỏ qua quy trình.
 
 | API backend | Quyền và hành vi |
 | --- | --- |
@@ -100,7 +100,7 @@ Trên web thêm tiền tố `/api`. Mọi API còn lại mặc định yêu cầ
 
 Phiên hết hạn tuyệt đối sau 8 giờ, token ngẫu nhiên chỉ giữ trong cookie `HttpOnly`, `SameSite=Strict`, Path `/`; PostgreSQL chỉ lưu SHA-256 của token. HTTPS thêm `Secure` và dùng tên `__Host-chakra-session`, localhost HTTP dùng `chakra-session`. Đăng nhập thay token cũ của trình duyệt, đăng xuất thu hồi phía máy chủ. Không lưu token hoặc hồ sơ vào localStorage; tất cả phản hồi API có `Cache-Control: no-store`. Giao diện xóa dữ liệu khi tới hạn và kiểm tra lại phiên khi quay lại tab. Nếu đăng xuất lỗi mạng, giao diện báo chưa thu hồi và cho thử lại.
 
-Mật khẩu được băm Argon2id; không ghi mật khẩu, cookie hoặc token vào log. Giới hạn đăng nhập hiện lưu trong RAM của một API, mất khi khởi động lại; chưa tin header proxy. Trước khi triển khai Caddy cần xác định proxy tin cậy để địa chỉ IP đúng, không tự bật tin mọi header chuyển tiếp. Các API tài nguyên tương lai vẫn phải kiểm tra chủ sở hữu tại truy vấn, kèm kiểm thử A/B.
+Mật khẩu được băm Argon2id; không ghi mật khẩu, cookie hoặc token vào log. Giới hạn đăng nhập lưu trong RAM của một API và mất khi khởi động lại; hiện chỉ chạy một container API nên cách này phù hợp. Production đặt `TRUST_PROXY` đúng mạng Docker của Caddy để lấy IP thật do Cloudflare gửi; không bật tin mọi header chuyển tiếp. Mọi API tài nguyên kiểm tra chủ sở hữu tại truy vấn, kèm kiểm thử A/B.
 
 ## Kiểm tra chất lượng
 
@@ -130,7 +130,7 @@ Sau khi build, chạy API bằng:
 pnpm --filter @companion/api start
 ```
 
-`pnpm --filter @companion/web preview` chỉ xem trước các file web đã build và không cung cấp proxy API phục vụ phát triển. Dùng `pnpm dev` khi cần chạy và kiểm tra kết nối đầy đủ trên máy. Cách định tuyến trên môi trường sử dụng thật thuộc issue sau.
+`pnpm --filter @companion/web preview` chỉ xem trước các file web đã build và không cung cấp proxy API phục vụ phát triển. Dùng `pnpm dev` khi cần chạy và kiểm tra kết nối đầy đủ trên máy. Định tuyến production (Cloudflare Pages cho web, Cloudflare → Caddy → API) nằm ở phần Triển khai production.
 
 Trong lúc `pnpm dev` đang chạy, có thể kiểm tra kết nối bằng:
 
@@ -164,7 +164,7 @@ Workflow chỉ báo kết quả kiểm tra; cấu hình bắt buộc Checks trư
 
 ## Hội thoại văn bản với AI giả lập (CHAKRA-15)
 
-Sau khi chạy migration và đăng nhập bằng tài khoản thử, dùng mục **Luyện hội thoại** để tạo buổi, gửi tin nhắn tiếng Anh và nhận phản hồi giả lập. Tải lại trang để mở buổi gần nhất hoặc chọn buổi cũ; khi gửi lỗi, dùng **Thử lại cùng lượt**. Không cần khóa API, không gọi dịch vụ có phí. Chỉ dùng dữ liệu giả khi sao lưu chưa sẵn sàng.
+Sau khi chạy migration và đăng nhập bằng tài khoản thử, dùng mục **Luyện hội thoại** để tạo buổi, gửi tin nhắn tiếng Anh và nhận phản hồi giả lập. Tải lại trang để mở buổi gần nhất hoặc chọn buổi cũ; khi gửi lỗi, dùng **Thử lại cùng lượt**. Không cần khóa API, không gọi dịch vụ có phí. Supabase Free hiện chưa có backup/PITR; chỉ dùng dữ liệu giả cho tới khi có sao lưu và khôi phục đã kiểm chứng.
 
 Hợp đồng API, cơ chế chống trùng, phục hồi và giới hạn được mô tả trong [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
 
@@ -206,7 +206,7 @@ Các model dòng 2.5 chỉ mở cho project đã dùng trước đó; project m�
 
 Giới hạn mặc định: **5 MB**, tối đa **120 giây/lượt**, timeout **20 giây**, **40 lượt/người/ngày** và **200 lượt/ngày** toàn hệ thống (UTC). Chỉ nhận `audio/webm`, `audio/ogg`, `audio/mp4` do trình duyệt tạo; backend kiểm tra chữ ký file, MIME và header `X-Audio-Seconds`. Âm thanh chỉ giữ tạm trong lúc xử lý, bị xóa sau khi thành công/lỗi/hủy và được quét dọn khi khởi động; không lưu âm thanh lâu dài, không ghi bản chép lời hay khóa vào log. Web không nhận khóa nhà cung cấp và không gọi trực tiếp dịch vụ AI.
 
-Chi tiết quyết định và giới hạn ở [ADR-006](docs/decisions/ADR-006-gemini-stt.md); hợp đồng API, chống trùng và kiểm chứng ở [hướng dẫn lượt ghi âm](docs/architecture/VOICE-TURNS.md). **Chưa kiểm chứng** gọi Gemini thật (chưa có khóa trong môi trường phát triển) và điện thoại thật qua HTTPS; cần quyền riêng trước khi thử âm thanh/dịch vụ thật.
+Chi tiết quyết định và giới hạn ở [ADR-006](docs/decisions/ADR-006-gemini-stt.md); hợp đồng API, chống trùng và kiểm chứng ở [hướng dẫn lượt ghi âm](docs/architecture/VOICE-TURNS.md). Đã thử Gemini STT thật trên máy bằng tệp âm thanh mẫu qua Chrome (không phải giọng người dùng). **Chưa kiểm chứng** micro/giọng thật, Safari `audio/mp4` và điện thoại thật qua HTTPS; chỉ dùng nội dung giả cho tới khi điều khoản dữ liệu được xác minh.
 
 ## Phát giọng nói cho câu trả lời (CHAKRA-18)
 
@@ -231,7 +231,7 @@ Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm d
 
 Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Nguồn sự thật của hệ thiết kế là [docs/design/DESIGN.md](docs/design/DESIGN.md); `pnpm check:design` (chạy trong `pnpm lint`) đối chiếu token `--color-*`/`--font-*` với tài liệu và chặn màu/font literal ngoài `:root`. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
 
-Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, thẻ chủ đề, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi, chủ đề hôm nay), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
+Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, thẻ chủ đề, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi, chủ đề hôm nay), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `pwa/` (đăng ký service worker, cập nhật bản mới), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
 
 **Ngôn ngữ UI:** mặc định tiếng Việt và có thể chuyển sang tiếng Anh cho toàn bộ nhãn, hướng dẫn và thông báo; nội dung luyện tập/hội thoại tiếng Anh giữ nguyên theo thiết kế bài học.
 
@@ -243,7 +243,7 @@ Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `sc
 | Trang chủ gồm intro, health, hội thoại | `mockup/home_dashboard_ai_speaking_companion` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Goal/streak/XP: ngoài phạm vi MVP |
 | `ConversationPanel` một thẻ lớn | `mockup/conversation_practice_ai_speaking_companion` | Bubble người học/AI, ghi âm, phát TTS, lỗi và thử lại | Gợi ý #36; kết thúc/góp ý #37 |
 | Chọn buổi bằng `<select>` | `mockup/conversation_history_ai_speaking_companion` | Màn hình Lịch sử dạng thẻ, trạng thái rỗng thật | Bộ lọc: ngoài phạm vi; ghi chú/tiến bộ đã làm ở #38 |
-| Không có điều hướng | Bottom nav bốn mục | State điều hướng, trạng thái active, giữ phiên | PWA #39 |
+| Không có điều hướng | Bottom nav bốn mục | State điều hướng, trạng thái active, giữ phiên | PWA đã xong ở #39 |
 | Thẻ trạng thái API trên trang | Không có trong mockup | Chuyển vào Hồ sơ | Không |
 
 Trang chủ và Lịch sử chỉ hiển thị buổi luyện thật từ API; khi chưa có dữ liệu thì dùng trạng thái rỗng. Không hiển thị streak, mục tiêu 15 phút, điểm phát âm, CEFR, B1 target hay thống kê tuần khi chưa có dữ liệu/chức năng.
@@ -261,9 +261,13 @@ Giao diện web hỗ trợ **tiếng Việt** và **tiếng Anh**; mặc định
 
 Kiểm thử i18n nằm ở `apps/web/src/i18n/i18n.test.tsx`, gồm mặc định tiếng Việt, chuyển ngôn ngữ, ghi nhớ lựa chọn, định dạng ngày và thông báo lỗi tiếng Anh.
 
-## Triển khai lên VPS (CHAKRA-12, CHAKRA-25)
+## PWA cài được trên điện thoại (CHAKRA-39)
 
-> **Định hướng đã duyệt (CHAKRA-59):** hướng chuyển sang Cloudflare Pages + Supabase + Prisma đã được chấp nhận ở [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1–2 đã deploy production: API dùng Prisma, database Supabase (bắt đầu trống). Giai đoạn 3 đã chuyển web tĩnh sang Cloudflare Pages; Caddy trên VPS chỉ còn reverse proxy API.
+Bản production có manifest, biểu tượng và service worker nên có thể **Thêm vào Màn hình chính** trên Chrome (Android) và Safari (iOS). Khi ngoại tuyến, ứng dụng mở khung giao diện từ cache và hiện băng thông báo; nút gửi/ghi âm bị khóa. AI, ghi âm và dữ liệu học tập vẫn cần mạng; service worker không cache `/api`, cookie, bản chép lời hay âm thanh. Bản mới được tải sẵn nhưng chỉ kích hoạt khi người dùng bấm **Tải lại**. Hướng dẫn cài, kiểm tra và giới hạn ở [runbook PWA](docs/runbooks/pwa-install.md).
+
+## Triển khai production (CHAKRA-12, CHAKRA-25, CHAKRA-59)
+
+> **Định hướng đã duyệt (CHAKRA-59):** đã chuyển sang Cloudflare Pages + Supabase + Prisma theo [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md). Giai đoạn 1–3 đã deploy production ngày 07/11/2026: web tĩnh ở **https://app.fanfong.cloud**, API **https://api.fanfong.cloud** dùng Prisma và Supabase, Caddy trên VPS chỉ còn reverse proxy API.
 
 Khi build web cho origin khác API (Cloudflare Pages), đặt `VITE_API_BASE_URL=https://api.<domain>/api`; API đã bật CORS cho đúng `APP_ORIGIN`. Để trống thì web gọi `/api` cùng origin như hiện tại. Quy trình chuyển web sang Pages và rollback ở [runbook Cloudflare Pages](docs/runbooks/cloudflare-pages-cutover.md).
 
@@ -273,7 +277,7 @@ Thư mục production là một git checkout đầy đủ, mặc định tại `
 
 **Chuẩn bị một lần (làm bằng tay, không đưa bí mật vào Git hay chat):**
 
-Trước khi làm theo mục này, PR của CHAKRA-25 phải đã được gộp vào `main` và `release-prd` phải chứa commit đó; nếu không, script trên VPS là bản cũ và có thể không hỗ trợ `--expect`.
+Cấu hình production hiện tại đã hoàn tất; giữ mục này để dựng lại VPS hoặc chuyển sang máy chủ khác. Khi dựng lại, kiểm tra script trong `release-prd` có hỗ trợ `--expect` trước khi chạy (lệnh kiểm tra ở bước 5).
 
 Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu dùng user/đường dẫn khác (ví dụ `phongpv` và `/home/phongpv/chakra`), thay user trong lệnh và đặt `DEPLOY_USER`, `DEPLOY_PATH` tương ứng.
 
@@ -343,16 +347,16 @@ Các lệnh dưới dùng mặc định user `deploy` và `/opt/chakra`. Nếu d
    API_DOMAIN=api.example.com
    POSTGRES_PASSWORD=<chuỗi ngẫu nhiên dài, tạo bằng openssl rand -hex 24>
    GEMINI_API_KEY=<khóa Gemini thật, không commit và không gửi qua chat>
-   # Giai đoạn 2 — Supabase (bỏ trống để giữ PostgreSQL trên VPS):
+   # Supabase (production hiện tại; bỏ trống để dùng PostgreSQL nội bộ trên VPS):
    # DATABASE_URL=<chuỗi session pooler cho API>
    # DIRECT_URL=<chuỗi session pooler cho migration>
    ```
 
-   Với Giai đoạn 3, đặt chứng chỉ Cloudflare Origin CA cho `API_DOMAIN` tại `infra/caddy/origin/api.pem` và `api.key` (chmod 600, không commit); compose mount thư mục này vào Caddy read-only. `API_DOMAIN` bắt buộc khi deploy.
+   Production dùng chứng chỉ Cloudflare Origin CA cho `API_DOMAIN` tại `infra/caddy/origin/api.pem` và `api.key` (chmod 600, không commit); compose mount thư mục này vào Caddy read-only. `API_DOMAIN` bắt buộc khi deploy.
 
-   `compose.prod.yaml` đọc `DATABASE_URL`/`DIRECT_URL` từ môi trường. Đặt hai biến này thì `api` và `migrate` dùng Supabase; bỏ trống thì vẫn dùng PostgreSQL nội bộ như trước.
+   `compose.prod.yaml` đọc `DATABASE_URL`/`DIRECT_URL` từ môi trường. Đặt hai biến này thì `api` và `migrate` dùng Supabase; bỏ trống thì dùng PostgreSQL nội bộ để rollback.
 
-   `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Sau 3c, `DOMAIN` chỉ còn dùng cho `APP_ORIGIN` (CORS); compose vẫn truyền nó sang container Caddy để ảnh trước 3c rollback được.
+   `APP_ORIGIN` được Compose tự đặt thành `https://${DOMAIN}`; không khai báo lại. Hiện `DOMAIN` chỉ còn dùng cho `APP_ORIGIN` (CORS); compose vẫn truyền nó sang container Caddy để ảnh cũ trước giai đoạn 3c rollback được.
 
    `compose.prod.yaml` tự đặt `LLM_PROVIDER`, `STT_PROVIDER`, `TTS_PROVIDER` = `gemini` và truyền `GEMINI_API_KEY` vào container `api`. Thiếu khóa thì Compose dừng trước khi thay container, thay vì âm thầm dùng provider giả. Model mặc định production là `gemini-3.5-flash-lite` cho LLM/STT (model dòng 2.5 chỉ mở cho project đã dùng trước đó), `gemini-3.8-flash-lite-tts` và giọng `Kore` cho TTS; `LLM_MAX_OUTPUT_TOKENS` mặc định 1000. Có thể đổi bằng `LLM_MODEL`, `STT_MODEL`, `TTS_MODEL`, `TTS_VOICE` trong `.env`. **Nếu `.env` đã đặt `LLM_MODEL` hoặc `STT_MODEL` cho dòng 2.5, đổi sang `gemini-3.5-flash-lite` hoặc xóa dòng đó**; giá trị trong `.env` thắng mặc định trong Compose. Khóa AI Studio mới có thể bắt đầu bằng `AQ.`; đây là auth key hợp lệ.
 
@@ -447,33 +451,38 @@ Vô hiệu hóa: thay `create ...` bằng `disable learner_a` (bỏ phần `prin
 - Trên VPS: tạo bot qua BotFather, tạo `$DEPLOY_PATH/monitor.env` (`chmod 600`) gồm `TELEGRAM_BOT_TOKEN=...` và `TELEGRAM_CHAT_ID=...`, rồi thêm cron cho user deploy: `*/5 * * * * /opt/chakra/infra/scripts/monitor.sh` (đổi đường dẫn nếu dùng `DEPLOY_PATH` khác). Script báo khi ổ đĩa đầy từ 85% hoặc một container không chạy/không khỏe; tin nhắn không chứa bí mật hay dữ liệu người dùng. Nếu sự cố kéo dài, tin nhắn lặp lại mỗi 5 phút.
 - Log container xoay vòng (3 file × 10 MB mỗi dịch vụ). API đã che cookie/header xác thực; không ghi mật khẩu, token.
 
-**Giới hạn:** một VPS là điểm lỗi duy nhất; build ảnh production ngay trên VPS 2 GB có thể chậm hoặc thiếu RAM, cần theo dõi và có thể thêm swap/ổ đĩa. Ảnh cũ tích lũy trên VPS; chỉ dọn khi còn giữ được bản rollback mong muốn. Supabase đang ở gói Free: không có scheduled backup/PITR; rủi ro mất dữ liệu đã được chấp nhận cho mục đích cá nhân. Trước khi mở cho người dùng khác cần nâng gói hoặc thêm `pg_dump` định kỳ và thử khôi phục; PostgreSQL nội bộ vẫn giữ để quay lại và chưa diễn tập rollback. Triển khai tự động phụ thuộc kết nối GitHub Actions → VPS và quyền đọc repo của VPS; khi một trong hai hỏng, dùng script trên VPS hoặc sửa quyền rồi chạy lại. API sau Caddy dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose). Caddy chỉ tin dải IP Cloudflare và ghi lại `X-Forwarded-For` bằng IP thật lấy từ `CF-Connecting-IP`, nên giới hạn đăng nhập tính theo IP người dùng; không đặt biến này cho môi trường không có proxy tin cậy.
+**Giới hạn:** một VPS là điểm lỗi duy nhất; build ảnh production ngay trên VPS 2 GB có thể chậm hoặc thiếu RAM, cần theo dõi và có thể thêm swap/ổ đĩa. Ảnh cũ tích lũy trên VPS; chỉ dọn khi còn giữ được bản rollback mong muốn. Supabase đang ở gói Free: không có scheduled backup/PITR và chưa diễn tập khôi phục; rủi ro mất dữ liệu đã được chấp nhận cho mục đích cá nhân. Trước khi mở cho người dùng khác cần nâng gói hoặc thêm `pg_dump` định kỳ và thử khôi phục; PostgreSQL nội bộ vẫn giữ để quay lại và chưa diễn tập rollback. Triển khai tự động phụ thuộc kết nối GitHub Actions → VPS và quyền đọc repo của VPS; khi một trong hai hỏng, dùng script trên VPS hoặc sửa quyền rồi chạy lại. API sau Caddy dùng `TRUST_PROXY=172.29.0.0/24` (mạng Docker cố định trong Compose). Caddy chỉ tin dải IP Cloudflare và ghi lại `X-Forwarded-For` bằng IP thật lấy từ `CF-Connecting-IP`, nên giới hạn đăng nhập tính theo IP người dùng; không đặt biến này cho môi trường không có proxy tin cậy.
 
 ## Cấu trúc repo
 
 ```text
 apps/
-  api/src/          # Fastify, đăng nhập, hội thoại, lớp STT (stt/) và kiểm thử
-  web/src/          # Giao diện co giãn, ghi âm trên trình duyệt, gọi API và kiểm thử
+  api/prisma/       # Schema và migration Prisma
+  api/src/          # Fastify, đăng nhập, hội thoại, STT (stt/), TTS (tts/) và kiểm thử
+  web/public/       # Manifest, service worker, biểu tượng PWA và font tự host
+  web/src/          # Giao diện, ghi âm, gọi API, i18n và kiểm thử
 packages/
-  shared/src/       # healthResponseSchema và kiểu HealthResponse suy ra từ schema
+  shared/src/       # Schema/kiểu dùng chung: health, đăng nhập, hội thoại, chủ đề, gợi ý
+infra/              # Compose, Dockerfile, Caddyfile và script deploy/monitor
+scripts/            # Kiểm tra agent/design/UI, hook lint và Git hook
 docs/
   architecture/     # Ranh giới kiến trúc và các giai đoạn triển khai
-  decisions/        # Quyết định nền tảng đang chờ người dùng review
-  issues/           # Phạm vi công việc và bằng chứng kiểm tra
+  decisions/        # ADR đã ghi nhận; ADR-009/010 mô tả hướng hiện tại
+  issues/           # Tài liệu M1 lịch sử; issue hiện tại nằm trên GitHub
   product/          # Thiết kế sản phẩm đã duyệt
+  runbooks/         # Chuyển Supabase/Cloudflare Pages, cài PWA
 ```
 
-Hai app nhập `@companion/shared` qua tham chiếu `workspace:*`. Web và API không được nhập mã của nhau. Zod là thư viện phụ thuộc duy nhất khi chạy gói chung. Vite/React phục vụ web, Fastify phục vụ HTTP, Vitest chạy kiểm thử và pnpm điều phối các gói; không cần thêm công cụ điều phối tác vụ.
+Hai app nhập `@companion/shared` qua tham chiếu `workspace:*`. Web và API không được nhập mã của nhau. Gói chung chỉ phụ thuộc Zod khi chạy và chứa schema/kiểu cho health, đăng nhập, hội thoại, chủ đề và gợi ý. Vite/React phục vụ web, Fastify phục vụ HTTP, Vitest chạy kiểm thử và pnpm điều phối các gói; không cần thêm công cụ điều phối tác vụ.
 
 ## Xử lý sự cố
 
 - **Không có pnpm hoặc lỗi phiên bản:** kiểm tra `node --version`, `pnpm --version` và đối chiếu phần công cụ cần có. Dùng Corepack để kích hoạt phiên bản pnpm được chỉ định nếu có.
 - **Cài đặt thất bại:** kiểm tra truy cập kho npm và phân giải tên miền DNS. Dùng `pnpm install --frozen-lockfile` để cài đúng phiên bản trong lockfile; không xóa lockfile để xử lý lỗi mạng.
 - **Cổng đang được dùng:** dừng tiến trình chiếm cổng hoặc sửa `API_PORT` / `WEB_PORT` trong `.env` gốc. Vite báo lỗi thay vì tự đổi cổng; API ghi lỗi khởi động ra nhật ký.
-- **API không khả dụng:** xem nhật ký API và chạy hai lệnh curl ở trên. Khởi động lại sau khi đổi cổng. Trang không tự thử lại; dùng “Check again”.
+- **API không khả dụng:** xem nhật ký API và chạy hai lệnh curl ở trên. Khởi động lại sau khi đổi cổng. Trang không tự thử lại; mở **Hồ sơ** và bấm “Kiểm tra lại”.
 - **Không tìm thấy gói chung khi chạy riêng một app:** chạy `pnpm --filter @companion/shared build`, hoặc dùng các lệnh ở thư mục gốc để tự chuẩn bị gói này.
-- **Không tạo được PR:** Git đã được khởi tạo trên `main`. Để tạo PR cần có commit và remote (repo từ xa) đã cấu hình; kiểm tra bằng `git status` và `git remote -v`.
+- **Không push hoặc tạo được PR:** kiểm tra `git remote -v`, quyền với repo và `gh auth status`; commit phải nằm trên nhánh có upstream.
 
 ## Quy trình agent trong repo
 
@@ -491,8 +500,16 @@ pnpm check:agents
 
 ## Phạm vi và review
 
-PostgreSQL và lưu trữ người dùng tối thiểu đã được gộp qua CHAKRA-8. Đăng nhập riêng/phân quyền thuộc CHAKRA-10, chờ review. Ghi âm/STT (CHAKRA-17) và phát giọng nói TTS (CHAKRA-18) đã triển khai trên máy, chờ review; dữ liệu học tập, cài PWA và triển khai hệ thống thuộc các issue sau. CI hiện kiểm tra chất lượng PR; chưa build/push ảnh container hoặc triển khai lên môi trường sử dụng thật.
+Repo đã hoàn thành **MVP theo blueprint 4.1–4.4** (mốc M1–M3) và đang chạy production. Toàn bộ issue GitHub đã đóng; không còn PR mở. Các phần đã có: đăng nhập riêng và dữ liệu tách theo người dùng, hội thoại văn bản/STT/TTS, chủ đề và gợi ý, kết thúc buổi và góp ý, lịch sử/ghi chú/tiến bộ, PWA, CI và deploy tự động từ `release-prd`.
 
-Trước khi mở rộng nền tảng, đọc [thiết kế tổng thể đã duyệt](docs/product/PROJECT-BLUEPRINT.md), [kiến trúc](docs/architecture/ARCHITECTURE.md), [quy tắc cho agent](AGENTS.md), [issue hiện tại](docs/issues/M1-001.md) và [ADR nền tảng](docs/decisions/ADR-001-foundation.md). Xem [bằng chứng kiểm tra](docs/issues/M1-001-verification.md) để biết các kiểm tra đã thực hiện và giới hạn.
+**Chưa kiểm chứng hoặc còn giới hạn:**
 
-Các lựa chọn nền tảng và mã nguồn cần được người dùng review trước khi gộp PR. Không tự động gộp PR hoặc triển khai.
+- STT/TTS/PWA mới kiểm chứng trên máy tính và trình duyệt mô phỏng điện thoại; chưa thử micro/giọng thật, Safari `audio/mp4` hoặc cài trên điện thoại thật.
+- Supabase Free chưa có backup/PITR và chưa diễn tập khôi phục; chỉ dùng dữ liệu cá nhân với rủi ro đã chấp nhận.
+- Chưa có bằng chứng trong repo rằng monitor UptimeRobot và cảnh báo Telegram đã bật trên production; cần xác nhận trên VPS.
+- `pnpm check:ui` chỉ quét trang đăng nhập; màn hình sau đăng nhập vẫn phải kiểm tra tay.
+- Đợt dùng thử học tập 14 ngày (blueprint 7.4) chưa thực hiện.
+
+**Review và phát hành:** mọi thay đổi vẫn cần người dùng review và gộp PR; agent không tự gộp. Gộp PR từ `main` vào `release-prd` sẽ kích hoạt `Deploy production` theo [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md).
+
+Tài liệu nền: [thiết kế tổng thể](docs/product/PROJECT-BLUEPRINT.md), [kiến trúc](docs/architecture/ARCHITECTURE.md), [ADR-009](docs/decisions/ADR-009-cloudflare-supabase-prisma.md), [ADR-010](docs/decisions/ADR-010-rendered-ui-checks.md) và [quy tắc cho agent](AGENTS.md). Bằng chứng M1 lịch sử ở [M1-001-verification](docs/issues/M1-001-verification.md).
