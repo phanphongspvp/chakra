@@ -15,6 +15,7 @@
     "build": "pnpm -r build",
     "check:agents": "node scripts/check-agent-workflow.mjs",
     "check:design": "node scripts/check-design-tokens.mjs",
+    "check:ui": "node scripts/check-ui.mjs",
     "setup:hooks": "git config core.hooksPath scripts/git-hooks",
     "db:up": "docker compose -f infra/compose.yaml up -d --wait",
     "db:stop": "docker compose -f infra/compose.yaml stop",
@@ -27,10 +28,12 @@
     "account:disable": "pnpm --filter @companion/api account:disable"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.2",
     "eslint": "10.13.0",
     "globals": "17.13.0",
+    "playwright": "1.65.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.71.2",
     "vitest": "5.0.5",
