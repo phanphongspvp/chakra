@@ -56,6 +56,7 @@ Các thuật ngữ thường dùng: **agent** là trợ lý AI; **skill** là h�
 - Mỗi thay đổi cần được kiểm tra phù hợp với mức rủi ro. Với M1-001: kiểm thử đường dẫn kiểm tra hoạt động của API và kiểm tra kết nối web/API tối thiểu.
 - Kiểm thử không tự lặp lại: giá trị mong đợi là giá trị cụ thể, ví dụ tính tay hoặc giá trị trong đặc tả, không tính lại theo cách mã tính. Kiểm thử qua giao diện công khai của đối tượng; không mock thành phần nội bộ hay đọc thẳng cơ sở dữ liệu khi đã có API để gọi.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` phải chạy được từ thư mục gốc và cho kết quả đạt.
+- Với thay đổi giao diện, chạy thêm `pnpm check:ui` (axe-core + Playwright ở 320/390/1280) bên cạnh kiểm tra tay. Job CI `Rendered UI checks` đang ở giai đoạn 1 nên chưa chặn PR; lệnh chỉ quét màn hình công khai và không thay thế kiểm tra trạng thái lỗi/phục hồi.
 - Không gọi AI thật có tính phí trong kiểm tra CI thông thường; dùng phản hồi giả lập để kiểm thử có kết quả ổn định.
 - Cập nhật tài liệu khi giao diện lập trình hoặc lệnh thay đổi; báo cáo chính xác lệnh đã chạy và phần chưa kiểm chứng.
 - Giữ PR nhỏ. Viết tóm tắt, bằng chứng kiểm tra và giới hạn đã biết bằng tiếng Việt; thêm ảnh chụp khi giao diện thay đổi đáng kể.

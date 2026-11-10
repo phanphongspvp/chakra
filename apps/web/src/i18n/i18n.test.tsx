@@ -34,11 +34,11 @@ describe('i18n song ngữ', () => {
     expect(screen.getByText('Chào mừng trở lại.')).toBeTruthy();
     expect(document.documentElement.lang).toBe('vi');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh - en' }));
 
     expect(await screen.findByText('Welcome back.')).toBeTruthy();
     expect(screen.getByLabelText('Username')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Switch to Vietnamese' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Switch to Vietnamese - vi' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('en');
     expect(window.localStorage.getItem(languageStorageKey)).toBe('en');
 
@@ -67,7 +67,7 @@ describe('i18n song ngữ', () => {
     });
     try {
       renderLogin();
-      fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh - en' }));
       expect(await screen.findByText('Welcome back.')).toBeTruthy();
       expect(document.documentElement.lang).toBe('en');
     } finally {
