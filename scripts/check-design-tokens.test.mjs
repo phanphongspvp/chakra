@@ -27,13 +27,13 @@ test('mã và tài liệu hiện tại khớp nhau', () => {
 });
 
 test('phát hiện token trong mã lệch tài liệu', () => {
-  edit(designFiles.css, (css) => css.replace('--color-primary: #062326;', '--color-primary: #062325;'));
-  assert.ok(checkDesignTokens(fixture).some((error) => error.includes('token --color-primary = #062325 lệch')));
+  edit(designFiles.css, (css) => css.replace('--color-on-surface: #141414;', '--color-on-surface: #141415;'));
+  assert.ok(checkDesignTokens(fixture).some((error) => error.includes('token --color-on-surface = #141415 lệch')));
 });
 
 test('phát hiện tài liệu thiếu token đang dùng', () => {
-  edit(designFiles.doc, (doc) => doc.replace(/^ {2}tertiary: .*$/m, ''));
-  assert.ok(checkDesignTokens(fixture).some((error) => error.includes('thiếu token --color-tertiary')));
+  edit(designFiles.doc, (doc) => doc.replace(/^ {2}wash: .*$/m, ''));
+  assert.ok(checkDesignTokens(fixture).some((error) => error.includes('thiếu token --color-wash')));
 });
 
 test('phát hiện tài liệu thừa token ngoài mã', () => {
@@ -42,8 +42,8 @@ test('phát hiện tài liệu thừa token ngoài mã', () => {
 });
 
 test('phát hiện font trong tài liệu lệch mã', () => {
-  edit(designFiles.doc, (doc) => doc.replace('  display: Newsreader', '  display: Inter'));
-  assert.ok(checkDesignTokens(fixture).some((error) => error.includes('fonts.display = Inter')));
+  edit(designFiles.doc, (doc) => doc.replace('  body: Inter', '  body: Georgia'));
+  assert.ok(checkDesignTokens(fixture).some((error) => error.includes('fonts.body = Georgia')));
 });
 
 test('phát hiện màu hex literal ngoài :root', () => {
