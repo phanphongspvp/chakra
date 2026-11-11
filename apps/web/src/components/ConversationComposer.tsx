@@ -11,22 +11,34 @@ type ConversationComposerProps = {
   textDisabled: boolean;
   submitDisabled: boolean;
   offline: boolean;
+  /** Bố cục desktop dùng vùng nhập nhiều dòng trong thẻ trắng thay cho ô một dòng. */
+  multiline?: boolean;
   onChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
 
 /** Ô nhập câu trả lời bằng văn bản, bộ đếm ký tự và nút gửi hoặc gửi lại cùng lượt. */
-export function ConversationComposer({ input, retry, textDisabled, submitDisabled, offline, onChange, onSubmit }: ConversationComposerProps) {
+export function ConversationComposer({
+  input, retry, textDisabled, submitDisabled, offline, multiline = false, onChange, onSubmit,
+}: ConversationComposerProps) {
   const { t } = useI18n();
   const placeholder = offline && !input ? t('practice.messagePlaceholderOffline') : t('practice.messagePlaceholder');
   return (
-    <form className="composer" onSubmit={onSubmit}>
+    <form className={`composer${multiline ? ' composer-multiline' : ''}`} onSubmit={onSubmit}>
+      <label className={multiline ? 'composer-label' : 'sr-only'} htmlFor="conversation-input">
+        {multiline ? t('practice.answerLabel') : t('practice.messageLabel')}
+      </label>
       {!retry && <p className="composer-hint">{t('practice.orType')}</p>}
-      <label className="sr-only" htmlFor="conversation-input">{t('practice.messageLabel')}</label>
       <div className={`composer-row${retry ? ' composer-row-retry' : ''}`}>
-        <input id="conversation-input" type="text" required maxLength={MAX_MESSAGE_LENGTH} value={input} lang="en"
-          autoComplete="off" enterKeyHint="send" placeholder={placeholder}
-          disabled={textDisabled} onChange={(event) => onChange(event.target.value)} />
+        {multiline ? (
+          <textarea id="conversation-input" required maxLength={MAX_MESSAGE_LENGTH} value={input} lang="en" rows={3}
+            autoComplete="off" placeholder={placeholder} disabled={textDisabled}
+            onChange={(event) => onChange(event.target.value)} />
+        ) : (
+          <input id="conversation-input" type="text" required maxLength={MAX_MESSAGE_LENGTH} value={input} lang="en"
+            autoComplete="off" enterKeyHint="send" placeholder={placeholder}
+            disabled={textDisabled} onChange={(event) => onChange(event.target.value)} />
+        )}
         <button className="button button-primary button-compact composer-send" type="submit"
           aria-label={retry ? t('practice.retryTurnAction') : t('practice.send')}
           disabled={submitDisabled || !input.trim()}>

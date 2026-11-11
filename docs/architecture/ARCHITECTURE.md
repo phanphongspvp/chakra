@@ -94,6 +94,17 @@ Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `docs/
 
 Hai chip **Gợi ý** và **Ghi chú** mở popover neo trên bảng nhập nên panel không cao thêm; gợi ý vẫn chỉ là trạng thái cục bộ và ghi chú giữ nguyên API `PUT`/`DELETE`. Ô nhập giới hạn hiển thị 1000 ký tự (nhỏ hơn giới hạn 2000 của `sendTurnSchema`) và giữ nguyên lượt gửi, chống trùng và xử lý lỗi. Bố cục ba cột desktop thuộc issue riêng.
 
+## Luyện tập trên desktop — CHAKRA-95
+
+Từ 1024px, `ConversationPanel` gọi `useIsDesktopLayout` để chỉ render **một** bố cục, tránh hai bộ điều khiển trùng trong cây truy cập. `PracticeSessions` là cột trái 240px, `PracticeHeader`/`PracticeBody`/`PracticeDock` nằm trong cột giữa co giãn, còn `PracticeSide` chứa gợi ý và ghi chú ở cột phải 300px. Từ 1280px, `.practice-layout` dùng đúng `240px / minmax(0, 1fr) / 300px`, gap 40px và padding main 40×56; từ 1024 đến 1279px, ba cột thu còn `200px / 1fr / 240px`, gap 24px và padding 32×24 để vẫn dùng được cạnh rail 240px mà không tràn ngang. Dưới 1024px giữ nguyên bố cục mobile của CHAKRA-92.
+
+- **Cột buổi:** `GET /conversations` trang đầu được đặt vào state ngay khi trả về nên lỗi đọc chi tiết không làm mất danh sách. Buổi đang mở có nền trắng và ring 1px `--color-line`; nút **Tải thêm buổi cũ** đọc trang kế bằng `nextCursor`, lỗi tải thêm chỉ hiện cảnh báo và giữ các buổi đã tải. Chọn buổi vẫn dùng `readConversation`, giữ bản nháp và khóa danh sách khi thao tác khác đang chạy.
+- **Cột hội thoại:** tiêu đề chủ đề 26/600, hai nút pill 40 **Buổi mới** và **Kết thúc**, nút tải lại icon 44. Chỉ `.practice-body` cuộn trong phần còn lại; thẻ nhập rộng tối đa 640 gồm cụm ghi âm, label, textarea 3 dòng, bộ đếm và nút **Gửi** nên không đẩy composer ra ngoài màn hình.
+- **Cột phụ:** gợi ý tĩnh hiện mức từ vựng và mở thêm cấu trúc câu/câu trả lời mẫu; ghi chú luôn mở trong thẻ và vẫn dùng `PUT`/`DELETE` như bảng nổi mobile. Không có lời gọi AI/TTS khi mở hai mục này.
+- **Trạng thái:** ngoại tuyến, lỗi tải, gửi lượt thất bại và màn nhận xét cuối buổi dùng lại các thành phần của CHAKRA-92/93 trong bố cục ba cột; khi lỗi tải, cột giữa có cảnh báo và nút tải lại, cột buổi đã tải vẫn còn. Thứ tự bàn phím là rail → danh sách buổi → điều khiển hội thoại → composer → cột phụ.
+
+Không thay đổi hợp đồng API, logic chống trùng, STT/TTS hay dữ liệu buổi học.
+
 ## Trạng thái luyện tập và nhận xét cuối buổi — CHAKRA-93
 
 Màn Luyện tập chỉ hiện **một** trạng thái tại một thời điểm; không đổi API hội thoại, STT/TTS hay logic chống trùng.
