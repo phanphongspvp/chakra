@@ -106,6 +106,15 @@ Màn Luyện tập chỉ hiện **một** trạng thái tại một thời đi�
 
 `PracticeBody`, `PracticeDock`, `PracticeFeedback` và `useSpeechPlayback` tách khỏi `ConversationPanel` để mỗi phần giữ một trách nhiệm; đổi buổi vẫn xóa âm thanh đã tải và giữ bản nháp như trước.
 
+## Lịch sử và Hồ sơ — CHAKRA-94
+
+`HistoryScreen` và `ProfileScreen` chỉ đổi cách trình bày; hợp đồng `GET /progress`, `GET /conversations`, `GET /health`, luồng đăng xuất và chính sách riêng tư không đổi.
+
+- **Lịch sử:** tiêu đề `Lịch sử luyện nói` dùng token 26px (desktop 34px). Bốn số liệu thật từ `PracticeProgress` (buổi đã kết thúc, tổng lượt, ngày luyện, lần gần nhất) dùng chữ số 40px, xếp 2×2 trên mobile và 4 cột từ 1024px; câu giải thích nói rõ đây là số lần luyện tập, không phải trình độ CEFR hay đánh giá phát âm. Mỗi buổi là một hàng có tiêu đề chủ đề 17/500 (không còn nhãn `Buổi {n}`), metadata `{ngày ngắn} · {số lượt} · {trạng thái}`, dòng `Nhận xét: …` và nút **Mở** pill (44px mobile, 40px desktop). Ở 320px, giá trị ngày của số liệu dùng cỡ 26px để không xuống dòng; các số đếm vẫn 40px. Từ 1024px hàng chuyển thành lưới rộng với cột ngày/lượt/trạng thái/nhận xét, nút **Tải thêm buổi cũ** co theo nội dung.
+- **Hồ sơ:** khối tài khoản gồm avatar 56px, username 26/600 và dòng `Tài khoản do chủ hệ thống cấp.`; nút **Đăng xuất** primary full width giữ trạng thái đang xử lý và lỗi. Mục **Kết nối** hiện đúng ba trạng thái của `useApiHealth` (đang kiểm tra/đã kết nối/không khả dụng), câu mô tả và nút **Kiểm tra lại** outline 40px. Mục **Quyền riêng tư** giữ nội dung đã duyệt hiện có; không đưa câu chờ `[Nội dung chính thức do chủ hệ thống cung cấp]` của mockup vào sản phẩm. Nội dung desktop giới hạn 40rem thay vì kéo hết chiều rộng.
+- **Trạng thái:** Lịch sử giữ hành vi tải/rỗng/lỗi và lỗi tải thêm; khung số liệu lỗi không chặn danh sách. Các nút đều là phần tử điều khiển gốc nên dùng được bằng bàn phím.
+
+
 
 ## PWA cài được trên điện thoại — CHAKRA-39
 `apps/web/public/manifest.webmanifest` khai báo tên, `start_url`, `display: standalone`, màu nền Warm Paper và biểu tượng 192/512 kèm bản maskable; `index.html` thêm manifest, biểu tượng Apple và meta cho iOS. Service worker nguồn ở `apps/web/public/sw.js`; khi build, plugin trong `apps/web/vite.config.ts` chép danh sách precache cùng mã phiên bản vào `dist/sw.js` để mỗi bản có cache riêng và dọn cache cũ khi kích hoạt.

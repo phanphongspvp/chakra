@@ -98,7 +98,7 @@ describe('khung ứng dụng', () => {
     await screen.findByText('Chào learner_a');
 
     fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
-    expect(await screen.findByText('Buổi luyện đã qua')).toBeTruthy();
+    expect(await screen.findByText('Lịch sử luyện nói')).toBeTruthy();
     expect(await screen.findByText('Chưa có buổi luyện nào')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Luyện nói' }));
@@ -106,9 +106,9 @@ describe('khung ứng dụng', () => {
     expect(await screen.findByText('Chọn Buổi mới để bắt đầu.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
-    expect(await screen.findByText('Tài khoản của bạn')).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'learner_a' })).toBeTruthy();
     expect(screen.getByText('learner_a')).toBeTruthy();
-    expect(await screen.findByText('API đã kết nối')).toBeTruthy();
+    expect(await screen.findByText('Đã kết nối')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Kiểm tra lại' })).toBeTruthy();
   });
 
@@ -123,7 +123,7 @@ describe('khung ứng dụng', () => {
     const historyButton = screen.getByRole('button', { name: 'Lịch sử' });
     act(() => historyButton.focus());
     fireEvent.click(historyButton);
-    await screen.findByText('Buổi luyện đã qua');
+    await screen.findByText('Lịch sử luyện nói');
 
     await waitFor(() => expect(document.activeElement).toBe(main));
 
@@ -153,7 +153,7 @@ describe('khung ứng dụng', () => {
     await screen.findByText('Chào learner_a');
 
     fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
-    const openButton = await screen.findByRole('button', { name: 'Mở buổi luyện' });
+    const openButton = await screen.findByRole('button', { name: 'Mở buổi 1' });
     act(() => openButton.focus());
     fireEvent.click(openButton);
     await screen.findByText('Hello! What do you like?');
@@ -166,11 +166,11 @@ describe('khung ứng dụng', () => {
     render(<App />);
     await screen.findByText('Chào learner_a');
     fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
-    await screen.findByText('Tài khoản của bạn');
+    await screen.findByRole('heading', { level: 1, name: 'learner_a' });
 
     fireEvent.focus(window);
 
-    expect(await screen.findByText('Tài khoản của bạn')).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'learner_a' })).toBeTruthy();
     await waitFor(() => expect(
       fetchMock.mock.calls.filter(([url]) => url === '/api/auth/me').length,
     ).toBe(2));
@@ -197,12 +197,12 @@ describe('khung ứng dụng', () => {
     render(<App />);
     await screen.findByText('Chào learner_a');
     fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
-    await screen.findByText('Tài khoản của bạn');
+    await screen.findByRole('heading', { level: 1, name: 'learner_a' });
 
     fireEvent.focus(window);
 
     // Trong lúc máy chủ chưa trả lời, app shell phải còn nguyên thay vì bị thay bằng màn hình tải.
-    expect(screen.getByText('Tài khoản của bạn')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'learner_a' })).toBeTruthy();
     expect(screen.queryByText('Đang kiểm tra phiên…')).toBeNull();
 
     await act(async () => { resolveRefresh(json(profile)); });
@@ -256,7 +256,7 @@ describe('khung ứng dụng', () => {
     await screen.findByText('Chào learner_a');
 
     fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Mở buổi luyện' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mở buổi 1' }));
 
     expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Luyện nói' }).getAttribute('aria-current')).toBe('page');
