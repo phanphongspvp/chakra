@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Brand } from '../components/Brand';
+import { Brand, BrandMark } from '../components/Brand';
 import { LanguageToggle } from '../components/LanguageToggle';
-import { MicIcon } from '../components/icons';
+import { EyeIcon, EyeOffIcon } from '../components/icons';
 import { useI18n } from '../i18n/useI18n';
 
 type LoginScreenProps = {
@@ -28,18 +28,33 @@ export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogou
   return (
     <div className="auth-shell">
       <header className="auth-header">
-        <Brand title={t('login.brandTitle')} />
+        <Brand title={t('login.headerTitle')} />
         <LanguageToggle />
       </header>
 
       <main className="auth-main">
-        <section className="auth-card" aria-labelledby="login-title">
-          <span className="pill"><MicIcon className="pill-icon" /> {t('login.pill')}</span>
+        <div className="auth-content">
+          <div className="auth-brand">
+            <BrandMark size={48} />
+            <span className="auth-brand-name">Chakra</span>
+          </div>
           <h1 id="login-title">{t('login.title')}</h1>
           <p className="auth-subtitle">{t('login.subtitle')}</p>
-          <p className="lede">{t('login.lede')}</p>
 
-          <form className="auth-form" onSubmit={(event) => { void submit(event); }}>
+          {(message || logoutFailed) && (
+            <div className="auth-error" role="alert">
+              <p className="auth-error-title">{t(logoutFailed ? 'login.logoutErrorTitle' : 'login.errorTitle')}</p>
+              {message && <p>{message}</p>}
+              {logoutFailed && (
+                <button type="button" className="button button-secondary button-compact" disabled={busy}
+                  onClick={() => { void onRetryLogout(); }}>
+                  {t('login.retryLogout')}
+                </button>
+              )}
+            </div>
+          )}
+
+          <form className="auth-form" aria-labelledby="login-title" onSubmit={(event) => { void submit(event); }}>
             <label htmlFor="username">{t('login.username')}</label>
             <input id="username" name="username" autoComplete="username" required minLength={3} maxLength={32}
               value={username} onChange={(event) => setUsername(event.target.value)} disabled={busy} />
@@ -51,7 +66,7 @@ export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogou
               <button type="button" className="password-toggle" aria-pressed={showPassword}
                 aria-label={t(showPassword ? 'login.hidePassword' : 'login.showPassword')}
                 disabled={busy} onClick={() => setShowPassword((value) => !value)}>
-                {t(showPassword ? 'login.hide' : 'login.show')}
+                {showPassword ? <EyeOffIcon /> : <EyeIcon />}
               </button>
             </div>
             <button className="button button-primary button-wide" type="submit" disabled={busy}>
@@ -59,24 +74,9 @@ export function LoginScreen({ busy, message, logoutFailed, onLogin, onRetryLogou
             </button>
           </form>
 
-          {message && <p className="form-alert" role="alert">{message}</p>}
-          {logoutFailed && (
-            <button type="button" className="button button-secondary button-wide" disabled={busy}
-              onClick={() => { void onRetryLogout(); }}>
-              {t('login.retryLogout')}
-            </button>
-          )}
-
-          <p className="meta">{t('login.note')}</p>
-
-          <div className="auth-support">
-            <p className="auth-support-title">{t('login.supportTitle')}</p>
-            <p className="meta">{t('login.supportBody')}</p>
-          </div>
-        </section>
+          <p className="auth-note">{t('login.note')}</p>
+        </div>
       </main>
-
-      <footer className="auth-footer">{t('login.footer')}</footer>
     </div>
   );
 }

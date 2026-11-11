@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
@@ -45,6 +45,19 @@ function stubApi(options: {
   return fetchMock;
 }
 
+function stubDesktop() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: true,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+}
+
 describe('khung ứng dụng', () => {
   it('kiểm tra phiên rồi mở Trang chủ với điều hướng bốn mục', async () => {
     stubApi();
@@ -53,15 +66,33 @@ describe('khung ứng dụng', () => {
     expect(screen.getByRole('status').textContent).toBe('Đang kiểm tra phiên…');
     expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
 
+    expect(screen.getByRole('banner').textContent).toContain('Trang chủ');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
-    for (const name of ['Trang chủ', 'Luyện tập', 'Lịch sử', 'Hồ sơ']) {
-      expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Trang chủ', 'Luyện nói', 'Lịch sử', 'Hồ sơ']) {
+      expect(within(nav).getByRole('button', { name })).toBeTruthy();
     }
-    expect(nav.contains(screen.getByRole('button', { name: 'Trang chủ' }))).toBe(true);
-    expect(screen.getByRole('button', { name: 'Trang chủ' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('button', { name: 'Trang chủ' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('chuyển giữa Lịch sử, Luyện tập và Hồ sơ mà không mất phiên', async () => {
+  it('ở desktop hiển thị rail trái thay cho header và tab bar', async () => {
+    stubDesktop();
+    stubApi();
+    const { container } = render(<App />);
+    await screen.findByText('Chào, learner_a.');
+
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+    const rail = nav.closest('aside');
+    expect(rail?.className).toContain('app-rail');
+    expect(screen.queryByRole('banner')).toBeNull();
+    expect(container.querySelector('.app-nav')).toBeNull();
+    for (const name of ['Trang chủ', 'Luyện nói', 'Lịch sử', 'Hồ sơ']) {
+      expect(within(nav).getByRole('button', { name })).toBeTruthy();
+    }
+    expect(within(rail as HTMLElement).getByRole('img', { name: 'Tài khoản learner_a' })).toBeTruthy();
+    expect(within(rail as HTMLElement).getByRole('button', { name: 'Chuyển sang tiếng Anh - en' })).toBeTruthy();
+  });
+
+  it('chuyển giữa Lịch sử, Luyện nói và Hồ sơ mà không mất phiên', async () => {
     stubApi();
     render(<App />);
     await screen.findByText('Chào, learner_a.');
@@ -70,7 +101,7 @@ describe('khung ứng dụng', () => {
     expect(await screen.findByText('Buổi luyện đã qua')).toBeTruthy();
     expect(await screen.findByText('Chưa có buổi luyện nào')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Luyện tập' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Luyện nói' }));
     expect(await screen.findByText('Luyện hội thoại')).toBeTruthy();
     expect(await screen.findByText('Chọn Buổi mới để bắt đầu.')).toBeTruthy();
 
@@ -188,7 +219,7 @@ describe('khung ứng dụng', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
 
-    expect(await screen.findByText('Chào mừng trở lại.')).toBeTruthy();
+    expect(await screen.findByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Điều hướng chính' })).toBeNull();
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === '/api/auth/logout')).toBe(true));
   });
@@ -196,7 +227,7 @@ describe('khung ứng dụng', () => {
   it('đăng nhập thành công từ màn hình đăng nhập', async () => {
     stubApi({ me: false });
     render(<App />);
-    expect(await screen.findByText('Chào mừng trở lại.')).toBeTruthy();
+    expect(await screen.findByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Tên tài khoản'), { target: { value: 'learner_a' } });
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'fake-testing-password-only-123' } });
@@ -205,7 +236,7 @@ describe('khung ứng dụng', () => {
     expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
   });
 
-  it('mở đúng buổi cũ từ Lịch sử sang màn hình Luyện tập', async () => {
+  it('mở đúng buổi cũ từ Lịch sử sang màn hình Luyện nói', async () => {
     stubApi({
       conversations: [{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId, topicTitle: 'Ordering coffee' }],
       detail: {
@@ -228,7 +259,7 @@ describe('khung ứng dụng', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Mở buổi luyện' }));
 
     expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Luyện tập' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: 'Luyện nói' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('chặn tạo buổi mới khi chưa tải được chủ đề hôm nay', async () => {
@@ -236,7 +267,7 @@ describe('khung ứng dụng', () => {
     render(<App />);
     await screen.findByText('Chào, learner_a.');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Luyện tập' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Luyện nói' }));
     const start = await screen.findByRole('button', { name: 'Buổi mới' });
     await waitFor(() => expect(start.hasAttribute('disabled')).toBe(true));
     expect(screen.getByText(/Chưa có chủ đề hôm nay/)).toBeTruthy();
@@ -263,7 +294,7 @@ describe('khung ứng dụng', () => {
     stubApi();
     render(<App />);
 
-    expect(await screen.findByText(/Bạn đang ngoại tuyến\. Khung ứng dụng vẫn mở/)).toBeTruthy();
+    expect(await screen.findByText(/Bạn đang ngoại tuyến\. Hội thoại và dữ liệu đã tải vẫn đọc được/)).toBeTruthy();
     expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
   });
 });

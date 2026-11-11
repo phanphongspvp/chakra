@@ -1,3 +1,4 @@
+import { RetryIcon, WifiOffIcon } from './icons';
 import { useI18n } from '../i18n/useI18n';
 
 type AppNoticesProps = {
@@ -12,10 +13,16 @@ export function AppNotices({ online, updateAvailable, onReload }: AppNoticesProp
   if (online && !updateAvailable) return null;
   return (
     <div className="app-notices">
-      {!online && <p className="app-notice" role="status">{t('pwa.offline')}</p>}
+      {!online && (
+        <div className="app-notice app-notice-offline" role="status" aria-live="polite">
+          <WifiOffIcon className="app-notice-icon" />
+          <span className="app-notice-text">{t('pwa.offline')}</span>
+        </div>
+      )}
       {updateAvailable && (
-        <div className="app-notice app-notice-update" role="status">
-          <span>{t('pwa.updateAvailable')}</span>
+        <div className="app-notice app-notice-update" role="status" aria-live="polite">
+          <RetryIcon className="app-notice-icon" />
+          <span className="app-notice-text">{t('pwa.updateAvailable')}</span>
           <button type="button" className="button button-secondary button-compact" onClick={onReload}>
             {t('pwa.reload')}
           </button>

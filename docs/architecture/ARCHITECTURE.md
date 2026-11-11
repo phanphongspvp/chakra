@@ -76,9 +76,9 @@ Mô hình production hiện tại: web tĩnh ở Cloudflare Pages (`app.fanfong.
 
 Giai đoạn 1–3 đã deploy production ngày 07/11/2026: Prisma thay `pg`, database Supabase (bắt đầu trống, dữ liệu cũ chỉ là test), web sang Cloudflare Pages, Caddy chỉ còn API. Cloudflare Free dùng managed rules mặc định, rate limit 6 request/10 giây/IP cho đăng nhập và bypass cache API. Supabase Free không có scheduled backup/PITR; người dùng đã chấp nhận rủi ro cho dữ liệu cá nhân. Chưa diễn tập rollback database; service `postgres` vẫn giữ. Các mục triển khai, ADR-002/004/008 và blueprint 6.1–6.2 mô tả lịch sử hoặc phần chưa thay thế.
 
-## Giao diện dùng chung — CHAKRA-41
+## Giao diện dùng chung — CHAKRA-41, CHAKRA-90
 
-`apps/web` dùng một **app shell** (header, vùng nội dung, bottom navigation Trang chủ/Luyện tập/Lịch sử/Hồ sơ) và điều hướng bằng state React, không thêm thư viện router. Phiên đăng nhập nằm trong `useSession` ở cấp app để mọi màn hình dùng chung; tải lại trang quay về Trang chủ, deep link từng màn hình chưa được hỗ trợ.
+`apps/web` dùng một **app shell** (header 56px và bottom navigation 68px trên mobile; rail trái 240px từ 1024px) và điều hướng bằng state React, không thêm thư viện router. Bốn mục giữ nguyên thứ tự Trang chủ/Luyện nói/Lịch sử/Hồ sơ. Phiên đăng nhập nằm trong `useSession` ở cấp app để mọi màn hình dùng chung; tải lại trang quay về Trang chủ, deep link từng màn hình chưa được hỗ trợ.
 
 Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `docs/design/DESIGN.md`; `pnpm check:design` báo lỗi khi token trong mã lệch tài liệu hoặc khi mã dùng màu/font literal ngoài `:root`. Hệ Warm Paper dùng Inter cho giao diện và Source Serif 4 cho câu trả lời AI/câu ví dụ; cả hai font tự host trong `apps/web/public/fonts` và khai báo ở `apps/web/src/styles/fonts.css`, không gọi Google Fonts khi chạy. Bộ mockup trong `mockup/` là nguồn tham chiếu bố cục và token. Mã nguồn web chia theo vai trò: `app/`, `screens/`, `components/`, `hooks/`, `lib/`, `i18n/`, `styles/`, kiểm thử nằm cạnh file tương ứng. Giao diện chỉ hiển thị dữ liệu thật từ API, dùng trạng thái rỗng thay cho số liệu mẫu trong mockup. Gợi ý tăng dần và góp ý cuối buổi đã có từ CHAKRA-36/37, lịch sử/ghi chú/tiến bộ từ CHAKRA-38; PWA có từ CHAKRA-39.
 

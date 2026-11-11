@@ -124,6 +124,7 @@ Spacing theo bước 4, 8, 12, 16, 24, 36 và 56px (`--space-1` … `--space-7`)
 - **Thẻ và panel:** nền `--color-sheet`, bo 20px (panel nhỏ 16px), viền 1px `--color-line`; divider 1px; không đổ bóng.
 - **Chip:** cao 36px, bo 12px, nền `--color-sheet`, viền 1px `--color-line`, chữ 13px; chip phụ dùng nền `--color-wash`.
 - **Bubble:** người học dùng `--color-wash`, AI dùng `--color-sheet`; cả hai viền 1px `--color-line`, bo 14px, chữ Source Serif 4 19px.
+- **Khung ứng dụng:** mobile dùng header 56px và tab bar 68px, desktop từ 1024px thay bằng rail trái 240px; mục đang mở dùng nền `--color-on-surface` với chữ `--color-on-primary`, mục thường dùng chữ `--color-on-surface` và icon `--color-on-surface-variant`. Logo Chakra là ô vuông bo 9px màu mực với nét chữ C màu `--color-on-primary`.
 - **Focus:** ring rõ trên nền sáng và nền đậm; không bỏ outline khi thay bằng viền.
 - **PWA:** `theme-color` và `background_color` dùng `--color-surface`; icon giữ bộ hiện có cho tới khi có asset mới.
 

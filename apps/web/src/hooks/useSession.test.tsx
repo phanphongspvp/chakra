@@ -52,7 +52,7 @@ describe('phiên đăng nhập', () => {
 
     await act(async () => { await result.current.login('learner_a', 'fake-testing-password-only-123'); });
 
-    expect(result.current.message).toContain(status === 429 ? 'quá nhiều lần' : 'Không thể đăng nhập');
+    expect(result.current.message).toContain(status === 429 ? 'quá nhiều lần' : 'Tên đăng nhập hoặc mật khẩu chưa đúng');
     expect(result.current.session).toBeNull();
   });
 
