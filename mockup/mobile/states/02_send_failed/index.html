@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Send failed</title><script src="../../../shared/assets/js/react.production.min.js"></script><script src="../../../shared/assets/js/react-dom.production.min.js"></script><script src="../../../shared/assets/js/dc-runtime.js"></script></head><body><x-dc><helmet><style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-cyrillic-ext.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-cyrillic.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-greek-ext.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-greek.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-vietnamese.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-cyrillic-ext.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-cyrillic.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-greek-ext.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-greek.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-vietnamese.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-cyrillic-ext.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-cyrillic.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-greek-ext.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-greek.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-vietnamese.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../../shared/assets/fonts/inter-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gW8tenXg.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gf8tenXg.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gY8tenXg.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gU8tenXg.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gV8tenXg.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gb8tc.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gW8tenXg.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gf8tenXg.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gY8tenXg.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gU8tenXg.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gV8tenXg.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gb8tc.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style><style>body{margin:0}@keyframes sp{to{transform:rotate(360deg)}}.sp{animation:sp 1s linear infinite;transform-origin:center}@keyframes rc{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.5);opacity:0}}@media(prefers-reduced-motion:reduce){.sp{animation:none}}</style></helmet><div style="width:390px;height:844px;box-sizing:border-box;display:flex;background:#F3F2F0;color:#141414;font-family:Inter,sans-serif;overflow:hidden"><div style="display:flex;flex-direction:column;width:100%"><header style="display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 24px;height:56px;flex:none"><span style="display:flex;align-items:center;gap:10px"><svg width="30" height="30" sc-camel-view-box="0 0 32 32" role="img" aria-label="Chakra" style="flex:none"><rect width="32" height="32" rx="9" fill="#141414"></rect><path d="M21 11.5a7 7 0 1 0 0 9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"></path><path d="M25 13.5a4.5 4.5 0 0 1 0 5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"></path></svg><span style="font:600 16px Inter">Luyện nói</span></span><span style="display:flex;align-items:center"><button aria-label="Switch to English" style="min-width:44px;min-height:44px;padding:0 8px;border:0;background:none;display:inline-flex;align-items:center;gap:6px;font:600 14px Inter;color:#141414"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#141414" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"></path></svg>EN</button><svg role="img" aria-label="Tài khoản L" width="32" height="32" sc-camel-view-box="0 0 32 32" style="flex:none;margin:0 8px 0 4px"><circle cx="16" cy="16" r="16" fill="#141414"></circle><text x="16" y="21.45" text-anchor="middle" font-family="Inter,sans-serif" font-size="15" font-weight="600" fill="#fff">L</text></svg></span></header><main style="flex:1;min-height:0;overflow:hidden;padding:0 24px;display:flex;flex-direction:column"><p style="margin:0;font:400 13px/1.5 Inter;color:#A82222;">Buổi 4 · 10 thg 11 · Lượt chưa gửi</p><h1 style="margin:0;font:600 26px/1.2 Inter">Ordering coffee</h1><div style="display:flex;align-items:center;gap:4px;margin-top:4px"><button style="min-height:44px;padding:0 12px 0 14px;border:0;border-radius:12px;background:#E6E4E1;display:inline-flex;align-items:center;gap:6px;font:600 14px Inter;color:#141414">Buổi 4<svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#141414" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><span style="margin-left:auto;display:flex;align-items:center"><button aria-label="Buổi mới" style="width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#141414" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M12 5v14M5 12h14"></path></svg></button><button aria-label="Tải lại hội thoại" style="width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#141414" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"></path></svg></button><button style="min-height:36px;margin-left:4px;padding:0 14px;border:1px solid #141414;border-radius:18px;background:none;font:500 14px Inter;color:#141414">Kết thúc</button></span></div><div style="margin-top:14px;padding-top:12px;flex:1;min-height:0;overflow:hidden"><p style="margin:0;font:400 19px/1.6 Source Serif 4,serif">Nice choice. Would you like it hot or iced, and what size?</p><div style="display:flex;align-items:center;gap:12px;margin-top:8px"><button aria-label="Phát" style="width:44px;height:44px;border-radius:50%;border:0;background:#141414;flex:none;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="#fff"></path></svg></button><svg sc-camel-view-box="0 0 198 32" sc-camel-preserve-aspect-ratio="none" role="img" aria-label="Âm thanh 0:07" style="flex:1;min-width:0;height:32px"><rect x="0.0" y="13.5" width="2.6" height="5" rx="1.3" fill="#141414"></rect><rect x="4.5" y="13.5" width="2.6" height="5" rx="1.3" fill="#8C8C8C"></rect><rect x="9.0" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect><rect x="13.5" y="13.5" width="2.6" height="5" rx="1.3" fill="#8C8C8C"></rect><rect x="18.0" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect><rect x="22.5" y="13.0" width="2.6" height="6" rx="1.3" fill="#8C8C8C"></rect><rect x="27.0" y="13.5" width="2.6" height="5" rx="1.3" fill="#8C8C8C"></rect><rect x="31.5" y="12.0" width="2.6" height="8" rx="1.3" fill="#8C8C8C"></rect><rect x="36.0" y="13.0" width="2.6" height="6" rx="1.3" fill="#8C8C8C"></rect><rect x="40.5" y="11.5" width="2.6" height="9" rx="1.3" fill="#8C8C8C"></rect><rect x="45.0" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect><rect x="49.5" y="12.0" width="2.6" height="8" rx="1.3" fill="#8C8C8C"></rect><rect x="54.0" y="10.0" width="2.6" height="12" rx="1.3" fill="#8C8C8C"></rect><rect x="58.5" y="8.0" width="2.6" height="16" rx="1.3" fill="#8C8C8C"></rect><rect x="63.0" y="10.0" width="2.6" height="12" rx="1.3" fill="#8C8C8C"></rect><rect x="67.5" y="9.0" width="2.6" height="14" rx="1.3" fill="#8C8C8C"></rect><rect x="72.0" y="6.0" width="2.6" height="20" rx="1.3" fill="#8C8C8C"></rect><rect x="76.5" y="3.5" width="2.6" height="25" rx="1.3" fill="#8C8C8C"></rect><rect x="81.0" y="5.0" width="2.6" height="22" rx="1.3" fill="#8C8C8C"></rect><rect x="85.5" y="5.5" width="2.6" height="21" rx="1.3" fill="#8C8C8C"></rect><rect x="90.0" y="1.5" width="2.6" height="29" rx="1.3" fill="#8C8C8C"></rect><rect x="94.5" y="7.5" width="2.6" height="17" rx="1.3" fill="#8C8C8C"></rect><rect x="99.0" y="2.0" width="2.6" height="28" rx="1.3" fill="#8C8C8C"></rect><rect x="103.5" y="6.0" width="2.6" height="20" rx="1.3" fill="#8C8C8C"></rect><rect x="108.0" y="7.0" width="2.6" height="18" rx="1.3" fill="#8C8C8C"></rect><rect x="112.5" y="8.0" width="2.6" height="16" rx="1.3" fill="#8C8C8C"></rect><rect x="117.0" y="7.0" width="2.6" height="18" rx="1.3" fill="#8C8C8C"></rect><rect x="121.5" y="5.0" width="2.6" height="22" rx="1.3" fill="#8C8C8C"></rect><rect x="126.0" y="9.0" width="2.6" height="14" rx="1.3" fill="#8C8C8C"></rect><rect x="130.5" y="8.0" width="2.6" height="16" rx="1.3" fill="#8C8C8C"></rect><rect x="135.0" y="8.5" width="2.6" height="15" rx="1.3" fill="#8C8C8C"></rect><rect x="139.5" y="10.5" width="2.6" height="11" rx="1.3" fill="#8C8C8C"></rect><rect x="144.0" y="10.5" width="2.6" height="11" rx="1.3" fill="#8C8C8C"></rect><rect x="148.5" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect><rect x="153.0" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect><rect x="157.5" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect><rect x="162.0" y="12.0" width="2.6" height="8" rx="1.3" fill="#8C8C8C"></rect><rect x="166.5" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect><rect x="171.0" y="13.0" width="2.6" height="6" rx="1.3" fill="#8C8C8C"></rect><rect x="175.5" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect><rect x="180.0" y="13.0" width="2.6" height="6" rx="1.3" fill="#8C8C8C"></rect><rect x="184.5" y="13.5" width="2.6" height="5" rx="1.3" fill="#8C8C8C"></rect><rect x="189.0" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect><rect x="193.5" y="12.5" width="2.6" height="7" rx="1.3" fill="#8C8C8C"></rect></svg><span style="font:500 14px Inter;color:#4D4D4D">0:07</span></div><div style="margin:18px 0 0 56px"><p style="margin:0;padding:10px 14px;background:#fff;border-radius:14px;font:400 16px/1.5 Inter;">I want a small latte, please.</p><div role="alert" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font:500 14px/1.45 Inter;color:#A82222"><svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="#A82222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5h.01"></path></svg><span>Chưa gửi được lượt này do lỗi kết nối. Nội dung của bạn vẫn còn, bấm "Gửi lại lượt này".</span></div></div></div></main><section style="flex:none;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -1px 0 #D4D2CF;padding:18px 24px 22px"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-height:40px;box-sizing:border-box;background:#F3F2F0;border:1px solid #757575;border-radius:10px;padding:9px 12px;font:400 15px/1.4 Inter;color:#141414">I want a small latte, please.</div><button style="padding:0 22px;min-height:44px;border:0;border-radius:22px;background:#141414;color:#fff;font:600 15px Inter;min-height:40px;padding:0 14px;font-size:14px">Gửi lại lượt này</button></div><p style="margin:12px 0 0;font:400 13px/1.5 Inter;color:#4D4D4D;">Hoặc ghi âm lại bằng micro.</p><div style="display:flex;gap:12px;align-items:center;margin-top:8px"><button aria-label="Nhấn để nói" style="width:48px;height:48px;border-radius:50%;border:0;background:#B02A37;flex:none;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button><p style="margin:0;font:400 13px/1.5 Inter;color:#4D4D4D;">Nhấn để nói · tối đa 120 giây</p></div></section><nav style="display:flex;background:#fff;border-top:1px solid #D4D2CF;border-radius:20px 20px 0 0;box-shadow:0 -6px 18px rgba(20,20,20,.06);height:68px;flex:none;padding:6px 8px 10px;box-sizing:border-box"><button style="flex:1;border:0;background:none;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 12px Inter;color:#4D4D4D"><span style="width:48px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:transparent"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#4D4D4D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"></path></svg></span>Trang chủ</button><button style="flex:1;border:0;background:none;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12px Inter;color:#141414"><span style="width:48px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#141414"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></span>Luyện nói</button><button style="flex:1;border:0;background:none;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 12px Inter;color:#4D4D4D"><span style="width:48px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:transparent"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#4D4D4D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>Lịch sử</button><button style="flex:1;border:0;background:none;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 12px Inter;color:#4D4D4D"><span style="width:48px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:transparent"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#4D4D4D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></span>Hồ sơ</button></nav></div></div></x-dc><script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
+class Component extends DCLogic { renderVals(){ return {}; } }
+</script></body></html>
