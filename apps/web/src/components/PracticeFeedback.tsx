@@ -1,5 +1,7 @@
 import type { Conversation, ConversationFeedback } from '@companion/shared';
 import { SessionNote } from './SessionNote';
+import { SpeechRow } from './ConversationTranscript';
+import { FEEDBACK_SPEECH_KEY, type useSpeechPlayback } from '../hooks/useSpeechPlayback';
 import { CheckCircleIcon, SpinnerIcon, WarningIcon } from './icons';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
@@ -29,6 +31,9 @@ type PracticeFeedbackProps = {
   onCheck: () => void;
   onShowTranscript: () => void;
   onNoteChange: (note: Conversation['note']) => void;
+  speech: ReturnType<typeof useSpeechPlayback>;
+  /** Chỉ phát khi người dùng bấm; không tự phát khi mở màn nhận xét. */
+  onPlay: (key: string) => void;
 };
 
 function FeedbackActions({ conversation, onShowTranscript, onNoteChange }: Pick<PracticeFeedbackProps, 'conversation' | 'onShowTranscript' | 'onNoteChange'>) {
@@ -54,7 +59,9 @@ function PendingFeedback() {
   );
 }
 
-function ReadyFeedback({ feedback }: { feedback: Extract<ConversationFeedback, { status: 'done' }> }) {
+function ReadyFeedback({ feedback, speech, onPlay }: Pick<PracticeFeedbackProps, 'speech' | 'onPlay'> & {
+  feedback: Extract<ConversationFeedback, { status: 'done' }>;
+}) {
   const { t } = useI18n();
   return (
     <>
@@ -70,13 +77,15 @@ function ReadyFeedback({ feedback }: { feedback: Extract<ConversationFeedback, {
       <div className="feedback-example-block">
         <p className="feedback-label">{t('feedback.exampleTitle')}</p>
         <p className="feedback-example" lang="en">{feedback.example}</p>
+        <SpeechRow speechKey={FEEDBACK_SPEECH_KEY} speech={speech.speech} speechError={speech.speechError}
+          speechMeta={speech.speechMeta} speechProgress={speech.speechProgress} speechLabel={speech.speechLabel} onPlay={onPlay} />
       </div>
     </>
   );
 }
 
 /** Nhận xét cuối buổi: đang tạo, thất bại, chưa rõ kết quả hoặc đã sẵn sàng. */
-export function PracticeFeedback({ conversation, ending, errorKey, onRetry, onCheck, onShowTranscript, onNoteChange }: PracticeFeedbackProps) {
+export function PracticeFeedback({ conversation, ending, errorKey, onRetry, onCheck, onShowTranscript, onNoteChange, speech, onPlay }: PracticeFeedbackProps) {
   const { t } = useI18n();
   const feedback = conversation.feedback;
 
@@ -130,7 +139,7 @@ export function PracticeFeedback({ conversation, ending, errorKey, onRetry, onCh
 
   return (
     <div className="feedback-view">
-      <ReadyFeedback feedback={feedback} />
+      <ReadyFeedback feedback={feedback} speech={speech} onPlay={onPlay} />
       <FeedbackActions conversation={conversation} onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} />
     </div>
   );

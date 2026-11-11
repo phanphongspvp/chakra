@@ -32,6 +32,20 @@ Chỉ nhận lượt thuộc đúng người dùng và có trạng thái `replie
 | 502 | TTS bị từ chối, phản hồi không dùng được, hoặc kết quả chưa xác định | Đọc văn bản; lượt `unknown` không được gọi lại |
 | 503 | Yêu cầu bị hủy hoặc không lưu được âm thanh | Bấm Phát lại |
 
+## Câu ví dụ của nhận xét — CHAKRA-96
+
+Quyết định ở [ADR-011](../decisions/ADR-011-feedback-example-speech.md).
+
+| Phương thức và đường dẫn | Điều kiện | Kết quả |
+| --- | --- | --- |
+| `POST /conversations/:sessionId/feedback/speech` | Cookie phiên, `Origin` đúng, body JSON rỗng `{}` | `200` với `Content-Type: audio/wav` và `X-Speech-Cache: hit\|miss` |
+
+- Backend chỉ đọc `example` đã lưu của nhận xét thuộc đúng người dùng; client không gửi văn bản. Body khác `{}` trả 400.
+- Buổi không thuộc người dùng hoặc chưa có nhận xét → 404. Nhận xét chưa `done` hoặc không có `example` → 409. Các mã còn lại giống bảng ở trên.
+- Trạng thái và giữ chỗ lưu ở bảng `feedback_speech_usage`, khóa `(session_id, request_id)` với `request_id` của nhận xét. Các trạng thái, cách giữ chỗ cũ, thời hạn file và dọn file giống `tts_usage` bên dưới.
+- **Hạn mức dùng chung:** mỗi lần giữ chỗ cộng `attempts` của cả `tts_usage` và `feedback_speech_usage` trong ngày UTC, dưới cùng khóa advisory nhóm 4. Nghe câu ví dụ làm giảm số lượt nghe câu trả lời AI còn lại, và ngược lại.
+- Giao diện chỉ hiện hàng phát khi nhận xét `done` có câu ví dụ; lỗi hiện thông báo theo mã và vẫn giữ nút.
+
 ## Trạng thái trong `tts_usage`
 
 | Trạng thái | Nghĩa | Được gọi lại? |
@@ -56,5 +70,6 @@ Trình duyệt đóng kết nối **không** ngắt lời gọi TTS: lời gọi
 ## Kiểm chứng
 
 - Kiểm thử đơn vị: đóng gói WAV, tiếng bíp của bản giả lập, đọc MIME/tần số mẫu, adapter Gemini với `fetch` giả, kho file (đường dẫn lạ, quét hạn), cắt văn bản.
+- Kiểm thử tích hợp câu ví dụ (`feedback-speech.integration.test.ts`): đọc đúng `example`, cache hit/miss, chặn người lạ/chưa đăng nhập/sai `Origin`/body lạ, 404/409 khi chưa có nhận xét, hạn mức dùng chung theo hai chiều, `unknown` không gọi lại, bị từ chối thì cho bấm lại, 410 rồi tạo lại, hai yêu cầu đồng thời, log không lộ nội dung.
 - Kiểm thử tích hợp PostgreSQL: 3 lượt STT → LLM → TTS, phát lại dùng cache, chặn người lạ/chưa đăng nhập/sai `Origin`, lượt chưa có câu trả lời, từ chối/429/timeout/phản hồi không dùng được, hai yêu cầu đồng thời, hủy trước và trong lúc gọi nhà cung cấp, giữ chỗ cũ, hạn mức (kể cả lần thử lại), hết hạn và mất file, không gọi lại STT/LLM, log không lộ nội dung.
 - Đã kiểm chứng Gemini TTS thật ngày 29/10/2026 trên máy: WAV 24 kHz/mono/16 bit, 9,04 giây cho câu trả lời 96 ký tự, trình duyệt phát bình thường. Chưa kiểm chứng: nhiều giọng/giọng khác nhau, độ trễ, điện thoại thật qua HTTPS.
