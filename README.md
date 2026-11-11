@@ -231,11 +231,11 @@ Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm d
 
 Giao diện dùng chung token **Warm Paper** trong `apps/web/src/styles/styles.css`: nền giấy ấm, chữ mực, màu mận chỉ cho nút ghi âm, spacing 4–56px và radius 10–28px. Nguồn sự thật của hệ thiết kế là [docs/design/DESIGN.md](docs/design/DESIGN.md), đối chiếu với bộ mockup trong `mockup/`; `pnpm check:design` (chạy trong `pnpm lint`) đối chiếu token `--color-*`/`--font-*` với tài liệu và chặn màu/font literal ngoài `:root`. Giao diện dùng **Inter** cho UI và **Source Serif 4** cho câu trả lời AI/câu ví dụ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
 
-Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, thẻ chủ đề, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi, chủ đề hôm nay), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `pwa/` (đăng ký service worker, cập nhật bản mới), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
+Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, rail desktop, bottom nav, ngôn ngữ, thẻ chủ đề, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi, chủ đề hôm nay, bố cục desktop), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `pwa/` (đăng ký service worker, cập nhật bản mới), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
 
 **Ngôn ngữ UI:** mặc định tiếng Việt và có thể chuyển sang tiếng Anh cho toàn bộ nhãn, hướng dẫn và thông báo; nội dung luyện tập/hội thoại tiếng Anh giữ nguyên theo thiết kế bài học.
 
-**Điều hướng:** app shell có header, vùng nội dung và bottom navigation bốn mục **Trang chủ / Luyện tập / Lịch sử / Hồ sơ**. Điều hướng bằng state React (`Screen` trong `apps/web/src/app/navigation.ts`), không thêm thư viện router. Tải lại trang quay về Trang chủ và không làm vỡ giao diện; link trực tiếp tới từng màn hình chưa được hỗ trợ. Phiên đăng nhập do `useSession` giữ và dùng chung giữa các màn hình. Trạng thái kết nối API nằm trong **Hồ sơ** để không chiếm màn hình học.
+**Điều hướng:** app shell có header 56px và bottom navigation 68px trên mobile, rail trái 240px từ 1024px với bốn mục **Trang chủ / Luyện nói / Lịch sử / Hồ sơ** (CHAKRA-90). Điều hướng bằng state React (`Screen` trong `apps/web/src/app/navigation.ts`), không thêm thư viện router. Tải lại trang quay về Trang chủ và không làm vỡ giao diện; link trực tiếp tới từng màn hình chưa được hỗ trợ. Phiên đăng nhập do `useSession` giữ và dùng chung giữa các màn hình. Trạng thái kết nối API nằm trong **Hồ sơ** để không chiếm màn hình học.
 
 Bảng dưới ghi lại phạm vi đã làm ở #41; cột mockup trỏ tới bộ mockup hiện tại trong `mockup/` để đối chiếu, không phải bản mockup lúc làm #41.
 
@@ -254,7 +254,7 @@ Giao diện co giãn từ 320px tới desktop, giữ vùng chạm tối thiểu 
 
 ## Song ngữ Anh–Việt (CHAKRA-43)
 
-Giao diện web hỗ trợ **tiếng Việt** và **tiếng Anh**; mặc định là tiếng Việt. Nút chuyển ngôn ngữ nằm ở header app shell và màn hình đăng nhập. Lựa chọn được lưu trong `localStorage` với khóa `chakra.language`; khi chưa có hoặc giá trị không hợp lệ, ứng dụng dùng `vi`.
+Giao diện web hỗ trợ **tiếng Việt** và **tiếng Anh**; mặc định là tiếng Việt. Nút chuyển ngôn ngữ nằm ở header/rail của app shell và màn hình đăng nhập. Lựa chọn được lưu trong `localStorage` với khóa `chakra.language`; khi chưa có hoặc giá trị không hợp lệ, ứng dụng dùng `vi`.
 
 - Từ điển nằm ở `apps/web/src/i18n/dictionary.ts`. Mỗi khóa phải có đủ bản `vi` và `en`; TypeScript báo lỗi nếu thiếu bản tiếng Anh.
 - Dùng `const { t, formatDate } = useI18n()` trong component. `t('key', { name: 'An' })` thay tham số dạng `{name}`; `formatDate(value)` định dạng ngày giờ theo `vi-VN` hoặc `en-US`.

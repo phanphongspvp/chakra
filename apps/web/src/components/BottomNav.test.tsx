@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { BottomNav } from './BottomNav';
 
 describe('thanh điều hướng dưới', () => {
-  it('đánh dấu đúng mục đang mở và giữ mục Luyện tập riêng', () => {
+  it('đánh dấu đúng mục đang mở và không làm nổi bật mục Luyện nói', () => {
     render(<BottomNav current="history" onNavigate={vi.fn()} />);
 
-    const practice = screen.getByRole('button', { name: 'Luyện tập' });
-    expect(practice.className).toContain('nav-item-primary');
+    const practice = screen.getByRole('button', { name: 'Luyện nói' });
+    expect(practice.className).not.toContain('nav-item-primary');
     expect(practice.className).not.toContain('is-active');
     expect(practice.getAttribute('aria-current')).toBeNull();
 

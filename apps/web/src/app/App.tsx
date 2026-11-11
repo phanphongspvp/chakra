@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
 import { AppNotices } from '../components/AppNotices';
+import { AppRail } from '../components/AppRail';
 import { BottomNav } from '../components/BottomNav';
 import { HomeScreen } from '../screens/HomeScreen';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { PracticeScreen } from '../screens/PracticeScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { useIsDesktopLayout } from '../hooks/useIsDesktopLayout';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useSession } from '../hooks/useSession';
 import { useTopicSuggestion } from '../hooks/useTopicSuggestion';
@@ -29,6 +31,7 @@ function AppContent() {
   const session = useSession();
   const online = useOnlineStatus();
   const pwa = usePwaUpdate();
+  const isDesktop = useIsDesktopLayout();
   const [screen, setScreen] = useState<Screen>('home');
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversationNumber, setConversationNumber] = useState<number | null>(null);
@@ -96,50 +99,55 @@ function AppContent() {
     setScreen('practice');
   };
 
+  const navigate = (next: Screen) => {
+    // Mục Luyện nói luôn mở buổi gần nhất; Lịch sử mới mở buổi cụ thể.
+    if (next === 'practice') {
+      setConversationId(null);
+      setConversationNumber(null);
+    }
+    setScreen(next);
+  };
+
   return (
     <div className="app-shell">
       {notices}
       <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
-      <AppHeader current={screen} username={session.session.user.username} />
-      <main id="main-content" ref={mainRef} className="app-main" tabIndex={-1}>
-        {screen === 'home' && (
-          <HomeScreen
-            username={session.session.user.username}
-            topic={topics.topic}
-            topicState={topics.state}
-            onRotateTopic={topics.rotate}
-            onReloadTopic={topics.reload}
-            onStartPractice={startPractice}
-            onOpenSession={openPractice}
-          />
+      <div className="app-body">
+        {isDesktop ? (
+          <AppRail current={screen} username={session.session.user.username} onNavigate={navigate} />
+        ) : (
+          <AppHeader current={screen} username={session.session.user.username} />
         )}
-        {screen === 'practice' && (
-          <PracticeScreen
-            initialConversationId={conversationId}
-            initialSessionNumber={conversationNumber}
-            // Chưa có gợi ý hôm nay thì chưa cho tạo buổi mới thay vì tự chọn chủ đề khác.
-            newSessionTopicId={topics.topic?.id ?? null}
-          />
-        )}
-        {screen === 'history' && (
-          <HistoryScreen
-            onOpenSession={openPractice}
-            onStartPractice={() => openPractice(null)}
-          />
-        )}
-        {screen === 'profile' && <ProfileScreen session={session} />}
-      </main>
-      <BottomNav
-        current={screen}
-        onNavigate={(next) => {
-          // Mục Luyện tập luôn mở buổi gần nhất; Lịch sử mới mở buổi cụ thể.
-          if (next === 'practice') {
-            setConversationId(null);
-            setConversationNumber(null);
-          }
-          setScreen(next);
-        }}
-      />
+        <main id="main-content" ref={mainRef} className="app-main" tabIndex={-1}>
+          {screen === 'home' && (
+            <HomeScreen
+              username={session.session.user.username}
+              topic={topics.topic}
+              topicState={topics.state}
+              onRotateTopic={topics.rotate}
+              onReloadTopic={topics.reload}
+              onStartPractice={startPractice}
+              onOpenSession={openPractice}
+            />
+          )}
+          {screen === 'practice' && (
+            <PracticeScreen
+              initialConversationId={conversationId}
+              initialSessionNumber={conversationNumber}
+              // Chưa có gợi ý hôm nay thì chưa cho tạo buổi mới thay vì tự chọn chủ đề khác.
+              newSessionTopicId={topics.topic?.id ?? null}
+            />
+          )}
+          {screen === 'history' && (
+            <HistoryScreen
+              onOpenSession={openPractice}
+              onStartPractice={() => openPractice(null)}
+            />
+          )}
+          {screen === 'profile' && <ProfileScreen session={session} />}
+        </main>
+        {!isDesktop && <BottomNav current={screen} onNavigate={navigate} />}
+      </div>
     </div>
   );
 }

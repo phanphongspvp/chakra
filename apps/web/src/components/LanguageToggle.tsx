@@ -1,3 +1,4 @@
+import { GlobeIcon } from './icons';
 import { useI18n } from '../i18n/useI18n';
 
 export function LanguageToggle() {
@@ -15,7 +16,8 @@ export function LanguageToggle() {
       title={label}
       onClick={() => setLanguage(next)}
     >
-      {next}
+      <GlobeIcon className="language-toggle-icon" />
+      <span aria-hidden="true">{next.toUpperCase()}</span>
     </button>
   );
 }
