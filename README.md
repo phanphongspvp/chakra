@@ -229,7 +229,7 @@ Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm d
 
 ## Giao diện và design token (CHAKRA-41)
 
-Giao diện dùng chung token Quiet Fluency trong `apps/web/src/styles/styles.css`: palette petrol/linen, typography Newsreader + Manrope, spacing 8px, radius 4–12px, viền mảnh và đổ bóng nhẹ. Nguồn sự thật của hệ thiết kế là [docs/design/DESIGN.md](docs/design/DESIGN.md); `pnpm check:design` (chạy trong `pnpm lint`) đối chiếu token `--color-*`/`--font-*` với tài liệu và chặn màu/font literal ngoài `:root`. Không còn palette Inter/`#294f3e` cũ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
+Giao diện dùng chung token **Warm Paper** trong `apps/web/src/styles/styles.css`: nền giấy ấm, chữ mực, màu mận chỉ cho nút ghi âm, spacing 4–56px và radius 10–28px. Nguồn sự thật của hệ thiết kế là [docs/design/DESIGN.md](docs/design/DESIGN.md), đối chiếu với bộ mockup trong `mockup/`; `pnpm check:design` (chạy trong `pnpm lint`) đối chiếu token `--color-*`/`--font-*` với tài liệu và chặn màu/font literal ngoài `:root`. Giao diện dùng **Inter** cho UI và **Source Serif 4** cho câu trả lời AI/câu ví dụ. Font **tự host** dạng WOFF2 trong `apps/web/public/fonts`, khai báo ở `apps/web/src/styles/fonts.css`; trình duyệt không gọi Google Fonts khi chạy, phù hợp privacy và chuẩn bị cho PWA. Giấy phép SIL Open Font License nằm ở `apps/web/public/fonts/OFL.txt`.
 
 Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `screens/` (năm màn hình và panel hội thoại), `components/` (header, bottom nav, ngôn ngữ, thẻ chủ đề, icon), `hooks/` (phiên, sức khỏe API, danh sách buổi, chủ đề hôm nay), `lib/` (gọi API, ghi âm, định dạng), `i18n/` (từ điển và provider), `pwa/` (đăng ký service worker, cập nhật bản mới), `styles/` (token và font). Kiểm thử nằm cạnh file tương ứng.
 
@@ -237,12 +237,14 @@ Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `sc
 
 **Điều hướng:** app shell có header, vùng nội dung và bottom navigation bốn mục **Trang chủ / Luyện tập / Lịch sử / Hồ sơ**. Điều hướng bằng state React (`Screen` trong `apps/web/src/app/navigation.ts`), không thêm thư viện router. Tải lại trang quay về Trang chủ và không làm vỡ giao diện; link trực tiếp tới từng màn hình chưa được hỗ trợ. Phiên đăng nhập do `useSession` giữ và dùng chung giữa các màn hình. Trạng thái kết nối API nằm trong **Hồ sơ** để không chiếm màn hình học.
 
-| Hiện tại (trước #41) | Mockup Quiet Fluency | Việc đã làm trong #41 | Tính năng thuộc issue khác |
+Bảng dưới ghi lại phạm vi đã làm ở #41; cột mockup trỏ tới bộ mockup hiện tại trong `mockup/` để đối chiếu, không phải bản mockup lúc làm #41.
+
+| Hiện tại (trước #41) | Mockup hiện tại (CHAKRA-88) | Việc đã làm trong #41 | Tính năng thuộc issue khác |
 | --- | --- | --- | --- |
-| Đăng nhập trong `AccountPanel` | `mockup/login_ai_speaking_companion` | Màn hình đăng nhập riêng, token, lỗi/đang xử lý | Không thêm chức năng mới |
-| Trang chủ gồm intro, health, hội thoại | `mockup/home_dashboard_ai_speaking_companion` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Goal/streak/XP: ngoài phạm vi MVP |
-| `ConversationPanel` một thẻ lớn | `mockup/conversation_practice_ai_speaking_companion` | Bubble người học/AI, ghi âm, phát TTS, lỗi và thử lại | Gợi ý #36; kết thúc/góp ý #37 |
-| Chọn buổi bằng `<select>` | `mockup/conversation_history_ai_speaking_companion` | Màn hình Lịch sử dạng thẻ, trạng thái rỗng thật | Bộ lọc: ngoài phạm vi; ghi chú/tiến bộ đã làm ở #38 |
+| Đăng nhập trong `AccountPanel` | `mockup/mobile/screens/01_login` | Màn hình đăng nhập riêng, token, lỗi/đang xử lý | Không thêm chức năng mới |
+| Trang chủ gồm intro, health, hội thoại | `mockup/mobile/screens/02_home` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Goal/streak/XP: ngoài phạm vi MVP |
+| `ConversationPanel` một thẻ lớn | `mockup/mobile/screens/03_practice` | Bubble người học/AI, ghi âm, phát TTS, lỗi và thử lại | Gợi ý #36; kết thúc/góp ý #37 |
+| Chọn buổi bằng `<select>` | `mockup/mobile/screens/04_history` | Màn hình Lịch sử dạng thẻ, trạng thái rỗng thật | Bộ lọc: ngoài phạm vi; ghi chú/tiến bộ đã làm ở #38 |
 | Không có điều hướng | Bottom nav bốn mục | State điều hướng, trạng thái active, giữ phiên | PWA đã xong ở #39 |
 | Thẻ trạng thái API trên trang | Không có trong mockup | Chuyển vào Hồ sơ | Không |
 
