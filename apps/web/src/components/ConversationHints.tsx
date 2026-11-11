@@ -43,7 +43,7 @@ export function ConversationHints({ hints }: ConversationHintsProps) {
   return (
     <section className="conversation-hints" aria-label={t('practice.hintsLabel')}>
       {open && (
-        <div className="hint-popover">
+        <div className="dock-popover hint-popover">
           <ul className="hint-list">
             {hintLevels.slice(0, shown).map((level) => (
               <li key={level} className="hint-item">
@@ -61,7 +61,7 @@ export function ConversationHints({ hints }: ConversationHintsProps) {
           )}
         </div>
       )}
-      <button type="button" className="button button-ghost button-compact" aria-expanded={open} onClick={toggle}>
+      <button type="button" className="dock-chip" aria-expanded={open} onClick={toggle}>
         <LightbulbIcon />
         {open ? t('practice.hintsHide') : t('practice.hintsShow')}
       </button>

@@ -32,7 +32,7 @@ describe('ghi âm trong hội thoại', () => {
     const fetchMock = await setup();
     fetchMock.mockImplementationOnce(async () => response(answered));
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     expect(await screen.findByText('Hi! Tell me more.')).toBeTruthy();
     const [url, init] = audioCalls(fetchMock)[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/conversations\/[0-9a-f-]+\/turns\/[0-9a-f-]+\/audio$/);
@@ -46,7 +46,7 @@ describe('ghi âm trong hội thoại', () => {
   it('báo lỗi khi bị từ chối quyền micro', async () => {
     await setup();
     start.mockRejectedValue(new RecordingError('denied'));
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     expect((await screen.findByRole('alert')).textContent).toContain('từ chối quyền micro');
   });
 
@@ -54,7 +54,7 @@ describe('ghi âm trong hội thoại', () => {
     const fetchMock = await setup();
     fetchMock.mockImplementationOnce(async () => { throw new TypeError('network'); }).mockImplementationOnce(async () => response(answered));
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Gửi lại bản ghi' }));
     expect(await screen.findByText('Hi! Tell me more.')).toBeTruthy();
     const calls = audioCalls(fetchMock) as [string, RequestInit][];
@@ -67,7 +67,7 @@ describe('ghi âm trong hội thoại', () => {
     const fetchMock = await setup();
     fetchMock.mockImplementationOnce(async () => response({}, 503)).mockImplementationOnce(async () => response({}, 502));
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Gửi lại bản ghi' }));
     expect((await screen.findByRole('alert')).textContent).toContain('ghi một lượt mới');
     expect(screen.queryByRole('button', { name: 'Gửi lại bản ghi' })).toBeNull();
@@ -80,7 +80,7 @@ describe('ghi âm trong hội thoại', () => {
     const fetchMock = await setup();
     const cancel = vi.fn();
     start.mockResolvedValue({ mimeType: 'audio/webm', done: new Promise(() => {}), stop: vi.fn(), cancel });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     await screen.findByText(/Đang ghi âm/);
     fireEvent.click(screen.getByRole('button', { name: 'Hủy bản ghi' }));
     expect(cancel).toHaveBeenCalledTimes(1);
@@ -92,10 +92,10 @@ describe('ghi âm trong hội thoại', () => {
     const fetchMock = await setup();
     fetchMock.mockImplementationOnce(async () => response({}, 422)).mockImplementationOnce(async () => response({}, 413));
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Không nhận dạng được giọng nói');
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     expect((await screen.findByRole('alert')).textContent).toContain('quá lớn');
   });
 

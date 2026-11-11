@@ -31,6 +31,7 @@ describe('Ghi chú học tập', () => {
     const onChange = vi.fn();
     render(<Harness initial={null} onChange={onChange} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi chú' }));
     expect(screen.getByText('Chưa có ghi chú cho buổi này.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Thêm ghi chú' }));
     fireEvent.change(screen.getByLabelText('Nội dung ghi chú'), { target: { value: '  Từ vựng: order a latte  ' } });
@@ -52,6 +53,7 @@ describe('Ghi chú học tập', () => {
     const onChange = vi.fn();
     render(<Harness initial={saved} onChange={onChange} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi chú' }));
     expect(screen.getByText('Từ vựng: order a latte')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sửa ghi chú' }));
     fireEvent.change(screen.getByLabelText('Nội dung ghi chú'), { target: { value: 'Ghi chú mới' } });
@@ -67,6 +69,7 @@ describe('Ghi chú học tập', () => {
     const onChange = vi.fn();
     render(<Harness initial={saved} onChange={onChange} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi chú' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xóa ghi chú' }));
     expect(screen.getByText('Bạn có chắc muốn xóa ghi chú này?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }));
@@ -83,6 +86,7 @@ describe('Ghi chú học tập', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
     render(<SessionNote conversationId={id} note={null} onChange={vi.fn()} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi chú' }));
     fireEvent.click(screen.getByRole('button', { name: 'Thêm ghi chú' }));
     fireEvent.change(screen.getByLabelText('Nội dung ghi chú'), { target: { value: 'Giữ lại nội dung' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu ghi chú' }));

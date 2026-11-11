@@ -24,3 +24,13 @@ export function formatSessionDay(value: string, language: Language) {
     day: 'numeric',
   }).format(new Date(value));
 }
+
+/**
+ * Thời lượng âm thanh dạng m:ss cho hàng phát của câu trả lời AI.
+ * Chỉ dùng giá trị thật đọc từ file âm thanh; giá trị không hợp lệ về 0:00.
+ */
+export function formatDuration(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}

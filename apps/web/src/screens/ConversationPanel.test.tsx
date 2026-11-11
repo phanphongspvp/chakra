@@ -29,9 +29,9 @@ describe('hội thoại với AI', () => {
       await waitFor(() => expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLTextAreaElement).value).toBe(''));
     }
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Bạn: Hello!AI: Tell me more.Phát',
-      'Bạn: I like music.AI: Tell me more.Phát',
-      'Bạn: I play guitar.AI: Tell me more.Phát',
+      'Bạn: Hello!AI: Tell me more.',
+      'Bạn: I like music.AI: Tell me more.',
+      'Bạn: I play guitar.AI: Tell me more.',
     ]);
     const requests = fetchMock.mock.calls.slice(2).map(([, init]) => JSON.parse(init.body as string));
     expect(new Set(requests.map((request) => request.turnId)).size).toBe(3);
@@ -45,16 +45,60 @@ describe('hội thoại với AI', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('giữ cụm ghi âm và ô nhập chữ trong khối dính đáy', async () => {
+  it('giữ cụm ghi âm và ô nhập chữ trong khối dính đáy, tách khỏi vùng hội thoại cuộn', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
-      .mockResolvedValueOnce(response({ ...summary, turns: [] })));
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
 
     const recorder = await screen.findByRole('group', { name: 'Ghi âm câu trả lời' });
     const composer = screen.getByLabelText('Tin nhắn tiếng Anh');
     const dock = recorder.closest('.practice-dock');
+    const body = screen.getByText('Hello! What do you like?').closest('.practice-body');
     expect(dock).not.toBeNull();
     expect(dock?.contains(composer)).toBe(true);
+    expect(body).not.toBeNull();
+    expect(body?.contains(dock as Node)).toBe(false);
+    expect(screen.getByRole('heading', { level: 1 }).closest('.practice-head')).not.toBeNull();
+  });
+
+  it('hiện dòng meta Buổi · ngày · trạng thái và tiêu đề thật của buổi', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+
+    expect(await screen.findByText('Buổi 1 · 21 thg 10 · Sẵn sàng luyện tập.')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ordering coffee');
+  });
+
+  it('giới hạn ô nhập ở 1000 ký tự và có bộ đếm', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+
+    const input = await screen.findByLabelText('Tin nhắn tiếng Anh') as HTMLInputElement;
+    expect(input.maxLength).toBe(1000);
+    expect(screen.getByText('0 / 1000')).toBeTruthy();
+    fill('Hello!');
+    expect(screen.getByText('6 / 1000')).toBeTruthy();
+  });
+
+  it('chọn buổi khác trong chip thì đọc đúng hội thoại của buổi đó', async () => {
+    const older = { id: '00000000-0000-4000-8000-000000000014', createdAt: '2026-10-20T00:00:00.000Z', topic: null, topicTitle: null };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(page([summary, older])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
+      .mockResolvedValueOnce(response({ ...older, turns: [{ ...turn, input: 'Old message' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByText('Hello! What do you like?');
+
+    fill('Draft for later');
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi 2' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Buổi 1 ·/ }));
+
+    expect(await screen.findByText('Old message')).toBeTruthy();
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(`/api/conversations/${older.id}`);
+    expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLInputElement).value).toBe('Draft for later');
   });
 
   it('mở đúng buổi được chọn từ Lịch sử thay vì buổi gần nhất', async () => {
@@ -82,9 +126,10 @@ describe('hội thoại với AI', () => {
     render(<ConversationPanel initialConversationId={older.id} initialSessionNumber={5} newSessionTopicId={topicId} />);
 
     expect(await screen.findByText('Old message')).toBeTruthy();
-    const select = screen.getByRole('combobox', { name: 'Buổi hội thoại' }) as HTMLSelectElement;
-    expect(select.value).toBe(older.id);
-    expect(select.selectedOptions[0]?.textContent).toContain('Buổi 5');
+    expect(screen.getByRole('button', { name: 'Buổi 5' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi 5' }));
+    expect(await screen.findByRole('button', { name: /^Buổi 5 · 20 thg 10/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Buổi 21 · 21 thg 10/ })).toBeTruthy();
   });
 
   it('lỗi mạng giữ cùng turnId và nội dung khi thử lại, không gửi kép', async () => {
@@ -97,7 +142,7 @@ describe('hội thoại với AI', () => {
       }));
     vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel newSessionTopicId={topicId} />);
-    await screen.findByText('Sẵn sàng luyện tập.');
+    await screen.findByText(/Sẵn sàng luyện tập/);
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
     await screen.findByRole('alert');
@@ -172,7 +217,7 @@ describe('hội thoại với AI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại hội thoại' }));
     expect((await screen.findByRole('alert')).textContent).toContain('đăng nhập lại');
     expect(screen.queryByText('Hello! What do you like?')).toBeNull();
-    expect(screen.queryByLabelText('Buổi hội thoại')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Buổi \d/ })).toBeNull();
     expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
   });
 
@@ -201,7 +246,7 @@ describe('hội thoại với AI', () => {
       .mockResolvedValueOnce(response({ ...summary, turns: [] }));
     vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel newSessionTopicId={topicId} />);
-    await screen.findByText('Sẵn sàng luyện tập.');
+    await screen.findByText(/Sẵn sàng luyện tập/);
 
     expect(screen.queryByText('Từ vựng')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Gợi ý' }));
@@ -238,7 +283,7 @@ describe('hội thoại với AI', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([oldSummary])))
       .mockResolvedValueOnce(response({ ...oldSummary, turns: [] })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
-    await screen.findByText('Sẵn sàng luyện tập.');
+    await screen.findByText(/Sẵn sàng luyện tập/);
     expect(screen.queryByRole('button', { name: 'Gợi ý' })).toBeNull();
     expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
   });
@@ -263,7 +308,7 @@ describe('hội thoại với AI', () => {
     expect(await screen.findByText('Dùng thì quá khứ')).toBeTruthy();
     expect(screen.getByText('Hành động đã xong cần thì quá khứ.')).toBeTruthy();
     expect(screen.getByText('I went home.')).toBeTruthy();
-    expect(screen.getByText('Buổi đã kết thúc.')).toBeTruthy();
+    expect(screen.getByText(/Buổi đã kết thúc/)).toBeTruthy();
     expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
     expect(fetchMock.mock.calls[2]![0]).toBe(`/api/conversations/${id}/end`);
     expect(fetchMock.mock.calls[2]![1].body).toBe('{}');
@@ -322,7 +367,7 @@ describe('hội thoại với AI', () => {
       .mockResolvedValueOnce(response({ ...summary, endedAt, feedback, turns: [turn] })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
     expect(await screen.findByText('Góp ý đã lưu')).toBeTruthy();
-    expect(screen.getByText('Buổi đã kết thúc.')).toBeTruthy();
+    expect(screen.getByText(/Buổi đã kết thúc/)).toBeTruthy();
     expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
     expect(screen.getByText('Hello! What do you like?')).toBeTruthy();
   });
@@ -353,6 +398,29 @@ describe('hội thoại với AI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra lại góp ý' }));
     expect(await screen.findByText(/không tự thử lại/)).toBeTruthy();
     expect(fetchMock.mock.calls[2]![0]).toBe(`/api/conversations/${id}/end`);
+  });
+
+  it('khóa tạo buổi, đổi buổi, tải lại và kết thúc khi đang gửi lượt', async () => {
+    let finish!: (value: Response) => void;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByLabelText('Tin nhắn tiếng Anh');
+
+    fill('Hello again');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
+
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Buổi mới' }) as HTMLButtonElement).disabled).toBe(true));
+    expect((screen.getByRole('button', { name: 'Buổi 1' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Tải lại hội thoại' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Kết thúc buổi' }) as HTMLButtonElement).disabled).toBe(true);
+
+    finish(response({ ...turn, turnId: '00000000-0000-4000-8000-000000000099', input: 'Hello again', status: 'replied', answer: 'Sure.' }));
+    expect(await screen.findByText('Sure.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Buổi mới' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('unmount hủy request và không hiển thị phản hồi muộn', async () => {
