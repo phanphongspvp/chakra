@@ -4,7 +4,7 @@ import {
   type Language, type TranslationKey, type TranslationParams,
 } from './dictionary';
 import { I18nContext, type I18nValue } from './context';
-import { formatSessionDate } from '../lib/format';
+import { formatSessionDate, formatSessionDay } from '../lib/format';
 
 function readStoredLanguage(): Language {
   try {
@@ -32,10 +32,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [language],
   );
   const formatDate = useCallback((value: string) => formatSessionDate(value, language), [language]);
+  const formatDay = useCallback((value: string) => formatSessionDay(value, language), [language]);
 
   const value = useMemo<I18nValue>(
-    () => ({ language, setLanguage, t, formatDate }),
-    [language, t, formatDate],
+    () => ({ language, setLanguage, t, formatDate, formatDay }),
+    [language, t, formatDate, formatDay],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

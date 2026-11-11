@@ -170,13 +170,13 @@ Hợp đồng API, cơ chế chống trùng, phục hồi và giới hạn đư�
 
 ## Chủ đề hằng ngày (CHAKRA-35)
 
-Sau khi đăng nhập, **Trang chủ** hiện một chủ đề gợi ý trong ngày (tĩnh, không gọi AI). Bấm **Đổi chủ đề** để xem chủ đề khác trong danh sách A1–B1 trước khi bắt đầu; bấm **Bắt đầu buổi** để tạo buổi học gắn với chủ đề đang chọn. Màn hình **Luyện tập** và **Lịch sử** hiện chủ đề của từng buổi. Buổi cũ chưa có chủ đề vẫn mở được và hiện “Không có chủ đề”.
+Sau khi đăng nhập, **Trang chủ** hiện một chủ đề gợi ý trong ngày (tĩnh, không gọi AI) kèm **Trình độ** lấy từ chủ đề thật. Bấm **Đổi chủ đề** để xem chủ đề khác trong danh sách A1–B1 trước khi bắt đầu; bấm **Bắt đầu buổi nói** để tạo buổi học gắn với chủ đề đang chọn. Màn hình **Luyện tập** và **Lịch sử** hiện chủ đề của từng buổi. Buổi cũ chưa có chủ đề vẫn mở được và hiện “Không có chủ đề”.
 
 Danh sách chủ đề nằm trong `packages/shared/src/topics.ts` (8 chủ đề, tiêu đề/mô tả tiếng Anh). Chủ đề gợi ý được chọn ổn định theo người dùng và ngày UTC bằng hàm thuần trong gói dùng chung, nên không cần lưu trạng thái và không gọi AI. Buổi học lưu mã chủ đề ở cột `conversations.topic` và tiêu đề tại thời điểm tạo ở `conversations.topic_title` (trong `apps/api/prisma/schema.prisma` và baseline Prisma); hai cột cho phép `NULL` để giữ dữ liệu cũ. Tiêu đề đã lưu giúp lịch sử vẫn đúng khi danh sách chủ đề đổi tên hoặc bỏ chủ đề. Chạy `pnpm db:migrate` sau khi cập nhật.
 
 Backend trả chủ đề gợi ý qua `GET /topics/today`; tạo buổi bằng `POST /conversations` với `{ "topicId": "<mã chủ đề>" }`. Chủ đề được thêm vào chỉ dẫn hệ thống gửi LLM, có cắt độ dài và tính trong ngân sách token đầu vào; không đổi nhà cung cấp AI. Kiểm thử dùng nhà cung cấp giả lập, không gọi dịch vụ có phí. Hợp đồng chi tiết ở [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
 
-Chủ đề là nội dung luyện tiếng Anh nên không đi qua từ điển i18n; nhãn giao diện (“Chủ đề hôm nay”, “Đổi chủ đề”, “Bắt đầu buổi”) có đủ tiếng Việt và tiếng Anh. Gợi ý tăng dần, góp ý cuối buổi và lịch sử/ghi chú/tiến bộ đã có lần lượt từ CHAKRA-36/37/38.
+Chủ đề là nội dung luyện tiếng Anh nên không đi qua từ điển i18n; nhãn giao diện (“Chủ đề hôm nay”, “Đổi chủ đề”, “Bắt đầu buổi nói”) có đủ tiếng Việt và tiếng Anh. Trang chủ dùng một cột trên mobile và hai cột từ 1024px (cột chủ đề co giãn, cột **Gần đây** rộng 380px) theo mockup `02_home`/`desktop/01_home` (CHAKRA-91). Gợi ý tăng dần, góp ý cuối buổi và lịch sử/ghi chú/tiến bộ đã có lần lượt từ CHAKRA-36/37/38.
 
 ### Dùng Gemini thay bản giả lập (CHAKRA-16)
 

@@ -1,5 +1,4 @@
 import type { Topic } from '@companion/shared';
-import { MicIcon } from './icons';
 import { useI18n } from '../i18n/useI18n';
 
 type TodayTopicCardProps = {
@@ -16,15 +15,19 @@ type TodayTopicCardProps = {
 export function TodayTopicCard({ topic, state, starting, startFailed, onStart, onChange, onReload }: TodayTopicCardProps) {
   const { t } = useI18n();
   return (
-    <section className="hero-card" aria-label={t('home.topicPill')}>
-      <span className="pill">{t('home.topicPill')}</span>
+    <section className="topic-card" aria-label={t('home.topicPill')}>
+      <div className="topic-card-head">
+        <span>{t('home.topicPill')}</span>
+        {/* Trình độ lấy từ chủ đề thật, không mặc định theo một cấp cố định. */}
+        {topic && <span>{t('home.topicLevel', { level: topic.level })}</span>}
+      </div>
 
-      {state === 'loading' && <p className="muted" role="status">{t('home.topicLoading')}</p>}
+      {state === 'loading' && <p className="topic-card-state" role="status">{t('home.topicLoading')}</p>}
 
       {state === 'error' && (
-        <div className="empty-state">
+        <div className="topic-card-state">
           <p>{t('home.topicError')}</p>
-          <button type="button" className="button button-secondary" onClick={onReload}>{t('common.retry')}</button>
+          <button type="button" className="button button-secondary button-compact" onClick={onReload}>{t('common.retry')}</button>
         </div>
       )}
 
@@ -34,9 +37,8 @@ export function TodayTopicCard({ topic, state, starting, startFailed, onStart, o
             <h2 lang="en">{topic.title}</h2>
             <p lang="en">{topic.description}</p>
           </div>
-          <div className="hero-actions">
+          <div className="topic-actions">
             <button type="button" className="button button-primary" disabled={starting} onClick={onStart}>
-              <MicIcon />
               {starting ? t('topic.starting') : t('topic.start')}
             </button>
             <button type="button" className="button button-secondary" disabled={starting} onClick={onChange}>
