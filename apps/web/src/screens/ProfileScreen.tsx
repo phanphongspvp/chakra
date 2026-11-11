@@ -20,14 +20,15 @@ export function ApiStatus() {
   const { state, checkAgain } = useApiHealth();
 
   return (
-    <section className="card api-card" aria-labelledby="api-title">
-      <h2 id="api-title">{t('api.title')}</h2>
-      <p className="status-line" role="status" aria-live="polite">
+    <section className="profile-section" aria-labelledby="api-title">
+      <h2 id="api-title" className="profile-section-title">{t('api.title')}</h2>
+      <p className="profile-api-status" role="status" aria-live="polite">
         <span className={`status-dot ${state}`} aria-hidden="true" />
         {t(statusLabels[state])}
       </p>
-      <p className="meta">{t(statusDetails[state])}</p>
-      <button type="button" className="button button-secondary button-compact" disabled={state === 'loading'} onClick={checkAgain}>
+      <p className="profile-section-body">{t(statusDetails[state])}</p>
+      <button type="button" className="button button-secondary button-compact profile-api-check"
+        disabled={state === 'loading'} onClick={checkAgain}>
         {state === 'loading' ? t('api.checking') : t('api.checkAgain')}
       </button>
     </section>
@@ -44,30 +45,29 @@ export function ProfileScreen({ session }: ProfileScreenProps) {
   if (!user) return null;
 
   return (
-    <div className="screen">
-      <section className="screen-heading">
-        <p className="eyebrow">{t('profile.eyebrow')}</p>
-        <h1>{t('profile.title')}</h1>
-        <p className="lede">{t('profile.lede')}</p>
-      </section>
-
-      <section className="card profile-card" aria-labelledby="profile-title">
-        <span className="avatar avatar-large" role="img" aria-label={t('app.accountLabel', { username: user.username })}>
+    <div className="screen profile-screen">
+      <section className="profile-account" aria-labelledby="profile-title">
+        <span className="avatar avatar-profile" aria-hidden="true">
           {user.username.slice(0, 1).toUpperCase()}
         </span>
-        <div>
-          <h2 id="profile-title">{user.username}</h2>
-          <p className="meta">{t('profile.managed')}</p>
+        <div className="profile-account-copy">
+          <h1 className="profile-username" id="profile-title">{user.username}</h1>
+          <p className="profile-managed">{t('profile.managed')}</p>
         </div>
-        <button type="button" className="button button-secondary" disabled={session.busy} onClick={() => { void session.logout(); }}>
-          {session.busy ? t('profile.busy') : t('profile.logout')}
-        </button>
-        {session.message && <p className="form-alert" role="alert">{session.message}</p>}
       </section>
+
+      <button type="button" className="button button-primary profile-logout" disabled={session.busy}
+        onClick={() => { void session.logout(); }}>
+        {session.busy ? t('profile.busy') : t('profile.logout')}
+      </button>
+      {session.message && <p className="form-alert" role="alert">{session.message}</p>}
 
       <ApiStatus />
 
-      <p className="privacy-note">{t('profile.privacy')}</p>
+      <section className="profile-section" aria-labelledby="privacy-title">
+        <h2 id="privacy-title" className="profile-section-title">{t('profile.privacyTitle')}</h2>
+        <p className="profile-section-body profile-privacy-note">{t('profile.privacy')}</p>
+      </section>
     </div>
   );
 }
