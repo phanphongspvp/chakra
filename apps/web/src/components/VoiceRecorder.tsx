@@ -27,35 +27,43 @@ export function VoiceRecorder({
 }: VoiceRecorderProps) {
   const { t } = useI18n();
   return (
-    <div className="voice-recorder" role="group" aria-label={t('practice.recorderLabel')}>
+    <div className={`voice-recorder${recording ? ' is-recording' : ''}`} role="group" aria-label={t('practice.recorderLabel')}>
       {!recording && !pendingAudio && (
-        <>
-          <button type="button" className="button button-primary record-button" disabled={offline || busy || audioBusy || !!pending} onClick={onStart}>
+        <div className="voice-idle">
+          <button type="button" className="voice-button" aria-label={t('practice.tapToSpeak')}
+            disabled={offline || busy || audioBusy || !!pending} onClick={onStart}>
             <MicIcon />
-            {t('practice.record')}
           </button>
-          <span className="meta">{t('practice.maxSeconds', { seconds: MAX_AUDIO_SECONDS })}</span>
-        </>
+          <div className="voice-copy">
+            <p className="voice-title">{t('practice.tapToSpeak')}</p>
+            <p className="voice-hint">{t('practice.maxSeconds', { seconds: MAX_AUDIO_SECONDS })}</p>
+          </div>
+        </div>
       )}
+
       {recording && (
         <>
-          <p role="status" className="recording-state">
+          <p role="status" className="voice-title voice-timer">
             {t('practice.recordingProgress', { seconds, max: MAX_AUDIO_SECONDS })}
           </p>
-          <button type="button" className="button button-primary button-compact" onClick={onStop}>
-            <StopIcon />
-            {t('practice.stopAndSend')}
-          </button>
-          <button type="button" className="button button-ghost button-compact" onClick={onCancel}>
-            <TrashIcon />
-            {t('practice.cancelRecording')}
-          </button>
+          <div className="voice-actions">
+            <button type="button" className="button button-primary button-compact" onClick={onStop}>
+              <StopIcon />
+              {t('practice.stopAndSend')}
+            </button>
+            <button type="button" className="button button-ghost button-compact" aria-label={t('practice.cancelRecording')} onClick={onCancel}>
+              <TrashIcon />
+              {t('practice.endCancel')}
+            </button>
+          </div>
         </>
       )}
-      {audioBusy && <p role="status" className="recording-state">{t('practice.uploading')}</p>}
+
+      {audioBusy && <p role="status" className="voice-title">{t('practice.uploading')}</p>}
+
       {pendingAudio && !audioBusy && (
-        <>
-          <p>{t('practice.pendingAudio')}</p>
+        <div className="voice-actions">
+          <p className="voice-title">{t('practice.pendingAudio')}</p>
           <button type="button" className="button button-primary button-compact" onClick={onResend}>
             <RetryIcon />
             {t('practice.resendAudio')}
@@ -63,8 +71,9 @@ export function VoiceRecorder({
           <button type="button" className="button button-ghost button-compact" onClick={onDiscard}>
             {t('practice.discardAudio')}
           </button>
-        </>
+        </div>
       )}
+
       {audioError && <p className="form-alert" role="alert">{t(audioError)}</p>}
     </div>
   );

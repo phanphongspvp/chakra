@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ConversationNote } from '@companion/shared';
 import { deleteConversationNote, saveConversationNote } from '../lib/conversations';
+import { NoteIcon } from './icons';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
 
@@ -15,6 +16,7 @@ const MAX_LENGTH = 2000;
 /** Ghi chú học tập của một buổi: tạo, sửa và xóa; nội dung chỉ gửi qua API của dự án. */
 export function SessionNote({ conversationId, note, onChange }: SessionNoteProps) {
   const { t, formatDate } = useI18n();
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note?.content ?? '');
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
@@ -24,6 +26,12 @@ export function SessionNote({ conversationId, note, onChange }: SessionNoteProps
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [open]);
 
   function startEdit() {
     setDraft(note?.content ?? '');
@@ -87,66 +95,76 @@ export function SessionNote({ conversationId, note, onChange }: SessionNoteProps
   }
 
   return (
-    <section className="session-note" aria-labelledby="session-note-title">
-      <div className="session-note-head">
-        <p className="eyebrow">{t('note.eyebrow')}</p>
-        <h2 id="session-note-title">{t('note.title')}</h2>
-      </div>
+    <section className="session-note">
+      <button type="button" className="dock-chip" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <NoteIcon />
+        {t('note.chip')}
+        {note && <span className="dock-chip-dot" aria-hidden="true" />}
+      </button>
 
-      {error && <p className="form-alert" role="alert">{t(error)}</p>}
-      {status && <p className="meta" role="status">{t(status)}</p>}
+      {open && (
+        <div className="dock-popover note-popover" role="group" aria-labelledby="session-note-title">
+          <div className="note-head">
+            <p className="eyebrow">{t('note.eyebrow')}</p>
+            <h2 id="session-note-title">{t('note.title')}</h2>
+          </div>
 
-      {editing ? (
-        <form className="session-note-form" onSubmit={(event) => { void save(event); }}>
-          <label htmlFor="session-note-input">{t('note.label')}</label>
-          <textarea id="session-note-input" rows={4} maxLength={MAX_LENGTH} value={draft}
-            placeholder={t('note.placeholder')} disabled={busy !== null}
-            onChange={(event) => setDraft(event.target.value)} />
-          <p className="meta">{t('note.limit', { count: draft.length, max: MAX_LENGTH })}</p>
-          <div className="session-note-actions">
-            <button type="submit" className="button button-primary button-compact" disabled={busy !== null || !draft.trim()}>
-              {busy === 'save' ? t('note.saving') : t('note.save')}
-            </button>
-            {note && (
-              <button type="button" className="button button-ghost button-compact" disabled={busy !== null} onClick={cancelEdit}>
-                {t('note.cancel')}
-              </button>
-            )}
-          </div>
-        </form>
-      ) : note ? (
-        <>
-          <p className="note-content">{note.content}</p>
-          <p className="meta">{t('note.updatedAt', { date: formatDate(note.updatedAt) })}</p>
-          <div className="session-note-actions">
-            <button type="button" className="button button-secondary button-compact" disabled={busy !== null} onClick={startEdit}>
-              {t('note.edit')}
-            </button>
-            <button type="button" className="button button-ghost button-compact" disabled={busy !== null} onClick={() => setConfirmDelete(true)}>
-              {t('note.delete')}
-            </button>
-          </div>
-          {confirmDelete && (
-            <div className="session-note-confirm" role="group" aria-label={t('note.deleteConfirm')}>
-              <p>{t('note.deleteConfirm')}</p>
+          {error && <p className="form-alert" role="alert">{t(error)}</p>}
+          {status && <p className="meta" role="status">{t(status)}</p>}
+
+          {editing ? (
+            <form className="session-note-form" onSubmit={(event) => { void save(event); }}>
+              <label htmlFor="session-note-input">{t('note.label')}</label>
+              <textarea id="session-note-input" rows={4} maxLength={MAX_LENGTH} value={draft}
+                placeholder={t('note.placeholder')} disabled={busy !== null}
+                onChange={(event) => setDraft(event.target.value)} />
+              <p className="meta">{t('note.limit', { count: draft.length, max: MAX_LENGTH })}</p>
               <div className="session-note-actions">
-                <button type="button" className="button button-secondary button-compact" disabled={busy !== null} onClick={() => { void remove(); }}>
-                  {busy === 'delete' ? t('note.deleting') : t('note.deleteConfirmAction')}
+                <button type="submit" className="button button-primary button-compact" disabled={busy !== null || !draft.trim()}>
+                  {busy === 'save' ? t('note.saving') : t('note.save')}
                 </button>
-                <button type="button" className="button button-ghost button-compact" disabled={busy !== null} onClick={() => setConfirmDelete(false)}>
-                  {t('note.cancel')}
+                {note && (
+                  <button type="button" className="button button-ghost button-compact" disabled={busy !== null} onClick={cancelEdit}>
+                    {t('note.cancel')}
+                  </button>
+                )}
+              </div>
+            </form>
+          ) : note ? (
+            <>
+              <p className="note-content">{note.content}</p>
+              <p className="meta">{t('note.updatedAt', { date: formatDate(note.updatedAt) })}</p>
+              <div className="session-note-actions">
+                <button type="button" className="button button-secondary button-compact" disabled={busy !== null} onClick={startEdit}>
+                  {t('note.edit')}
+                </button>
+                <button type="button" className="button button-ghost button-compact" disabled={busy !== null} onClick={() => setConfirmDelete(true)}>
+                  {t('note.delete')}
                 </button>
               </div>
-            </div>
+              {confirmDelete && (
+                <div className="session-note-confirm" role="group" aria-label={t('note.deleteConfirm')}>
+                  <p>{t('note.deleteConfirm')}</p>
+                  <div className="session-note-actions">
+                    <button type="button" className="button button-secondary button-compact" disabled={busy !== null} onClick={() => { void remove(); }}>
+                      {busy === 'delete' ? t('note.deleting') : t('note.deleteConfirmAction')}
+                    </button>
+                    <button type="button" className="button button-ghost button-compact" disabled={busy !== null} onClick={() => setConfirmDelete(false)}>
+                      {t('note.cancel')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="meta">{t('note.empty')}</p>
+              <button type="button" className="button button-secondary button-compact" onClick={startEdit}>
+                {t('note.add')}
+              </button>
+            </>
           )}
-        </>
-      ) : (
-        <>
-          <p className="meta">{t('note.empty')}</p>
-          <button type="button" className="button button-secondary button-compact" onClick={startEdit}>
-            {t('note.add')}
-          </button>
-        </>
+        </div>
       )}
     </section>
   );

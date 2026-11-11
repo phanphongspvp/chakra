@@ -192,7 +192,7 @@ Hợp đồng API mới: `GET /conversations?limit=&cursor=` trả `{ items, nex
 
 ## Ghi âm và chuyển giọng nói thành chữ (CHAKRA-17)
 
-Trong mục **Luyện hội thoại**, bấm **Ghi âm**, cho phép trình duyệt dùng micro, nói tiếng Anh, rồi bấm **Dừng và gửi** (hoặc **Hủy bản ghi**). Backend chép lời, lưu bản chép lời vào đúng lượt rồi tiếp tục gọi LLM để trả lời bằng văn bản. Khi gửi lỗi mạng, nút **Gửi lại bản ghi** dùng đúng lượt cũ nên không tạo lời gọi trùng.
+Trong mục **Luyện hội thoại**, bấm **Nhấn để nói**, cho phép trình duyệt dùng micro, nói tiếng Anh, rồi bấm **Dừng và gửi** (hoặc **Hủy**). Backend chép lời, lưu bản chép lời vào đúng lượt rồi tiếp tục gọi LLM để trả lời bằng văn bản. Khi gửi lỗi mạng, nút **Gửi lại bản ghi** dùng đúng lượt cũ nên không tạo lời gọi trùng.
 
 Mặc định `STT_PROVIDER=fake`: nhận bản chép lời giả lập, không cần micro thật và không gọi dịch vụ có phí. Để thử Gemini, đặt trong `.env`:
 
@@ -210,7 +210,7 @@ Chi tiết quyết định và giới hạn ở [ADR-006](docs/decisions/ADR-006
 
 ## Phát giọng nói cho câu trả lời (CHAKRA-18)
 
-Sau khi AI trả lời, mỗi câu trả lời có thêm nút **Phát**. Bấm **Phát** để nghe, **Dừng** để tạm dừng và **Phát lại** để nghe lại. Giao diện chỉ tạo giọng nói khi bạn bấm Phát (không tự phát), nên trình duyệt chặn tự phát không làm mất câu trả lời. Nếu máy chủ chưa tạo được âm thanh, câu trả lời văn bản vẫn hiển thị bình thường và bạn đọc được.
+Sau khi AI trả lời, mỗi câu trả lời có thêm nút **Phát** cùng waveform và thời lượng thật đọc từ file âm thanh. Bấm **Phát** để nghe, **Dừng** để tạm dừng và **Phát lại** để nghe lại. Giao diện chỉ tạo giọng nói khi bạn bấm Phát (không tự phát), nên trình duyệt chặn tự phát không làm mất câu trả lời. Trước khi có âm thanh, hàng phát hiện thanh tiến trình đơn giản và không ghi thời lượng giả. Nếu máy chủ chưa tạo được âm thanh, câu trả lời văn bản vẫn hiển thị bình thường và bạn đọc được.
 
 Mặc định `TTS_PROVIDER=fake`: trả một tiếng bíp ngắn (WAV) để kiểm tra loa và luồng phát mà không cần khóa và không gọi dịch vụ có phí. Bạn sẽ **không nghe câu trả lời bằng giọng nói** cho tới khi bật Gemini. Để thử Gemini, đặt trong `.env`:
 
@@ -226,6 +226,12 @@ Model mặc định `gemini-3.8-flash-lite-tts` gọi qua Interactions API; đ�
 Chi tiết quyết định ở [ADR-007](docs/decisions/ADR-007-gemini-tts.md); hợp đồng API, mã lỗi, trạng thái và cách dọn file ở [hướng dẫn phát giọng nói](docs/architecture/SPEECH.md). Đã kiểm chứng Gemini TTS thật trên máy (WAV 24 kHz dài 9,04 giây cho một câu trả lời 96 ký tự, trình duyệt phát được). **Chưa kiểm chứng** trên điện thoại thật qua HTTPS, nhiều giọng khác nhau và độ trễ.
 
 Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm dev`**: `.env` chỉ được nạp lúc tiến trình API khởi động, `tsx watch` không theo dõi file này. Dòng log `Cấu hình TTS.` khi khởi động cho biết provider/model/voice đang dùng. Âm thanh đã tạo được giữ 24 giờ, nên các lượt đã nghe trước khi đổi provider vẫn phát lại bản cũ; hãy gửi một lượt mới để thử giọng mới.
+
+## Màn Luyện tập trên mobile (CHAKRA-92)
+
+Màn **Luyện tập** chia ba vùng cố định theo chiều cao màn hình: đầu màn (dòng `Buổi · ngày · trạng thái`, tiêu đề chủ đề thật, chip chọn buổi, nút `+`, tải lại và **Kết thúc**), vùng hội thoại cuộn độc lập, và bảng nhập dính trên tab bar. Nhờ vậy ở 320/390 nút **Nhấn để nói** và ô nhập luôn thấy khi mở màn; cuộn hội thoại không đẩy header hay bảng nhập. Bảng nhập nền trắng bo 28 ở góc trên, gồm nút micro 48, ô nhập 44 kèm bộ đếm `0 / 1000`, nút **Gửi** pill 40 và hai chip 36 **Gợi ý**, **Ghi chú** mở popover nên panel không cao thêm.
+
+Waveform của câu trả lời AI dùng dữ liệu thật: sau khi tải WAV, trình duyệt giải mã để lấy biên độ và thời lượng; khi chưa có thì hiện thanh tiến trình đơn giản, không bịa thời lượng. Ô nhập giới hạn hiển thị **1000 ký tự** (API vẫn nhận tối đa 2000); không đổi hợp đồng API hội thoại, STT/TTS hay giới hạn ký tự phía máy chủ. Bố cục ba cột desktop thuộc issue riêng.
 
 ## Giao diện và design token (CHAKRA-41)
 

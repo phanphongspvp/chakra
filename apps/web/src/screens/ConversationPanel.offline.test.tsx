@@ -23,10 +23,10 @@ describe('hội thoại khi ngoại tuyến', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel newSessionTopicId={topicId} />);
 
-    expect(await screen.findByText('Sẵn sàng luyện tập.')).toBeTruthy();
+    expect(await screen.findByText(/Sẵn sàng luyện tập/)).toBeTruthy();
     expect(screen.getAllByText('Cần mạng để gửi câu trả lời. Câu trả lời chưa được gửi.').length).toBeGreaterThan(0);
     expect((screen.getByRole('button', { name: 'Gửi tin nhắn' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Ghi âm' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Nhấn để nói' }) as HTMLButtonElement).disabled).toBe(true);
 
     const input = screen.getByLabelText('Tin nhắn tiếng Anh');
     fireEvent.change(input, { target: { value: 'Hello!' } });

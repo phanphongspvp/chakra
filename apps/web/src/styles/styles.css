@@ -406,6 +406,19 @@ a {
   font-size: var(--text-body-sm);
 }
 
+/* Chỉ dành cho trình đọc màn hình; nhãn người nói không hiện trong bố cục. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ---------- Điều hướng dưới ---------- */
 
 .app-nav {
@@ -979,13 +992,6 @@ select[aria-invalid='true']:focus-visible {
   }
 }
 
-.practice-topic {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -1179,23 +1185,16 @@ select[aria-invalid='true']:focus-visible {
 /* ---------- Ghi chú học tập ---------- */
 
 .session-note {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: var(--border-hairline);
-  border-radius: var(--radius-panel);
-  background: var(--color-sheet);
+  display: inline-flex;
 }
 
-.session-note-head {
+.note-head {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-.session-note-head h2 {
+.note-head h2 {
   font-size: var(--text-headline-sm);
   font-weight: 600;
 }
@@ -1430,35 +1429,248 @@ select[aria-invalid='true']:focus-visible {
 
 /* ---------- Luyện hội thoại ---------- */
 
-.practice {
+/* Khung màn luyện tập cao đúng phần còn lại của màn hình để header và bảng nhập đứng yên,
+ * chỉ vùng hội thoại ở giữa cuộn. */
+.app-shell-practice {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-main.app-main-practice {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  flex: 1;
   width: 100%;
-  max-width: var(--reading-width);
-  margin-inline: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.practice-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.practice {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
   min-width: 0;
+  min-height: 0;
 }
 
 .practice-head {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 2px;
+  padding: var(--space-2) var(--margin) 0;
+  min-width: 0;
+}
+
+.practice-meta {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+  line-height: 1.5;
 }
 
 .practice-head h1 {
   font-size: var(--text-headline);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
-.practice-actions {
+.practice-controls {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  min-width: 0;
+}
+
+.practice-controls-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.practice-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-icon);
+  height: var(--control-icon);
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-on-surface);
+  transition: background-color 160ms ease;
+}
+
+.practice-icon-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.practice-icon-button:hover:enabled {
+  background: var(--color-wash);
+}
+
+.practice-icon-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.practice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 9.5rem;
+  min-height: var(--control-chip);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--color-wash);
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
+  font-size: var(--text-label);
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.practice-chip svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.practice-chip:hover:enabled {
+  background: color-mix(in srgb, var(--color-wash) 70%, var(--color-line));
+}
+
+.practice-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.practice-controls .button {
+  flex: none;
+  padding-inline: var(--space-4);
+}
+
+.session-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.session-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  z-index: 35;
+  width: min(20rem, calc(100vw - 3rem));
+  max-height: 50vh;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: var(--border-hairline);
+  border-radius: var(--radius-panel-sm);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-panel);
+}
+
+.session-menu-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--control-primary);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--color-on-surface);
+  text-align: left;
+}
+
+.session-option:hover {
+  background: var(--color-wash);
+}
+
+.session-option[aria-current='true'] {
+  background: var(--color-wash);
+}
+
+.session-option-meta {
+  font-size: var(--text-label);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.session-option-title {
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Vùng hội thoại: chỉ phần này cuộn, header và bảng nhập giữ nguyên. */
+.practice-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-3) var(--margin) var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.practice-state {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.practice-state p {
+  margin: 0;
 }
 
 .practice-note {
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-2);
   color: var(--color-on-surface-variant);
-  font-size: var(--text-body-sm);
+  font-size: var(--text-caption);
+  line-height: 1.5;
 }
 
 .end-confirm,
@@ -1546,65 +1758,10 @@ select[aria-invalid='true']:focus-visible {
   color: var(--color-error);
 }
 
-.session-select {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-label);
-  letter-spacing: 0;
-}
-
-.select-wrap {
-  position: relative;
-  display: block;
-}
-
-.select-icon {
-  position: absolute;
-  top: 50%;
-  left: var(--space-3);
-  width: 1.05rem;
-  height: 1.05rem;
-  color: var(--color-on-surface-variant);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.select-wrap select {
-  padding-left: 2.4rem;
-  font-size: var(--text-body-sm);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.practice-status {
-  color: var(--color-on-surface-variant);
-  font-size: var(--text-body-sm);
-}
-
-.transcript-card {
-  min-height: 12rem;
-  padding: var(--space-3);
-  border: var(--border-hairline);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-}
-
-.transcript-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-6) var(--space-4);
-  color: var(--color-on-surface-variant);
-  font-size: var(--text-body-sm);
-  text-align: center;
-}
-
 .conversation-turns {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1613,96 +1770,207 @@ select[aria-invalid='true']:focus-visible {
 .turn {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
 }
 
-.bubble {
+/* Câu người học: bubble trắng, chữ 16; câu AI đọc bằng Source Serif 4 19. */
+.turn-user {
+  align-self: flex-end;
   max-width: min(100%, 34rem);
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: var(--border-hairline);
+  margin: 0 0 0 var(--space-7);
+  padding: 0.625rem 0.875rem;
   border-radius: var(--radius-bubble);
+  background: var(--color-sheet);
+  color: var(--color-on-surface);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.turn-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.turn-ai {
+  max-width: 40rem;
+  margin: 0;
+  color: var(--color-on-surface);
   font-family: var(--font-reading);
   font-size: var(--text-reading);
+  font-weight: 400;
   line-height: 1.6;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
-.bubble-user {
-  align-self: flex-end;
-  background: var(--color-wash);
-  color: var(--color-on-surface);
-}
-
-.bubble-ai {
-  align-self: flex-start;
-  background: var(--color-sheet);
-}
-
-.bubble-muted {
+.turn-status {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
+  max-width: 34rem;
   color: var(--color-on-surface-variant);
-  font-family: var(--font-body);
   font-size: var(--text-body-sm);
-  white-space: normal;
+  line-height: 1.5;
 }
 
-.bubble-label {
+.turn-status p {
+  margin: 0;
+}
+
+.speech-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 34rem;
+}
+
+.speech-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-primary);
+  height: var(--control-primary);
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-on-surface);
+  color: var(--color-on-primary);
+}
+
+.speech-play svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.speech-play:hover:enabled {
+  background: color-mix(in srgb, var(--color-on-surface) 85%, var(--color-sheet));
+}
+
+.speech-play:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.speech-waveform {
+  flex: 1;
+  min-width: 0;
+  height: 2rem;
+  color: var(--color-on-surface);
+}
+
+.speech-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-wash);
+}
+
+.speech-track-fill {
   display: block;
-  margin-bottom: var(--space-1);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-on-surface);
+  transition: width 160ms linear;
+}
+
+.speech-time {
+  flex: none;
   color: var(--color-on-surface-variant);
+  font-size: var(--text-label);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.speech-note {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+
+/* Bảng nhập dính đáy: nền trắng, bo góc trên, nằm ngay trên tab bar. */
+.practice-dock {
+  position: relative;
+  z-index: 21;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--margin) var(--space-4);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-dock);
+}
+
+.practice-dock .form-alert {
+  width: 100%;
+  margin: 0;
+}
+
+.dock-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-chip);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-on-surface);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-on-surface);
   font-family: var(--font-body);
   font-size: var(--text-caption);
   font-weight: 500;
   letter-spacing: 0;
-  line-height: 1.4;
+  white-space: nowrap;
 }
 
-.bubble-text {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+.dock-chip svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
 }
 
-.speech-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
+.dock-chip:hover {
+  background: var(--color-wash);
 }
 
-.speech-controls .form-alert {
-  flex-basis: 100%;
+.dock-chip-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--color-on-surface);
 }
 
-.conversation-hints {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-.conversation-hints > .button {
-  align-self: flex-start;
-}
-
-/* Bảng nổi để mở gợi ý không làm cụm dính đáy cao thêm và che nội dung phía trên. */
-.hint-popover {
+/* Popover của chip và ghi chú neo vào bảng nhập để không làm panel cao thêm. */
+.dock-popover {
   position: absolute;
-  right: 0;
+  right: var(--margin);
   bottom: calc(100% + var(--space-2));
-  left: 0;
-  z-index: 25;
+  left: var(--margin);
+  z-index: 35;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-height: min(45vh, 24rem);
-  padding: var(--space-3);
+  max-height: min(60vh, 26rem);
+  padding: var(--space-4);
   overflow-y: auto;
   border: var(--border-hairline);
   border-radius: var(--radius-panel);
@@ -1710,7 +1978,11 @@ select[aria-invalid='true']:focus-visible {
   box-shadow: var(--shadow-panel);
 }
 
-.hint-popover .button {
+.conversation-hints {
+  display: flex;
+}
+
+.conversation-hints .button {
   align-self: flex-start;
 }
 
@@ -1751,68 +2023,146 @@ select[aria-invalid='true']:focus-visible {
 
 .voice-recorder {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--border-hairline);
-  border-radius: var(--radius-panel);
-  background: var(--color-sheet);
-}
-
-/* Cụm ghi âm và nhập chữ dính đáy, luôn nằm trong tầm tay khi mở màn luyện tập.
- * z-index cao hơn header để bảng gợi ý nổi phía trên không bị cắt ở màn hình thấp. */
-.practice-dock {
-  position: sticky;
-  z-index: 21;
-  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
-  display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin-inline: calc(var(--margin) * -1);
-  padding: var(--space-2) var(--margin) var(--space-3);
-  border-top: var(--border-hairline);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-dock);
 }
 
-.record-button {
-  min-height: var(--control-primary);
-  border-radius: var(--radius-pill);
-  padding-inline: var(--space-4);
+.voice-idle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.voice-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-mic);
+  height: var(--control-mic);
+  flex: none;
+  border: 0;
+  border-radius: 50%;
   background: var(--color-accent-voice);
   color: var(--color-on-primary);
 }
 
-.record-button:hover:enabled {
+.voice-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.voice-button:hover:enabled {
   background: color-mix(in srgb, var(--color-accent-voice) 85%, var(--color-on-surface));
 }
 
-.recording-state {
-  flex-basis: 100%;
-  color: var(--color-on-surface);
-  font-size: var(--text-body-sm);
-  font-weight: 600;
+.voice-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.voice-recorder .form-alert {
+.voice-copy p {
+  margin: 0;
+}
+
+.voice-title {
+  margin: 0;
+  color: var(--color-on-surface);
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.voice-hint {
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+
+.voice-timer {
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-actions .voice-title {
   flex-basis: 100%;
 }
 
 .composer {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--border-hairline);
-  border-radius: var(--radius-panel);
-  background: var(--color-sheet);
+  gap: var(--space-1);
 }
 
-.composer label {
-  font-size: var(--text-label);
-  letter-spacing: 0;
+.composer-hint {
+  margin: 0;
   color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+
+.composer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.composer-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-primary);
+}
+
+.composer-send {
+  flex: none;
+  min-height: var(--control-compact);
+  padding-inline: var(--space-4);
+}
+
+.composer-count {
+  align-self: flex-end;
+  margin: 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1024px) {
+  .app-main.app-main-practice {
+    padding: 40px var(--gutter);
+  }
+
+  .practice {
+    max-width: var(--reading-width);
+    margin-inline: auto;
+  }
+
+  .practice-head {
+    padding: var(--space-2) 0 0;
+  }
+
+  .practice-body {
+    padding: var(--space-3) 0 var(--space-5);
+  }
+
+  .practice-dock {
+    margin-top: var(--space-2);
+    padding: var(--space-4) var(--space-5);
+    border: var(--border-hairline);
+    border-radius: var(--radius-panel);
+    box-shadow: none;
+  }
+
+  .dock-popover {
+    right: 0;
+    left: 0;
+  }
 }
 
 /* ---------- Chuyển động ---------- */
@@ -1854,10 +2204,6 @@ select[aria-invalid='true']:focus-visible {
 
   .nav-icon {
     width: 2.75rem;
-  }
-
-  .bubble {
-    padding: var(--space-2) var(--space-3);
   }
 
   .card {

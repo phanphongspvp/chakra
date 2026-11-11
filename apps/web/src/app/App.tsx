@@ -109,7 +109,7 @@ function AppContent() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={screen === 'practice' ? 'app-shell app-shell-practice' : 'app-shell'}>
       {notices}
       <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <div className="app-body">
@@ -118,7 +118,7 @@ function AppContent() {
         ) : (
           <AppHeader current={screen} username={session.session.user.username} />
         )}
-        <main id="main-content" ref={mainRef} className="app-main" tabIndex={-1}>
+        <main id="main-content" ref={mainRef} className={screen === 'practice' ? 'app-main app-main-practice' : 'app-main'} tabIndex={-1}>
           {screen === 'home' && (
             <HomeScreen
               username={session.session.user.username}
