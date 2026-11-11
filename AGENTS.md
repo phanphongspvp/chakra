@@ -10,7 +10,7 @@
 - GitHub issue là nơi lưu yêu cầu, trạng thái và kết quả công việc. Không tạo bản issue, báo cáo tiến độ hoặc bản nháp PR bằng Markdown cục bộ. Tài liệu sản phẩm/kiến trúc và hướng dẫn dùng lại vẫn được quản lý trong repo.
 - Trong quá trình làm, chỉ cập nhật issue/PR khi người dùng yêu cầu; giữ ghi chú kiểm chứng trong ngữ cảnh phiên và trao đổi tiến độ qua chat.
 - **Bước cuối bắt buộc:** cập nhật issue GitHub với kết quả hoặc trở ngại, liên kết tiêu chí nghiệm thu → file → bằng chứng kiểm chứng, phạm vi review, giới hạn và commit/PR nếu có. Giữ nguyên yêu cầu gốc; dùng lại mục/bình luận bàn giao phù hợp thay vì tạo trùng. Sau đó xác nhận cập nhật thành công rồi mới bàn giao qua chat. Không tự đóng issue hay coi review của AI là phê duyệt. Nếu GitHub lỗi, báo rõ bước này chưa thực hiện được; không ghi bàn giao hoàn tất. Chế độ chạy thử không ghi bên ngoài chỉ nêu nội dung dự kiến, không gửi cập nhật.
-- **Góp ý cho skill sau bàn giao:** nếu phiên có bằng chứng skill/quy tắc gây vướng (người dùng phải sửa hướng, agent phải quay lại, tình huống skill chưa nói tới), đề xuất tối đa 3 cải tiến qua chat, mỗi mục kèm bằng chứng. Chỉ tạo issue GitHub cho mục người dùng đồng ý rõ, sau khi tìm issue trùng. Không có vướng mắc thì bỏ qua; không tự sửa skill để áp dụng góp ý.
+- **Góp ý cho skill sau bàn giao:** nếu phiên có bằng chứng skill/quy tắc gây vướng (người dùng phải sửa hướng, agent phải quay lại, tình huống skill chưa nói tới), đề xuất tối đa 3 cải tiến qua chat, mỗi mục kèm bằng chứng. Soi theo: mất nhiều bước mới tìm ra file/thông tin; lỗi mà kiểm tra tự động bắt được (lỗi có khuôn cố định thì đề xuất thêm kiểm tra máy trước khi thêm quy tắc chữ); lệnh gọi công cụ tốn kém; câu hướng dẫn không làm đổi hành vi agent. Chỉ tạo issue GitHub cho mục người dùng đồng ý rõ, sau khi tìm issue trùng. Không có vướng mắc thì bỏ qua; không tự sửa skill để áp dụng góp ý.
 - Yêu cầu rõ “đến PR nháp” cho phép commit, push nhánh và tạo/cập nhật PR nháp trong phạm vi đó; giữ quyền đã cho trong phiên. Với yêu cầu chỉ triển khai, chuẩn bị và kiểm chứng trên máy trước khi hỏi quyền bàn giao GitHub. Các thao tác được bảo vệ vẫn theo mục Thẩm quyền và phạm vi.
 
 ## Ngôn ngữ làm việc
@@ -29,8 +29,8 @@ Các thuật ngữ thường dùng: **agent** là trợ lý AI; **skill** là h�
 ## Thẩm quyền và phạm vi
 
 1. Các quyết định đã duyệt trong blueprint (bản thiết kế tổng thể) là ràng buộc bắt buộc.
-2. Chỉ triển khai **công việc đang được chọn**. Trong M1-001, không làm trước đăng nhập/phân quyền, PostgreSQL, API giọng nói hoặc triển khai lên môi trường sử dụng thật.
-3. Khi thiếu chi tiết nhỏ, chọn cách đơn giản, dễ bảo trì nhất và ghi lại. Với thay đổi có ảnh hưởng lớn, đề xuất ADR (bản ghi quyết định kiến trúc); không tự sửa quyết định đã duyệt.
+2. Chỉ triển khai **công việc đang được chọn**.
+3. Khi thiếu chi tiết nhỏ, chọn cách đơn giản, dễ bảo trì nhất và ghi lại. Chỉ đề xuất ADR (bản ghi quyết định kiến trúc) khi quyết định đủ cả ba: khó đảo ngược, người đọc sau sẽ thắc mắc nếu thiếu bối cảnh, và có đánh đổi thật giữa các phương án; không tự sửa quyết định đã duyệt.
 4. Không gộp PR, triển khai hệ thống, thay đổi thanh toán, thay khóa bí mật hoặc thực hiện thao tác cơ sở dữ liệu có thể phá hủy dữ liệu khi chưa được người dùng cho phép rõ ràng.
 
 ## Quy ước kiến trúc
@@ -38,7 +38,7 @@ Các thuật ngữ thường dùng: **agent** là trợ lý AI; **skill** là h�
 - Bật chế độ kiểm tra chặt (`strict`) của TypeScript. Giữ hướng phụ thuộc giữa các tầng và gói trong workspace theo một chiều.
 - Web chỉ dùng hợp đồng dữ liệu chung, không nhập mã backend. API chỉ dùng hợp đồng chung, không nhập mã giao diện. Gói dùng chung phải hoạt động độc lập với nền tảng và không gây tác dụng phụ khi được nạp.
 - Ưu tiên khai báo rõ cấu trúc yêu cầu/phản hồi và kiểm tra dữ liệu tại ranh giới hệ thống; Zod là lựa chọn mặc định được đề xuất.
-- Đặt nghiệp vụ ngoài hàm xử lý HTTP. Việc gọi SDK của nhà cung cấp phải nằm sau lớp chuyển đổi riêng trong các issue sau.
+- Đặt nghiệp vụ ngoài hàm xử lý HTTP. Việc gọi SDK của nhà cung cấp phải nằm sau lớp chuyển đổi riêng.
 - Ưu tiên ít thư viện phụ thuộc và lỗi có thể quan sát được thay vì thêm khung trừu tượng phức tạp.
 - Không thêm hàng đợi, Redis, Kubernetes, cơ sở dữ liệu vector hoặc hệ thống nhiều agent chạy phối hợp trong sản phẩm khi chưa có quyết định riêng được duyệt.
 
@@ -53,7 +53,7 @@ Các thuật ngữ thường dùng: **agent** là trợ lý AI; **skill** là h�
 ## Kiểm thử và bàn giao
 
 - CI kiểm tra chất lượng PR chỉ chạy khi PR sẵn sàng review, gồm lúc chuyển sang `Ready for review` và các lần cập nhật commit sau đó; bỏ qua PR nháp.
-- Mỗi thay đổi cần được kiểm tra phù hợp với mức rủi ro. Với M1-001: kiểm thử đường dẫn kiểm tra hoạt động của API và kiểm tra kết nối web/API tối thiểu.
+- Mỗi thay đổi cần được kiểm tra phù hợp với mức rủi ro.
 - Kiểm thử không tự lặp lại: giá trị mong đợi là giá trị cụ thể, ví dụ tính tay hoặc giá trị trong đặc tả, không tính lại theo cách mã tính. Kiểm thử qua giao diện công khai của đối tượng; không mock thành phần nội bộ hay đọc thẳng cơ sở dữ liệu khi đã có API để gọi.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` phải chạy được từ thư mục gốc và cho kết quả đạt.
 - Với thay đổi giao diện, chạy thêm `pnpm check:ui` (axe-core + Playwright ở 320/390/1280) bên cạnh kiểm tra tay. Job CI `Rendered UI checks` đang ở giai đoạn 1 nên chưa chặn PR; lệnh chỉ quét màn hình công khai và không thay thế kiểm tra trạng thái lỗi/phục hồi.
