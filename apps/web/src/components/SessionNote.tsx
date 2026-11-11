@@ -9,13 +9,33 @@ type SessionNoteProps = {
   conversationId: string;
   note: ConversationNote | null;
   onChange: (note: ConversationNote | null) => void;
+  /** `page`: nút pill và bảng ghi chú trong luồng màn nhận xét; `dock`: chip neo vào bảng nhập. */
+  variant?: 'dock' | 'page';
 };
 
 const MAX_LENGTH = 2000;
 
+/** Nút mở ghi chú: chip ở bảng nhập hoặc pill trong màn nhận xét. */
+function NoteTrigger({ page, open, hasNote, onToggle }: { page: boolean; open: boolean; hasNote: boolean; onToggle: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button type="button" className={page ? 'button button-secondary button-compact' : 'dock-chip'}
+      aria-expanded={open} onClick={onToggle}>
+      <NoteIcon />
+      {page ? t('feedback.openNote') : t('note.chip')}
+      {hasNote && <span className="dock-chip-dot" aria-hidden="true" />}
+    </button>
+  );
+}
+
+function popoverClass(page: boolean) {
+  return `dock-popover note-popover${page ? ' note-popover-page' : ''}`;
+}
+
 /** Ghi chú học tập của một buổi: tạo, sửa và xóa; nội dung chỉ gửi qua API của dự án. */
-export function SessionNote({ conversationId, note, onChange }: SessionNoteProps) {
+export function SessionNote({ conversationId, note, onChange, variant = 'dock' }: SessionNoteProps) {
   const { t, formatDate } = useI18n();
+  const page = variant === 'page';
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note?.content ?? '');
@@ -95,15 +115,11 @@ export function SessionNote({ conversationId, note, onChange }: SessionNoteProps
   }
 
   return (
-    <section className="session-note">
-      <button type="button" className="dock-chip" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <NoteIcon />
-        {t('note.chip')}
-        {note && <span className="dock-chip-dot" aria-hidden="true" />}
-      </button>
+    <section className={`session-note${page ? ' session-note-page' : ''}`}>
+      <NoteTrigger page={page} open={open} hasNote={note !== null} onToggle={() => setOpen((value) => !value)} />
 
       {open && (
-        <div className="dock-popover note-popover" role="group" aria-labelledby="session-note-title">
+        <div className={popoverClass(page)} role="group" aria-labelledby="session-note-title">
           <div className="note-head">
             <p className="eyebrow">{t('note.eyebrow')}</p>
             <h2 id="session-note-title">{t('note.title')}</h2>

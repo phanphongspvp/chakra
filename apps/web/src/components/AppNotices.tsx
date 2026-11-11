@@ -4,16 +4,19 @@ import { useI18n } from '../i18n/useI18n';
 type AppNoticesProps = {
   online: boolean;
   updateAvailable: boolean;
+  /** Màn Luyện tập có băng ngoại tuyến riêng nên tắt thông báo chung để không lặp. */
+  showOffline?: boolean;
   onReload: () => void;
 };
 
 /** Thông báo toàn ứng dụng: đang ngoại tuyến hoặc đã có bản mới. */
-export function AppNotices({ online, updateAvailable, onReload }: AppNoticesProps) {
+export function AppNotices({ online, updateAvailable, showOffline = true, onReload }: AppNoticesProps) {
   const { t } = useI18n();
-  if (online && !updateAvailable) return null;
+  const offline = !online && showOffline;
+  if (!offline && !updateAvailable) return null;
   return (
     <div className="app-notices">
-      {!online && (
+      {offline && (
         <div className="app-notice app-notice-offline" role="status" aria-live="polite">
           <WifiOffIcon className="app-notice-icon" />
           <span className="app-notice-text">{t('pwa.offline')}</span>

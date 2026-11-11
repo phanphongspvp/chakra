@@ -1,15 +1,22 @@
-import { MicIcon } from './icons';
+import { MicIcon, WifiOffIcon } from './icons';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
 
-/** Cảnh báo của màn luyện tập: lỗi thao tác và tình trạng ngoại tuyến. */
-export function PracticeAlerts({ message, online }: { message: TranslationKey | null; online: boolean }) {
+/** Cảnh báo thao tác của màn luyện tập; tình trạng ngoại tuyến có băng riêng ở đầu màn. */
+export function PracticeAlerts({ message }: { message: TranslationKey | null }) {
+  const { t } = useI18n();
+  if (!message) return null;
+  return <p className="form-alert" role="alert">{t(message)}</p>;
+}
+
+/** Băng ngoại tuyến đầu màn: nêu rõ hội thoại vẫn đọc được nhưng chưa gửi được câu trả lời. */
+export function PracticeOfflineBanner() {
   const { t } = useI18n();
   return (
-    <>
-      {message && <p className="form-alert" role="alert">{t(message)}</p>}
-      {!online && message !== 'practice.offline' && <p className="form-alert" role="status">{t('practice.offline')}</p>}
-    </>
+    <div className="app-notice practice-offline" role="status" aria-live="polite">
+      <WifiOffIcon className="app-notice-icon" />
+      <span className="app-notice-text">{t('practice.offlineBanner')}</span>
+    </div>
   );
 }
 

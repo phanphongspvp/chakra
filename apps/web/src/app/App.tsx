@@ -18,6 +18,11 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { useI18n } from '../i18n/useI18n';
 import type { Screen } from './navigation';
 
+/** Màn Luyện tập có băng ngoại tuyến riêng; nơi khác dùng thông báo chung của ứng dụng. */
+function isPracticeVisible(checking: boolean, hasSession: boolean, screen: Screen) {
+  return !checking && hasSession && screen === 'practice';
+}
+
 export function App() {
   return (
     <I18nProvider>
@@ -38,7 +43,11 @@ function AppContent() {
   const mainRef = useRef<HTMLElement | null>(null);
   const shownScreen = useRef<Screen>(screen);
   const topics = useTopicSuggestion(!session.checking && session.session !== null);
-  const notices = <AppNotices online={online} updateAvailable={pwa.updateAvailable} onReload={pwa.applyUpdate} />;
+  const practiceVisible = isPracticeVisible(session.checking, session.session !== null, screen);
+  const notices = (
+    <AppNotices online={online} showOffline={!practiceVisible}
+      updateAvailable={pwa.updateAvailable} onReload={pwa.applyUpdate} />
+  );
 
   // Đổi màn hình bằng state nên trình duyệt không tự chuyển focus như khi mở trang mới.
   // Đưa focus vào vùng nội dung để bàn phím và trình đọc màn hình bắt đầu từ trang mới.

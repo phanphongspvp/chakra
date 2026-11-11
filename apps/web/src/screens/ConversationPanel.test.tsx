@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ConversationPanel } from './ConversationPanel';
-
 const id = '00000000-0000-4000-8000-000000000015';
 const turnId = '00000000-0000-4000-8000-000000000016';
 const topicId = 'ordering-coffee';
@@ -145,9 +144,12 @@ describe('hội thoại với AI', () => {
     await screen.findByText(/Sẵn sàng luyện tập/);
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
-    await screen.findByRole('alert');
-    fireEvent.click(screen.getByRole('button', { name: 'Thử lại cùng lượt' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Thử lại cùng lượt' }));
+    // Lỗi nằm ngay dưới nội dung vừa gõ; nội dung vẫn còn trong bản chép lời và ô nhập.
+    expect((await screen.findByRole('alert')).textContent).toContain('Chưa gửi được lượt này do lỗi kết nối');
+    expect(screen.getByText('Hoặc ghi âm lại bằng micro.')).toBeTruthy();
+    expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLInputElement).value).toBe('Hello!');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại lượt này' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại lượt này' }));
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(fetchMock.mock.calls[2]![1].body).toBe(fetchMock.mock.calls[3]![1].body);
     await act(async () => { finish(new Response()); });
@@ -160,8 +162,13 @@ describe('hội thoại với AI', () => {
       .mockResolvedValueOnce(response(turn));
     vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel newSessionTopicId={topicId} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Chuẩn bị thử lại' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Thử lại cùng lượt' }));
+    // Lượt failed đã lưu tự mở chế độ gửi lại cùng turnId, không tạo lượt mới.
+    const retry = await screen.findByRole('button', { name: 'Gửi lại lượt này' });
+    expect(screen.getByRole('alert').textContent).toContain('Chưa gửi được lượt này do lỗi kết nối');
+    expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLInputElement).value).toBe('Hello!');
+    // Ghi âm lại bằng micro vẫn dùng được trong lúc chờ gửi lại lượt văn bản.
+    expect((screen.getByRole('button', { name: 'Nhấn để nói' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(retry);
     expect(await screen.findByText('Hello! What do you like?')).toBeTruthy();
     expect(JSON.parse(fetchMock.mock.calls[2]![1].body)).toEqual({ turnId, input: 'Hello!' });
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
@@ -288,7 +295,7 @@ describe('hội thoại với AI', () => {
     expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
   });
 
-  it('kết thúc buổi sau xác nhận, hiện góp ý và ẩn ô nhập', async () => {
+  it('kết thúc buổi sau xác nhận, mở màn nhận xét riêng với đủ nội dung', async () => {
     const endedAt = '2026-11-08T10:00:00.000Z';
     const feedback = {
       status: 'done', reason: null, retryable: false,
@@ -305,13 +312,46 @@ describe('hội thoại với AI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kết thúc buổi' }));
     expect(screen.getByText(/Bạn có chắc muốn kết thúc buổi/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận kết thúc' }));
-    expect(await screen.findByText('Dùng thì quá khứ')).toBeTruthy();
+
+    expect(await screen.findByText('Nhận xét đã sẵn sàng')).toBeTruthy();
+    const feedbackTitle = screen.getByRole('heading', { name: 'Nhận xét buổi nói' });
+    // Hộp xác nhận vừa đóng: focus chuyển về tiêu đề của chế độ xem mới.
+    expect(document.activeElement).toBe(feedbackTitle);
+    expect(screen.getByText(/· Đã kết thúc$/)).toBeTruthy();
+    expect(screen.getByText('Điều nên luyện trước')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dùng thì quá khứ' })).toBeTruthy();
     expect(screen.getByText('Hành động đã xong cần thì quá khứ.')).toBeTruthy();
+    expect(screen.getByText('Câu đúng để thử lại')).toBeTruthy();
     expect(screen.getByText('I went home.')).toBeTruthy();
-    expect(screen.getByText(/Buổi đã kết thúc/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Xem lại hội thoại' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ghi chú của buổi' })).toBeTruthy();
+    // Màn nhận xét là chế độ xem riêng: bản chép lời và ô nhập không hiện cùng lúc.
+    expect(screen.queryByText('Hello! What do you like?')).toBeNull();
     expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
     expect(fetchMock.mock.calls[2]![0]).toBe(`/api/conversations/${id}/end`);
     expect(fetchMock.mock.calls[2]![1].body).toBe('{}');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xem lại hội thoại' }));
+    expect(screen.getByText('Hello! What do you like?')).toBeTruthy();
+    const back = screen.getByRole('button', { name: 'Xem nhận xét' });
+    expect(document.activeElement).toBe(back);
+    fireEvent.click(back);
+    expect(screen.getByText('Nhận xét đã sẵn sàng')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Nhận xét buổi nói' }));
+  });
+
+  it('mở ghi chú của buổi từ màn nhận xét', async () => {
+    const endedAt = '2026-11-08T10:00:00.000Z';
+    const feedback = {
+      status: 'done', reason: null, retryable: false,
+      priority: 'Nói rõ hơn', explanation: 'Giải thích.', example: 'Please.',
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback, turns: [turn], note: { content: 'Old note', createdAt: endedAt, updatedAt: endedAt } })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ghi chú của buổi' }));
+    expect(screen.getByText('Ghi chú của buổi này')).toBeTruthy();
+    expect(screen.getByText('Old note')).toBeTruthy();
   });
 
   it('hủy xác nhận kết thúc thì không gọi máy chủ', async () => {
@@ -339,65 +379,102 @@ describe('hội thoại với AI', () => {
     await screen.findByText('Hello! What do you like?');
     fireEvent.click(screen.getByRole('button', { name: 'Kết thúc buổi' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận kết thúc' }));
-    expect(await screen.findByRole('button', { name: 'Thử lại góp ý' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Thử lại góp ý' }));
-    expect(await screen.findByText('Sửa thì')).toBeTruthy();
+    expect(await screen.findByText('Chưa tạo được nhận xét')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('Nhận xét đã sẵn sàng')).toBeTruthy();
+    expect(screen.getByText('Sửa thì')).toBeTruthy();
     expect(screen.getByText('Fixed sentence.')).toBeTruthy();
     expect(fetchMock.mock.calls[3]![0]).toBe(`/api/conversations/${id}/feedback/retry`);
   });
 
-  it('góp ý unknown không cho thử lại', async () => {
+  it('góp ý failed không retryable thì không có nút thử lại', async () => {
     const endedAt = '2026-11-08T10:00:00.000Z';
-    const unknown = { status: 'unknown', reason: 'timeout', retryable: false, priority: null, explanation: null, example: null };
+    const empty = { status: 'failed', reason: 'empty', retryable: false, priority: null, explanation: null, example: null };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
-      .mockResolvedValueOnce(response({ id, endedAt, feedback: unknown })));
+      .mockResolvedValueOnce(response({ id, endedAt, feedback: empty })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
     await screen.findByText('Hello! What do you like?');
     fireEvent.click(screen.getByRole('button', { name: 'Kết thúc buổi' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận kết thúc' }));
-    expect(await screen.findByText(/không tự thử lại/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Thử lại góp ý' })).toBeNull();
+    expect(await screen.findByText('Chưa tạo được nhận xét')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
   });
 
-  it('mở lại buổi đã kết thúc thì hiện góp ý đã lưu và chỉ để xem', async () => {
+  it('góp ý unknown chỉ cho tải lại kiểm tra, không tự thử lại', async () => {
+    const endedAt = '2026-11-08T10:00:00.000Z';
+    const unknown = { status: 'unknown', reason: 'timeout', retryable: false, priority: null, explanation: null, example: null };
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
+      .mockResolvedValueOnce(response({ id, endedAt, feedback: unknown }))
+      .mockResolvedValueOnce(response({ id, endedAt, feedback: unknown }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByText('Hello! What do you like?');
+    fireEvent.click(screen.getByRole('button', { name: 'Kết thúc buổi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận kết thúc' }));
+    expect(await screen.findByText('Chưa rõ kết quả')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại để kiểm tra' }));
+    // Kiểm tra lại chỉ gọi end idempotent, không gọi endpoint retry gây phí hai lần.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    expect(fetchMock.mock.calls[3]![0]).toBe(`/api/conversations/${id}/end`);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/feedback/retry'))).toBe(false);
+  });
+
+  it('mở lại buổi đã kết thúc thì hiện nhận xét đã lưu và chỉ để xem', async () => {
     const endedAt = '2026-11-08T10:00:00.000Z';
     const feedback = { status: 'done', reason: null, retryable: false, priority: 'Góp ý đã lưu', explanation: 'Giải thích.', example: 'Example.' };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, endedAt, feedback, turns: [turn] })));
     render(<ConversationPanel newSessionTopicId={topicId} />);
     expect(await screen.findByText('Góp ý đã lưu')).toBeTruthy();
-    expect(screen.getByText(/Buổi đã kết thúc/)).toBeTruthy();
+    expect(screen.getByText(/· Đã kết thúc$/)).toBeTruthy();
     expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem lại hội thoại' }));
     expect(screen.getByText('Hello! What do you like?')).toBeTruthy();
   });
 
-  it('lỗi mạng khi kết thúc giữ bản chép lời và báo rõ', async () => {
+  it('buổi đã kết thúc chỉ để đọc, không hiện nút chuẩn bị gửi lại', async () => {
+    const endedAt = '2026-11-08T10:00:00.000Z';
+    const feedback = { status: 'done', reason: null, retryable: false, priority: 'Ưu tiên', explanation: 'Giải thích.', example: 'Example.' };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback, turns: [{ ...turn, status: 'transcribed', answer: null }] })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem lại hội thoại' }));
+    expect(screen.getByText('Đã chép lời, chưa có câu trả lời.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Chuẩn bị thử lại' })).toBeNull();
+    expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
+  });
+
+  it('lỗi mạng khi kết thúc vẫn giữ bản chép lời và cho thử lại', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
-      .mockRejectedValueOnce(new TypeError('network')));
+      .mockRejectedValueOnce(new TypeError('network'));
+    vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel newSessionTopicId={topicId} />);
     await screen.findByText('Hello! What do you like?');
     fireEvent.click(screen.getByRole('button', { name: 'Kết thúc buổi' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận kết thúc' }));
     expect(await screen.findByText(/Không xác nhận được việc kết thúc/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeTruthy();
+    expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem lại hội thoại' }));
     expect(screen.getByText('Hello! What do you like?')).toBeTruthy();
-    expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
   });
 
-  it('góp ý pending sau reload có nút kiểm tra lại và chuyển unknown', async () => {
+  it('góp ý pending sau reload hiện trạng thái đang tạo, không gọi lại máy chủ', async () => {
     const endedAt = '2026-11-08T10:00:00.000Z';
     const pending = { status: 'pending', reason: null, retryable: false, priority: null, explanation: null, example: null };
-    const unknown = { status: 'unknown', reason: 'timeout', retryable: false, priority: null, explanation: null, example: null };
     const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
-      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback: pending, turns: [turn] }))
-      .mockResolvedValueOnce(response({ id, endedAt, feedback: unknown }));
+      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback: pending, turns: [turn] }));
     vi.stubGlobal('fetch', fetchMock);
     render(<ConversationPanel newSessionTopicId={topicId} />);
-    expect(await screen.findByText('Đang tạo góp ý…')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra lại góp ý' }));
-    expect(await screen.findByText(/không tự thử lại/)).toBeTruthy();
-    expect(fetchMock.mock.calls[2]![0]).toBe(`/api/conversations/${id}/end`);
+    expect(await screen.findByText('Đang tạo nhận xét…')).toBeTruthy();
+    expect(screen.getByText(/Thường mất vài chục giây/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tải lại để kiểm tra' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('khóa tạo buổi, đổi buổi, tải lại và kết thúc khi đang gửi lượt', async () => {
