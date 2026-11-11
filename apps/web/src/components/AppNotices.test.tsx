@@ -36,4 +36,15 @@ describe('thông báo toàn ứng dụng', () => {
 
     expect(screen.queryByRole('status')).toBeNull();
   });
+
+  it('màn Luyện tập tự báo ngoại tuyến nên tắt thông báo chung, vẫn giữ báo bản mới', () => {
+    const { rerender } = render(
+      <I18nProvider><AppNotices online={false} showOffline={false} updateAvailable={false} onReload={vi.fn()} /></I18nProvider>,
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+
+    rerender(<I18nProvider><AppNotices online={false} showOffline={false} updateAvailable onReload={vi.fn()} /></I18nProvider>);
+    expect(screen.getByText('Có bản mới của ứng dụng.')).toBeTruthy();
+    expect(screen.queryByText(/Bạn đang ngoại tuyến/)).toBeNull();
+  });
 });

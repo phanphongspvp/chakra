@@ -169,3 +169,32 @@ export function NoteIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+/** Cảnh báo cho lỗi gửi lượt, micro bị chặn và nhận xét thất bại/chưa rõ. */
+export function WarningIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v6M12 16.5h.01" />
+    </svg>
+  );
+}
+
+export function CheckCircleIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12.5l3 3 5-6" />
+    </svg>
+  );
+}
+
+/** Vòng xoay trạng thái đang xử lý; tắt chuyển động qua `prefers-reduced-motion`. */
+export function SpinnerIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="9" opacity="0.25" />
+      <path d="M21 12a9 9 0 0 0-9-9" />
+    </svg>
+  );
+}

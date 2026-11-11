@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Turn } from '@companion/shared';
 import { AudioWaveform } from './AudioWaveform';
-import { MicIcon, PlayIcon, RetryIcon, StopIcon } from './icons';
+import { MicIcon, PlayIcon, RetryIcon, StopIcon, WarningIcon } from './icons';
 import { formatDuration } from '../lib/format';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
@@ -23,13 +23,22 @@ type ConversationTranscriptProps = {
   /** Tiến trình phát của lượt đang phát, 0–1. */
   speechProgress: number;
   speechLabel: (turnId: string) => string;
+  /** Lỗi của lượt đang chờ gửi lại; nằm ngay dưới nội dung người dùng. */
+  sendError: TranslationKey | null;
+  /** Lượt chưa có trên máy chủ (lỗi mạng) để vẫn hiện nội dung và lỗi dưới nó. */
+  pendingTurn: { turnId: string; input: string } | null;
+  /** Bản ghi đang tải lên với số giây thật của bản ghi. */
+  uploadingSeconds: number | null;
+  /** Buổi đã kết thúc: chỉ đọc, không hiện nút chuẩn bị gửi lại. */
+  locked: boolean;
   onPlay: (turnId: string) => void;
   onPrepareRetry: (turn: Turn) => void;
 };
 
-/** Nội dung hội thoại đã lưu cùng hàng phát giọng nói và nút thử lại. */
+/** Nội dung hội thoại đã lưu cùng hàng phát giọng nói, lỗi gửi lượt và nút thử lại. */
 export function ConversationTranscript({
-  turns, busy, pending, audioBusy, recording, speech, speechError, speechMeta, speechProgress, speechLabel, onPlay, onPrepareRetry,
+  turns, busy, pending, audioBusy, recording, speech, speechError, speechMeta, speechProgress, speechLabel,
+  sendError, pendingTurn, uploadingSeconds, locked, onPlay, onPrepareRetry,
 }: ConversationTranscriptProps) {
   const { t } = useI18n();
   const end = useRef<HTMLDivElement>(null);
@@ -37,9 +46,9 @@ export function ConversationTranscript({
   useEffect(() => {
     // Đưa lượt mới vào vùng nhìn sau khi AI trả lời; không đụng tới layout khi không có phần tử.
     end.current?.scrollIntoView?.({ block: 'end' });
-  }, [turns.length]);
+  }, [turns.length, pendingTurn !== null, uploadingSeconds !== null, sendError !== null]);
 
-  if (turns.length === 0) {
+  if (turns.length === 0 && !pendingTurn && uploadingSeconds === null) {
     return (
       <div className="practice-state">
         <span className="empty-icon-wrap"><MicIcon /></span>
@@ -57,15 +66,32 @@ export function ConversationTranscript({
           </p>
           <TurnContent turn={turn} busy={busy} pending={pending} audioBusy={audioBusy} recording={recording}
             speech={speech} speechError={speechError} speechMeta={speechMeta} speechProgress={speechProgress}
-            speechLabel={speechLabel} onPlay={onPlay} onPrepareRetry={onPrepareRetry} />
+            speechLabel={speechLabel} sendError={sendError} locked={locked} onPlay={onPlay} onPrepareRetry={onPrepareRetry} />
         </li>)}
+
+        {uploadingSeconds !== null && (
+          <li className="turn">
+            <p className="turn-user turn-user-pending">
+              {t('practice.uploadingBubble', { duration: formatDuration(uploadingSeconds) })}
+            </p>
+          </li>
+        )}
+
+        {pendingTurn && (
+          <li className="turn">
+            <p className="turn-user" lang="en">
+              <span className="sr-only">{t('practice.you')} </span>{pendingTurn.input}
+            </p>
+            {sendError && <TurnFailure messageKey={sendError} />}
+          </li>
+        )}
       </ol>
       <div ref={end} />
     </>
   );
 }
 
-type TurnContentProps = Omit<ConversationTranscriptProps, 'turns'> & { turn: Turn };
+type TurnContentProps = Omit<ConversationTranscriptProps, 'turns' | 'pendingTurn' | 'uploadingSeconds'> & { turn: Turn };
 
 function waveformLabel(meta: SpeechMeta | undefined, t: ReturnType<typeof useI18n>['t']) {
   if (meta?.duration == null) return t('practice.waveformUnknown');
@@ -103,25 +129,31 @@ function RepliedTurn({
   );
 }
 
-const STATUS_MESSAGES: Record<Turn['status'], TranslationKey | null> = {
-  replied: null,
-  failed: 'practice.failed',
-  transcribed: 'practice.transcribed',
-  unknown: 'practice.unknown',
-};
-
-function StatusTurn({ turn, busy, pending, audioBusy, recording, onPrepareRetry }: TurnContentProps) {
+/** Lỗi gửi lượt nằm ngay dưới nội dung: icon cảnh báo đỏ và câu giải thích. */
+function TurnFailure({ messageKey }: { messageKey: TranslationKey }) {
   const { t } = useI18n();
-  const message = t(STATUS_MESSAGES[turn.status] ?? 'practice.unknown');
-  if (turn.status === 'unknown') return <p className="turn-status">{message}</p>;
+  return (
+    <div className="turn-failure" role="alert">
+      <WarningIcon className="turn-failure-icon" />
+      <p>{t(messageKey)}</p>
+    </div>
+  );
+}
+
+function StatusTurn({ turn, busy, pending, audioBusy, recording, sendError, locked, onPrepareRetry }: TurnContentProps) {
+  const { t } = useI18n();
+  if (turn.status === 'unknown') return <p className="turn-status">{t('practice.unknown')}</p>;
+  if (turn.status === 'failed') return <TurnFailure messageKey={sendError ?? 'practice.sendFailed'} />;
   return (
     <div className="turn-status">
-      <p>{message}</p>
-      <button type="button" className="button button-secondary button-compact" disabled={busy || !!pending || audioBusy || !!recording}
-        onClick={() => onPrepareRetry(turn)}>
-        <RetryIcon />
-        {t('practice.prepareRetry')}
-      </button>
+      <p>{t('practice.transcribed')}</p>
+      {!locked && (
+        <button type="button" className="button button-secondary button-compact" disabled={busy || !!pending || audioBusy || !!recording}
+          onClick={() => onPrepareRetry(turn)}>
+          <RetryIcon />
+          {t('practice.prepareRetry')}
+        </button>
+      )}
     </div>
   );
 }

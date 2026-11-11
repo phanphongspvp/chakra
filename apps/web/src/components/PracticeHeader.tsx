@@ -24,6 +24,8 @@ type PracticeHeaderProps = {
   sessions: Array<ConversationListItem & { number: number }>;
   conversation: Conversation | null;
   status: string;
+  /** `feedback`: chế độ xem nhận xét cuối buổi, chỉ có meta và tiêu đề. */
+  mode: 'practice' | 'feedback';
   busy: boolean;
   audioBusy: boolean;
   pending: boolean;
@@ -42,43 +44,48 @@ type PracticeHeaderProps = {
 /**
  * Đầu màn luyện tập: dòng meta Buổi · ngày · trạng thái, tiêu đề chủ đề thật của buổi,
  * chip chọn buổi và các nút tạo buổi, tải lại, kết thúc. Phần này không cuộn cùng hội thoại.
+ * Ở chế độ nhận xét, đầu màn chỉ còn meta và tiêu đề màn nhận xét.
  */
 export function PracticeHeader({
-  sessions, conversation, status, busy, audioBusy, pending, recording, ended, ending, topicReady,
+  sessions, conversation, status, mode, busy, audioBusy, pending, recording, ended, ending, topicReady,
   onCreate, onReload, onOpenSession, onEnd,
 }: PracticeHeaderProps) {
   const { t, formatDay } = useI18n();
   const anyActionBusy = actionsBusy(busy, pending, recording, audioBusy, ending);
   const number = conversation ? sessions.find((session) => session.id === conversation.id)?.number : undefined;
-  const title = topicTitle(conversation, t('practice.title'), t);
+  const feedback = mode === 'feedback';
+  const title = feedback ? t('feedback.screenTitle') : topicTitle(conversation, t('practice.title'), t);
   return (
     <header className="practice-head">
       <p className="practice-meta" role="status" aria-live="polite">
         {metaLine(conversation, number, status, formatDay, t)}
       </p>
-      <h1 id="conversation-title" lang={conversation ? 'en' : undefined}>{title}</h1>
+      <h1 id="conversation-title" lang={conversation && !feedback ? 'en' : undefined}
+        tabIndex={feedback ? -1 : undefined}>{title}</h1>
 
-      <div className="practice-controls">
-        <SessionPicker sessions={sessions} currentId={conversation?.id ?? null} currentNumber={number ?? null}
-          disabled={anyActionBusy} onOpenSession={onOpenSession} />
+      {!feedback && (
+        <div className="practice-controls">
+          <SessionPicker sessions={sessions} currentId={conversation?.id ?? null} currentNumber={number ?? null}
+            disabled={anyActionBusy} onOpenSession={onOpenSession} />
 
-        <div className="practice-controls-actions">
-          <button type="button" className="practice-icon-button" aria-label={t('practice.new')}
-            disabled={anyActionBusy || !topicReady} onClick={onCreate}>
-            <PlusIcon />
-          </button>
-          <button type="button" className="practice-icon-button" aria-label={t('practice.reload')}
-            disabled={anyActionBusy} onClick={onReload}>
-            <RetryIcon />
-          </button>
-          {conversation !== null && !ended && (
-            <button type="button" className="button button-secondary button-compact" aria-label={t('practice.end')}
-              disabled={anyActionBusy} onClick={onEnd}>
-              {t('practice.endShort')}
+          <div className="practice-controls-actions">
+            <button type="button" className="practice-icon-button" aria-label={t('practice.new')}
+              disabled={anyActionBusy || !topicReady} onClick={onCreate}>
+              <PlusIcon />
             </button>
-          )}
+            <button type="button" className="practice-icon-button" aria-label={t('practice.reload')}
+              disabled={anyActionBusy} onClick={onReload}>
+              <RetryIcon />
+            </button>
+            {conversation !== null && !ended && (
+              <button type="button" className="button button-secondary button-compact" aria-label={t('practice.end')}
+                disabled={anyActionBusy} onClick={onEnd}>
+                {t('practice.endShort')}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </header>
   );
 }

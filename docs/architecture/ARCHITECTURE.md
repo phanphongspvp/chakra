@@ -94,6 +94,19 @@ Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `docs/
 
 Hai chip **Gợi ý** và **Ghi chú** mở popover neo trên bảng nhập nên panel không cao thêm; gợi ý vẫn chỉ là trạng thái cục bộ và ghi chú giữ nguyên API `PUT`/`DELETE`. Ô nhập giới hạn hiển thị 1000 ký tự (nhỏ hơn giới hạn 2000 của `sendTurnSchema`) và giữ nguyên lượt gửi, chống trùng và xử lý lỗi. Bố cục ba cột desktop thuộc issue riêng.
 
+## Trạng thái luyện tập và nhận xét cuối buổi — CHAKRA-93
+
+Màn Luyện tập chỉ hiện **một** trạng thái tại một thời điểm; không đổi API hội thoại, STT/TTS hay logic chống trùng.
+
+- **Ngoại tuyến:** băng đầu màn có icon và câu `Bạn đang offline…`; meta ghi `Đang offline`; cụm ghi âm chuyển sang `Ghi âm đang tắt`; ô gõ và nút gửi bị khóa nhưng nội dung cũ vẫn đọc được. Có mạng lại thì bỏ băng và mở điều khiển, không tự gửi. Thông báo ngoại tuyến toàn ứng dụng tắt riêng trên màn Luyện tập để không lặp.
+- **Gửi lượt thất bại:** lỗi nằm ngay dưới nội dung người dùng trong bản chép lời; bảng nhập chuyển sang nút **Gửi lại lượt này** và ghi chú `Hoặc ghi âm lại bằng micro.` Lượt `failed` đã lưu tự mở chế độ gửi lại đúng `turnId` cũ; micro vẫn dùng được để ghi lượt mới. Lỗi quota hiện thông điệp riêng, `unknown` vẫn không gửi lại cùng ID.
+- **Đang tải bản ghi:** spinner, `Đang tải bản ghi lên…`, `Bước 1/2…`, nút **Hủy** abort request và câu nhắc ô gõ/nút ghi âm tạm tắt.
+- **Micro bị chặn:** thẻ viền đỏ `Chưa dùng được micro.` kèm hướng dẫn theo `denied`/`missing`/`unsupported`/`failed` và nút **Thử lại**; ô gõ và nút gửi vẫn hoạt động.
+- **Nhận xét cuối buổi:** khi buổi đã kết thúc (hoặc vừa bấm kết thúc), màn chuyển sang chế độ xem riêng với tiêu đề `Nhận xét buổi nói`, meta `Đã kết thúc`, không còn bảng nhập. Trạng thái `done` hiện `Nhận xét đã sẵn sàng`, mục **Điều nên luyện trước**, câu ví dụ bằng Source Serif 4, nút **Xem lại hội thoại** và **Ghi chú của buổi**; câu ví dụ chỉ hiện chữ vì API phát âm chưa thuộc phạm vi. `pending` có spinner và hướng dẫn xem trong Lịch sử; `failed` chỉ cho **Thử lại** khi `retryable`; `unknown` chỉ cho **Tải lại để kiểm tra** và không tự gọi lại endpoint gây phí. Nút kiểm tra dùng lại `end` idempotent, không tạo nhận xét thứ hai.
+
+`PracticeBody`, `PracticeDock`, `PracticeFeedback` và `useSpeechPlayback` tách khỏi `ConversationPanel` để mỗi phần giữ một trách nhiệm; đổi buổi vẫn xóa âm thanh đã tải và giữ bản nháp như trước.
+
+
 ## PWA cài được trên điện thoại — CHAKRA-39
 `apps/web/public/manifest.webmanifest` khai báo tên, `start_url`, `display: standalone`, màu nền Warm Paper và biểu tượng 192/512 kèm bản maskable; `index.html` thêm manifest, biểu tượng Apple và meta cho iOS. Service worker nguồn ở `apps/web/public/sw.js`; khi build, plugin trong `apps/web/vite.config.ts` chép danh sách precache cùng mã phiên bản vào `dist/sw.js` để mỗi bản có cache riêng và dọn cache cũ khi kích hoạt.
 
