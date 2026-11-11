@@ -18,10 +18,11 @@ function renderLogin() {
 }
 
 function DateProbe() {
-  const { formatDate, setLanguage } = useI18n();
+  const { formatDate, formatDay, setLanguage } = useI18n();
   return (
     <>
       <span data-testid="date">{formatDate('2026-10-21T00:00:00.000Z')}</span>
+      <span data-testid="day">{formatDay('2026-10-21T00:00:00.000Z')}</span>
       <button type="button" onClick={() => setLanguage('en')}>change</button>
     </>
   );
@@ -91,10 +92,13 @@ describe('i18n song ngữ', () => {
     );
     const date = screen.getByTestId('date');
     expect(date.textContent).toContain('thg 10');
+    const day = screen.getByTestId('day');
+    expect(day.textContent).toBe('21 thg 10');
 
     fireEvent.click(screen.getByRole('button', { name: 'change' }));
 
     expect(date.textContent).toContain('Oct');
+    expect(day.textContent).toBe('Oct 21');
   });
 
   it('dịch thông báo lỗi đăng nhập theo ngôn ngữ đã chọn', async () => {

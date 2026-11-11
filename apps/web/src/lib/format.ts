@@ -13,3 +13,14 @@ export function formatSessionDate(value: string, language: Language) {
     timeStyle: 'short',
   }).format(new Date(value));
 }
+
+/**
+ * Ngày ngắn cho danh sách buổi gần đây của Trang chủ: "8 thg 11" / "Nov 8".
+ * Chỉ dùng ngày tạo buổi; không đổi định dạng đầy đủ ở Lịch sử.
+ */
+export function formatSessionDay(value: string, language: Language) {
+  return new Intl.DateTimeFormat(localeByLanguage[language], {
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(value));
+}

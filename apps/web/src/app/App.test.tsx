@@ -64,7 +64,7 @@ describe('khung ứng dụng', () => {
     render(<App />);
 
     expect(screen.getByRole('status').textContent).toBe('Đang kiểm tra phiên…');
-    expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
+    expect(await screen.findByText('Chào learner_a')).toBeTruthy();
 
     expect(screen.getByRole('banner').textContent).toContain('Trang chủ');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
@@ -78,7 +78,7 @@ describe('khung ứng dụng', () => {
     stubDesktop();
     stubApi();
     const { container } = render(<App />);
-    await screen.findByText('Chào, learner_a.');
+    await screen.findByText('Chào learner_a');
 
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     const rail = nav.closest('aside');
@@ -95,7 +95,7 @@ describe('khung ứng dụng', () => {
   it('chuyển giữa Lịch sử, Luyện nói và Hồ sơ mà không mất phiên', async () => {
     stubApi();
     render(<App />);
-    await screen.findByText('Chào, learner_a.');
+    await screen.findByText('Chào learner_a');
 
     fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
     expect(await screen.findByText('Buổi luyện đã qua')).toBeTruthy();
@@ -115,7 +115,7 @@ describe('khung ứng dụng', () => {
   it('chuyển focus tới nội dung chính khi đổi trang qua BottomNav', async () => {
     stubApi();
     render(<App />);
-    await screen.findByText('Chào, learner_a.');
+    await screen.findByText('Chào learner_a');
     const main = screen.getByRole('main');
     // Tải trang lần đầu không được cướp focus.
     expect(document.activeElement).toBe(document.body);
@@ -150,7 +150,7 @@ describe('khung ứng dụng', () => {
       },
     });
     render(<App />);
-    await screen.findByText('Chào, learner_a.');
+    await screen.findByText('Chào learner_a');
 
     fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
     const openButton = await screen.findByRole('button', { name: 'Mở buổi luyện' });
@@ -164,7 +164,7 @@ describe('khung ứng dụng', () => {
   it('giữ nguyên màn hình đang mở khi kiểm tra lại phiên', async () => {
     const fetchMock = stubApi();
     render(<App />);
-    await screen.findByText('Chào, learner_a.');
+    await screen.findByText('Chào learner_a');
     fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
     await screen.findByText('Tài khoản của bạn');
 
@@ -195,7 +195,7 @@ describe('khung ứng dụng', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
-    await screen.findByText('Chào, learner_a.');
+    await screen.findByText('Chào learner_a');
     fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
     await screen.findByText('Tài khoản của bạn');
 
@@ -214,7 +214,7 @@ describe('khung ứng dụng', () => {
   it('đăng xuất trở về màn hình đăng nhập và xóa điều hướng', async () => {
     const fetchMock = stubApi();
     render(<App />);
-    await screen.findByText('Chào, learner_a.');
+    await screen.findByText('Chào learner_a');
 
     fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
@@ -233,7 +233,7 @@ describe('khung ứng dụng', () => {
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'fake-testing-password-only-123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
+    expect(await screen.findByText('Chào learner_a')).toBeTruthy();
   });
 
   it('mở đúng buổi cũ từ Lịch sử sang màn hình Luyện nói', async () => {
@@ -253,7 +253,7 @@ describe('khung ứng dụng', () => {
       },
     });
     render(<App />);
-    await screen.findByText('Chào, learner_a.');
+    await screen.findByText('Chào learner_a');
 
     fireEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Mở buổi luyện' }));
@@ -265,7 +265,7 @@ describe('khung ứng dụng', () => {
   it('chặn tạo buổi mới khi chưa tải được chủ đề hôm nay', async () => {
     stubApi({ topics: false });
     render(<App />);
-    await screen.findByText('Chào, learner_a.');
+    await screen.findByText('Chào learner_a');
 
     fireEvent.click(screen.getByRole('button', { name: 'Luyện nói' }));
     const start = await screen.findByRole('button', { name: 'Buổi mới' });
@@ -281,7 +281,7 @@ describe('khung ứng dụng', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đổi chủ đề' }));
     expect(await screen.findByText('Travel plans')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu buổi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu buổi nói' }));
     expect(await screen.findByText('Luyện hội thoại')).toBeTruthy();
 
     const post = fetchMock.mock.calls.find(([url, init]) =>
@@ -295,7 +295,7 @@ describe('khung ứng dụng', () => {
     render(<App />);
 
     expect(await screen.findByText(/Bạn đang ngoại tuyến\. Hội thoại và dữ liệu đã tải vẫn đọc được/)).toBeTruthy();
-    expect(await screen.findByText('Chào, learner_a.')).toBeTruthy();
+    expect(await screen.findByText('Chào learner_a')).toBeTruthy();
   });
 });
 

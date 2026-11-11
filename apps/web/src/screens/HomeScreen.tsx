@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { Topic } from '@companion/shared';
-import { ArrowRightIcon, HistoryIcon } from '../components/icons';
 import { SessionTopic } from '../components/SessionTopic';
 import { TodayTopicCard } from '../components/TodayTopicCard';
 import { useConversationList } from '../hooks/useConversationList';
@@ -17,7 +16,7 @@ type HomeScreenProps = {
 };
 
 export function HomeScreen({ username, topic, topicState, onRotateTopic, onReloadTopic, onStartPractice, onOpenSession }: HomeScreenProps) {
-  const { t, formatDate } = useI18n();
+  const { t, formatDay } = useI18n();
   const { items, total, state, reload } = useConversationList({ limit: 3 });
   const [starting, setStarting] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
@@ -36,64 +35,67 @@ export function HomeScreen({ username, topic, topicState, onRotateTopic, onReloa
   }
 
   return (
-    <div className="screen">
-      <section className="screen-heading">
-        <p className="eyebrow">{t('home.eyebrow')}</p>
-        <h1>{t('home.greeting', { name: username })}</h1>
-        <p className="lede">{t('home.lede')}</p>
-      </section>
+    <div className="screen home-screen">
+      <div className="home-layout">
+        <section className="home-main" aria-labelledby="home-title">
+          <h1 className="home-title" id="home-title">{t('home.greeting', { name: username })}</h1>
+          <p className="home-lede">{t('home.lede')}</p>
+          <TodayTopicCard topic={topic} state={topicState} starting={starting} startFailed={startFailed}
+            onStart={() => { void start(); }} onChange={onRotateTopic} onReload={onReloadTopic} />
+        </section>
 
-      <TodayTopicCard topic={topic} state={topicState} starting={starting} startFailed={startFailed}
-        onStart={() => { void start(); }} onChange={onRotateTopic} onReload={onReloadTopic} />
+        <section className="home-recent" aria-labelledby="recent-title">
+          <div className="home-recent-head">
+            <h2 id="recent-title">{t('home.recent')}</h2>
+            {state === 'ready' && total > 0 && (
+              <p className="home-recent-count">
+                {t(total === 1 ? 'home.recentCountOne' : 'home.recentCountMany', { count: total })}
+              </p>
+            )}
+          </div>
 
-      <section className="section" aria-labelledby="recent-title">
-        <div className="section-heading">
-          <h2 id="recent-title">{t('home.recent')}</h2>
-          {state === 'ready' && total > 0 && (
-            <span className="meta">
-              {t(total === 1 ? 'session.countOne' : 'session.countMany', { count: total })}
-            </span>
+          {state === 'loading' && <p className="muted" role="status">{t('home.loading')}</p>}
+
+          {state === 'error' && (
+            <div className="home-state home-state-error">
+              <p className="home-state-body" role="alert">
+                <strong>{t('home.loadErrorTitle')}</strong> {t('home.loadError')}
+              </p>
+              <button type="button" className="button button-secondary button-compact" onClick={reload}>{t('common.retry')}</button>
+            </div>
           )}
-        </div>
 
-        {state === 'loading' && <p className="muted" role="status">{t('home.loading')}</p>}
+          {state === 'ready' && items.length === 0 && (
+            <div className="home-state">
+              <h3 className="home-state-title">{t('home.emptyTitle')}</h3>
+              <p className="home-state-body">{t('home.empty')}</p>
+              <button type="button" className="button button-primary" disabled={!topic || starting} onClick={() => { void start(); }}>
+                {t('home.emptyAction')}
+              </button>
+            </div>
+          )}
 
-        {state === 'error' && (
-          <div className="empty-state">
-            <p>{t('home.loadError')}</p>
-            <button type="button" className="button button-secondary" onClick={reload}>{t('common.retry')}</button>
-          </div>
-        )}
-
-        {state === 'ready' && items.length === 0 && (
-          <div className="empty-state">
-            <HistoryIcon className="empty-icon" />
-            <p>{t('home.empty')}</p>
-            <button type="button" className="button button-secondary" disabled={!topic || starting} onClick={() => { void start(); }}>
-              {t('home.emptyAction')}
-            </button>
-          </div>
-        )}
-
-        {state === 'ready' && items.length > 0 && (
-          <ul className="session-list">
-            {items.slice(0, 3).map((item, index) => (
-              <li key={item.id} className="session-card">
-                <span className="session-icon" aria-hidden="true"><HistoryIcon /></span>
-                <span className="session-copy">
-                  <span className="session-title">{t('session.number', { number: total - index })}</span>
-                  <SessionTopic topicId={item.topic} topicTitle={item.topicTitle} />
-                  <span className="meta">{formatDate(item.createdAt)}</span>
-                </span>
-                <button type="button" className="button button-ghost button-compact" onClick={() => onOpenSession(item.id, total - index)}>
-                  {t('home.open')}
-                  <ArrowRightIcon />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          {state === 'ready' && items.length > 0 && (
+            <ul className="recent-list">
+              {items.slice(0, 3).map((item, index) => {
+                const number = total - index;
+                return (
+                  <li key={item.id} className="recent-row">
+                    <span className="recent-copy">
+                      <SessionTopic className="recent-title" topicId={item.topic} topicTitle={item.topicTitle} />
+                      <span className="recent-meta">{t('home.sessionMeta', { number, date: formatDay(item.createdAt) })}</span>
+                    </span>
+                    <button type="button" className="button button-secondary recent-open"
+                      aria-label={t('home.openSession', { number })} onClick={() => onOpenSession(item.id, number)}>
+                      {t('home.open')}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
