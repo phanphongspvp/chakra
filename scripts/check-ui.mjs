@@ -36,21 +36,36 @@ const CHROME_PATHS = [
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
 ];
 
-// Năm màn hình chính; điều hướng bằng tab/rail như người dùng thật, không chỉ tải URL.
+// Năm màn hình chính; điều hướng bằng tab/rail như người dùng thật, kịch bản deep link mở thẳng URL.
 const SCREENS = {
-  login: { label: 'Đăng nhập', auth: false, ready: '#login-title' },
-  home: { label: 'Trang chủ', auth: true, ready: '.home-title' },
-  practice: { label: 'Luyện tập', auth: true, nav: 1, ready: '#conversation-title' },
-  history: { label: 'Lịch sử', auth: true, nav: 2, ready: '.history-title' },
-  profile: { label: 'Hồ sơ', auth: true, nav: 3, ready: '.profile-username' },
+  login: { label: 'Đăng nhập', auth: false, path: '/', ready: '#login-title' },
+  home: { label: 'Trang chủ', auth: true, path: '/', ready: '.home-title' },
+  practice: { label: 'Luyện tập', auth: true, nav: 1, path: '/practice', ready: '#conversation-title' },
+  history: { label: 'Lịch sử', auth: true, nav: 2, path: '/history', ready: '.history-title' },
+  profile: { label: 'Hồ sơ', auth: true, nav: 3, path: '/profile', ready: '.profile-username' },
 };
 
 // Kịch bản dữ liệu giả lập; kịch bản `default` quét đủ bốn màn hình sau đăng nhập.
+// `deep-link` mở thẳng URL của từng màn hình thay vì bấm tab/rail.
 const SCENARIOS = [
   { id: 'login', label: 'Đăng nhập', screens: ['login'] },
   {
     id: 'default', label: 'Dữ liệu mặc định', screens: ['home', 'practice', 'history', 'profile'],
     expect: { home: '.recent-list', practice: '.turn-ai', history: '.history-list', profile: '.profile-api-status' },
+  },
+  {
+    id: 'deep-link', label: 'Mở trực tiếp bằng URL', direct: true,
+    screens: ['home', 'practice', 'history', 'profile'],
+    expect: { home: '.recent-list', practice: '.turn-ai', history: '.history-list', profile: '.profile-api-status' },
+    assert: async (page, screenId) => {
+      const failures = [];
+      const path = new URL(page.url()).pathname;
+      if (path !== SCREENS[screenId].path) failures.push(`URL là ${path}, cần ${SCREENS[screenId].path}`);
+      const current = page.locator('.nav-item[aria-current="page"], .rail-item[aria-current="page"]');
+      const count = await current.count();
+      if (count !== 1) failures.push(`có ${count} mục aria-current="page" thay vì 1`);
+      return failures;
+    },
   },
   {
     id: 'empty', label: 'Trạng thái rỗng', screens: ['home', 'history'],
@@ -286,13 +301,18 @@ async function waitForAnimations(page) {
   });
 }
 
-async function openScreen(page, screen) {
-  await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle', timeout: 20000 });
-  await page.waitForSelector(screen.auth ? '.home-title' : '#login-title', { timeout: 15000 });
-  if (screen.nav !== undefined) {
-    await page.locator('.nav-item, .rail-item').nth(screen.nav).click();
+async function openScreen(page, screen, direct = false) {
+  await page.goto(`${BASE_URL}${direct ? screen.path : '/'}`, { waitUntil: 'networkidle', timeout: 20000 });
+  if (direct) {
     await page.waitForSelector(screen.ready, { timeout: 15000 });
     await waitForQuiet(page);
+  } else {
+    await page.waitForSelector(screen.auth ? '.home-title' : '#login-title', { timeout: 15000 });
+    if (screen.nav !== undefined) {
+      await page.locator('.nav-item, .rail-item').nth(screen.nav).click();
+      await page.waitForSelector(screen.ready, { timeout: 15000 });
+      await waitForQuiet(page);
+    }
   }
   await page.evaluate(async () => { await document.fonts.ready; });
 }
@@ -369,7 +389,7 @@ async function auditScreen(browser, viewport, scenario, screenId) {
   await installRoutes(page, scenario.id);
   if (scenario.mic) await installMicStub(page, scenario.mic);
   try {
-    await openScreen(page, screen);
+    await openScreen(page, screen, scenario.direct === true);
     if (scenario.prepare) await scenario.prepare(page);
     const expected = scenario.expect?.[screenId];
     if (expected) await page.waitForSelector(expected, { timeout: 10000 });
@@ -381,7 +401,7 @@ async function auditScreen(browser, viewport, scenario, screenId) {
     }
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     const geometry = await page.evaluate(collectGeometry);
-    const scenarioFailures = scenario.assert ? await scenario.assert(page) : [];
+    const scenarioFailures = scenario.assert ? await scenario.assert(page, screenId) : [];
     return {
       results,
       geometry,
@@ -429,7 +449,7 @@ async function main() {
     console.log('• Mở vite preview…');
     server = await startPreview();
     browser = await launchBrowser();
-    console.log(`• Quét ${BASE_URL} qua điều hướng tab/rail ở ${VIEWPORTS.map(({ width }) => width).join('/')}px`);
+    console.log(`• Quét ${BASE_URL} qua điều hướng tab/rail và URL trực tiếp ở ${VIEWPORTS.map(({ width }) => width).join('/')}px`);
     let failures = 0;
     let audits = 0;
     for (const viewport of VIEWPORTS) {

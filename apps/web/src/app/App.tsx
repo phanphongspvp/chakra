@@ -16,7 +16,7 @@ import { createConversation } from '../lib/conversations';
 import { usePwaUpdate } from '../pwa/usePwaUpdate';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { useI18n } from '../i18n/useI18n';
-import type { Screen } from './navigation';
+import { pathForScreen, screenFromPath, type Screen } from './navigation';
 
 /** Màn Luyện tập có băng ngoại tuyến riêng; nơi khác dùng thông báo chung của ứng dụng. */
 function isPracticeVisible(checking: boolean, hasSession: boolean, screen: Screen) {
@@ -37,7 +37,7 @@ function AppContent() {
   const online = useOnlineStatus();
   const pwa = usePwaUpdate();
   const isDesktop = useIsDesktopLayout();
-  const [screen, setScreen] = useState<Screen>('home');
+  const [screen, setScreen] = useState<Screen>(() => screenFromPath(window.location.pathname));
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversationNumber, setConversationNumber] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -48,6 +48,35 @@ function AppContent() {
     <AppNotices online={online} showOffline={!practiceVisible}
       updateAvailable={pwa.updateAvailable} onReload={pwa.applyUpdate} />
   );
+
+  // Đồng bộ URL với màn hình đang mở để tải lại trang hoặc mở trực tiếp vẫn đúng màn hình.
+  // Lần đồng bộ đầu dùng replace để URL lạ không thêm một mục lịch sử; các lần sau dùng push.
+  const urlSynced = useRef(false);
+  useEffect(() => {
+    const path = pathForScreen(screen);
+    const current = window.location.pathname;
+    if (current === path) {
+      urlSynced.current = true;
+      return;
+    }
+    // Chỉ khác dấu / ở cuối thì sửa tại chỗ để back không quay lại URL chưa chuẩn hoá.
+    const normalized = current.replace(/\/+$/, '') || '/';
+    if (normalized === path) window.history.replaceState(null, '', path);
+    else window.history[urlSynced.current ? 'pushState' : 'replaceState'](null, '', path);
+    urlSynced.current = true;
+  }, [screen]);
+
+  // Back/forward của trình duyệt đổi URL trước, sau đó màn hình đi theo URL.
+  useEffect(() => {
+    const onPopState = () => {
+      const next = screenFromPath(window.location.pathname);
+      const path = pathForScreen(next);
+      if (window.location.pathname !== path) window.history.replaceState(null, '', path);
+      setScreen(next);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Đổi màn hình bằng state nên trình duyệt không tự chuyển focus như khi mở trang mới.
   // Đưa focus vào vùng nội dung để bàn phím và trình đọc màn hình bắt đầu từ trang mới.
@@ -60,12 +89,21 @@ function AppContent() {
 
   // Đăng xuất hoặc phiên hết hạn: lần đăng nhập sau bắt đầu từ Trang chủ.
   // Bỏ qua lúc đang kiểm tra lại phiên để không đổi màn hình khi quay lại tab.
+  // Chưa từng đăng nhập thì giữ URL mở trực tiếp để vào đúng màn hình ngay sau khi đăng nhập.
+  const wasSignedIn = useRef(false);
   useEffect(() => {
-    if (!session.checking && !session.session) {
-      setScreen('home');
-      setConversationId(null);
-      setConversationNumber(null);
+    if (session.checking) return;
+    if (session.session) {
+      wasSignedIn.current = true;
+      return;
     }
+    if (!wasSignedIn.current) return;
+    wasSignedIn.current = false;
+    // Thay URL thay vì thêm mục lịch sử: back sau khi đăng xuất không mở lại màn hình cũ.
+    window.history.replaceState(null, '', pathForScreen('home'));
+    setScreen('home');
+    setConversationId(null);
+    setConversationNumber(null);
   }, [session.checking, session.session]);
 
   if (session.checking) {
