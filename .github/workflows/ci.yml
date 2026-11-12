@@ -83,7 +83,10 @@ jobs:
     name: Rendered UI checks
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Installing Chromium downloads system fonts through apt-get, which can be
+    # slowed to tens of kB/s by a degraded Ubuntu mirror. PR #105 was cancelled
+    # at 10 minutes after apt-get alone took 8m39s, so keep headroom.
+    timeout-minutes: 20
     # Phase 1: report findings without failing the workflow. Remove this flag
     # after the baseline is clean and the check has run on main for two weeks.
     continue-on-error: true
