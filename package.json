@@ -11,7 +11,7 @@
     "dev": "pnpm --filter @companion/shared build && pnpm --parallel --stream -r dev",
     "lint": "pnpm check:agents && pnpm check:design && eslint eslint.config.js scripts .opencode/plugins .agents/hooks && pnpm -r lint",
     "typecheck": "pnpm --filter @companion/shared build && pnpm -r typecheck",
-    "test": "node --test scripts/check-agent-workflow.test.mjs scripts/check-design-tokens.test.mjs scripts/check-design-foundation.test.mjs scripts/git-hooks/pre-commit.test.mjs && pnpm --filter @companion/shared build && node --test scripts/check-ui.test.mjs && pnpm -r test",
+    "test": "node --test scripts/check-agent-workflow.test.mjs scripts/check-ci-gate.test.mjs scripts/check-design-tokens.test.mjs scripts/check-design-foundation.test.mjs scripts/git-hooks/pre-commit.test.mjs && pnpm --filter @companion/shared build && node --test scripts/check-ui.test.mjs && pnpm -r test",
     "build": "pnpm -r build",
     "check:agents": "node scripts/check-agent-workflow.mjs",
     "check:design": "node scripts/check-design-tokens.mjs",

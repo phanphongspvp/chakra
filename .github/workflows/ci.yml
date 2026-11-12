@@ -87,9 +87,9 @@ jobs:
     # slowed to tens of kB/s by a degraded Ubuntu mirror. PR #105 was cancelled
     # at 10 minutes after apt-get alone took 8m39s, so keep headroom.
     timeout-minutes: 20
-    # Phase 1: report findings without failing the workflow. Remove this flag
-    # after the baseline is clean and the check has run on main for two weeks.
-    continue-on-error: true
+    # Phase 2 (CHAKRA-108): a P0 finding fails this job. The reusable workflow
+    # is also called by the production deploy, which only deploys after a
+    # successful run, so a red check blocks that deploy too.
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

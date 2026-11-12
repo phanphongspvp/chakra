@@ -132,7 +132,7 @@ Màn Luyện tập chỉ hiện **một** trạng thái tại một thời đi�
 - **Phạm vi:** 5 màn hình Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ; điều hướng bằng tab bar/rail thật thay vì chỉ tải URL. Mỗi độ rộng 320/390/1280 quét thêm trạng thái rỗng, lỗi tải, ngoại tuyến, nhận xét sẵn sàng/đang tạo và lượt gửi lỗi, tổng 39 lượt.
 - **Fixture:** người dùng giả, chủ đề cố định, danh sách có `nextCursor`/`total`, chi tiết buổi có lượt `replied`/`failed`/`transcribed`, tiến bộ, ghi chú và các trạng thái nhận xét. Fixture được kiểm tra bằng chính schema trong `@companion/shared` qua `scripts/check-ui.test.mjs`, nên lệch hợp đồng làm `pnpm test` thất bại trước khi mở trình duyệt. Không dùng tài khoản, bản chép lời hay âm thanh thật.
 - **Phép đo:** axe-core WCAG 2.0/2.1/2.2 A/AA với impact critical/serious, tràn ngang, chữ chức năng dưới 11px, request tới `fonts.googleapis.com`/`fonts.gstatic.com`, font/ảnh trả mã lỗi hoặc tải thất bại. Mỗi màn hình được chờ animation ngắn kết thúc trước khi đo để tương phản không bị đọc giữa lúc mờ dần.
-- **CI:** job `Rendered UI checks` chạy sau khi cài Chromium, timeout 20 phút và vẫn `continue-on-error` ở giai đoạn 1 nên chưa chặn PR. Chưa có quyết định bỏ cờ này.
+- **CI:** job `Rendered UI checks` chạy sau khi cài Chromium, timeout 20 phút. Từ CHAKRA-108 job ở giai đoạn 2: không còn `continue-on-error`, P0 làm job đỏ và `Deploy production` gọi lại workflow này chỉ chạy khi job đạt.
 - **Chưa tự động hóa:** thứ tự Tab và focus ring, `prefers-reduced-motion`, zoom 200%, i18n Việt/Anh, mic bị chặn và trạng thái đang tải bản ghi vẫn kiểm tra tay. Axe không bao phủ toàn bộ WCAG và không đánh giá thẩm mỹ; “0 P0” không đồng nghĩa giao diện đúng mockup.
 
 ## PWA cài được trên điện thoại — CHAKRA-39

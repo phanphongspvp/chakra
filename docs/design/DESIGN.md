@@ -131,7 +131,7 @@ Spacing theo bước 4, 8, 12, 16, 24, 36 và 56px (`--space-1` … `--space-7`)
 ## Kiểm chứng giao diện
 
 - `pnpm check:ui` quét 5 màn hình Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ ở 320/390/1280, kèm trạng thái rỗng, lỗi tải, ngoại tuyến, lượt gửi lỗi và nhận xét sẵn sàng/đang tạo. Lệnh điều hướng bằng tab bar/rail thật và dùng fixture cố định, không kết nối API hay AI thật.
-- Cổng chặn gồm axe WCAG A/AA impact critical/serious, tràn ngang, chữ chức năng dưới 11px, request tới Google Fonts và font/ảnh 404. Kết quả P0 làm lệnh trả mã 1; job CI đang ở giai đoạn 1 nên chưa chặn PR.
+- Cổng chặn gồm axe WCAG A/AA impact critical/serious, tràn ngang, chữ chức năng dưới 11px, request tới Google Fonts và font/ảnh 404. Kết quả P0 làm lệnh trả mã 1; từ CHAKRA-108 job CI ở giai đoạn 2 nên P0 làm job đỏ và chặn deploy production.
 - Kiểm tra tay bắt buộc bổ sung: thứ tự Tab và focus ring, `prefers-reduced-motion`, zoom 200%, nhãn cho trình đọc màn hình, i18n Việt/Anh và các trạng thái cần micro/âm thanh thật.
 - Cổng tự động không đánh giá thẩm mỹ hay độ khớp tuyệt đối với mockup; bảng đối chiếu màn hình → file → bằng chứng nằm trong `README.md`.
 
