@@ -1,6 +1,6 @@
 # ADR-010 — Kiểm tra giao diện đã render trong CI
 
-**Trạng thái:** Đã chấp nhận và triển khai ở [CHAKRA-86](https://github.com/phanphongspvp/chakra/issues/86); mở rộng phạm vi sau đăng nhập ở [CHAKRA-97](https://github.com/phanphongspvp/chakra/issues/97). Job CI giai đoạn 1 vẫn `continue-on-error` và chưa chặn PR. Không thay bốn lệnh gốc `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+**Trạng thái:** Đã chấp nhận và triển khai ở [CHAKRA-86](https://github.com/phanphongspvp/chakra/issues/86); mở rộng phạm vi sau đăng nhập ở [CHAKRA-97](https://github.com/phanphongspvp/chakra/issues/97); chuyển sang giai đoạn 2 (bỏ `continue-on-error`, chặn PR) ở [CHAKRA-108](https://github.com/phanphongspvp/chakra/issues/108). Không thay bốn lệnh gốc `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
 
 ## Bối cảnh
 
@@ -64,7 +64,7 @@ Phạm vi và mức chặn:
 - Luật axe chặn: WCAG 2.0/2.1/2.2 mức A/AA (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) có impact `critical` hoặc `serious`.
 - Kiểm tra bổ sung chặn: `document.documentElement.scrollWidth > window.innerWidth + 1`; chữ chức năng hiển thị có `font-size` dưới 11px.
 - Không chặn: impact `moderate`/`minor`, luật best-practice, cảnh báo thẩm mỹ. Trang không tải được hoặc trình duyệt lỗi là P0, không được coi là đạt.
-- Giai đoạn 1: job đặt `continue-on-error: true`, ghi baseline và sửa lỗi thật (trước mắt là `label-content-name-mismatch`). Giai đoạn 2: bỏ `continue-on-error`, chặn khi còn P0. Vì repo chưa bật được branch protection, “chặn” thực tế là job đỏ và workflow deploy production dùng lại `ci.yml` sẽ không chạy.
+- Giai đoạn 1: job đặt `continue-on-error: true`, ghi baseline và sửa lỗi thật (trước mắt là `label-content-name-mismatch`). Giai đoạn 2: bỏ `continue-on-error`, chặn khi còn P0 — đã bật ở CHAKRA-108. Vì repo chưa bật được branch protection, “chặn” thực tế là job đỏ và workflow deploy production dùng lại `ci.yml` sẽ không chạy.
 
 ## Job CI và `pnpm check:ui`
 
@@ -76,7 +76,7 @@ ui-check:
   if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
   runs-on: ubuntu-24.04
   timeout-minutes: 10
-  continue-on-error: true   # giai đoạn 1; bỏ ở giai đoạn 2
+  continue-on-error: true   # giai đoạn 1; đã bỏ ở giai đoạn 2 (CHAKRA-108)
   steps:
     - checkout, setup-node, setup-pnpm như job quality
     - pnpm install --frozen-lockfile
@@ -90,7 +90,7 @@ ui-check:
 - Thời gian: đo trên máy 4,68 giây cho 3 viewport sau khi đã có trình duyệt; cộng build và cài Chromium. Ước tính 15–25 giây khi cache trình duyệt, 60–120 giây khi tải Chromium lần đầu. Cache `~/.cache/ms-playwright` theo khóa `playwright-1.65.0` để giữ job trong giới hạn 10 phút.
 - Thay đổi tài liệu khi triển khai: thêm `pnpm check:ui` vào `README`/`AGENTS.md` nếu lệnh được chấp nhận; giữ nguyên bốn lệnh gốc.
 
-Phạm vi fixture, timeout và phép đo hiện tại đã khác bản đề xuất; xem mục “Cập nhật sau triển khai — CHAKRA-86 và CHAKRA-97”.
+Phạm vi fixture, timeout và phép đo hiện tại đã khác bản đề xuất; xem mục “Cập nhật sau triển khai — CHAKRA-86, CHAKRA-97 và CHAKRA-108”.
 
 ## Phương án không chọn
 
@@ -104,6 +104,7 @@ Phạm vi fixture, timeout và phép đo hiện tại đã khác bản đề xu�
 - Hai phép đo tràn ngang và cỡ chữ chưa được viết thành mã; mới kiểm tra bằng script tạm. **Đã có trong `scripts/check-ui.mjs` từ CHAKRA-86.**
 - `axe-core` không bao phủ hết WCAG và không đánh giá thẩm mỹ; kết quả “0 lỗi” không có nghĩa giao diện đẹp hoặc đúng thiết kế.
 - Chưa kiểm tra khác biệt giữa Chrome 155 trên máy và Chromium 1254 (Chrome for Testing 158) do Playwright 1.65.0 tải; lần chạy thử dùng `playwright-core` 1.65.0 với Chrome có sẵn, không dùng trình duyệt đã ghim.
+- Chưa theo dõi PR thật nào sau khi bỏ `continue-on-error` ở CHAKRA-108; độ ổn định của runner và apt mirror chỉ lộ ra ở các PR tiếp theo, nên cần ghi lại kết quả ít nhất một PR trước khi coi giai đoạn 2 là hoàn tất.
 - `impeccable`/`sloplint` có thể đổi luật theo phiên bản; kết quả chạy thử chỉ đúng với phiên bản/commit ghi ở trên.
 
 ## Hệ quả
@@ -112,7 +113,7 @@ Phạm vi fixture, timeout và phép đo hiện tại đã khác bản đề xu�
 - Cần một issue triển khai riêng để thêm script, fixture, job và cập nhật tài liệu; ADR này không tự cho phép sửa mã.
 - Kiểm tra tay trong `chakra-verify-change` vẫn giữ cho các trạng thái khó tự động hóa (lỗi mạng, phục hồi, focus, nội dung động).
 
-## Cập nhật sau triển khai — CHAKRA-86 và CHAKRA-97
+## Cập nhật sau triển khai — CHAKRA-86, CHAKRA-97 và CHAKRA-108
 
 Phương án đã được triển khai; mục này ghi phần thay đổi so với bản đề xuất, không thay đổi quyết định chọn `axe-core` + Playwright.
 
@@ -120,7 +121,8 @@ Phương án đã được triển khai; mục này ghi phần thay đổi so v�
 - **CHAKRA-97 — phạm vi:** mở rộng quét 5 màn hình Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ ở 320/390/1280 bằng điều hướng tab bar/rail thật. Thêm trạng thái rỗng, lỗi tải, ngoại tuyến, nhận xét sẵn sàng/đang tạo và lượt gửi lỗi; tổng 39 lượt mỗi lần chạy.
 - **Fixture:** chuyển dữ liệu cố định sang `scripts/ui-fixtures.mjs`; có người dùng giả, chủ đề, danh sách phân trang, chi tiết buổi với lượt `replied`/`failed`/`transcribed`, tiến bộ và ghi chú. `scripts/check-ui.test.mjs` đối chiếu fixture với schema `@companion/shared`; không dùng tài khoản, bản chép lời, âm thanh hay PostgreSQL thật.
 - **Phép đo thêm:** request tới `fonts.googleapis.com`/`fonts.gstatic.com` và font/ảnh trả mã lỗi hoặc tải thất bại. Trước khi chạy axe, script chờ animation ngắn kết thúc để tránh đọc tương phản giữa lúc phần tử đang mờ dần.
-- **CI:** job vẫn ở giai đoạn 1 với `continue-on-error` nên chưa chặn PR; timeout đang là 20 phút sau sự cố mirror apt ở PR #105. Chưa có quyết định bỏ cờ giai đoạn 1.
+- **CI:** ở thời điểm CHAKRA-97 job còn ở giai đoạn 1 với `continue-on-error` nên chưa chặn PR; timeout là 20 phút sau sự cố mirror apt ở PR #105. Quyết định bỏ cờ giai đoạn 1 được chốt ở CHAKRA-108.
+- **CHAKRA-108 — giai đoạn 2:** bỏ `continue-on-error` khỏi job `Rendered UI checks` sau khi `pnpm check:ui` đạt 39 lượt, 0 lỗi chặn trên `main` `e2d2580`. P0 giờ làm job đỏ, và vì `deploy-production.yml` gọi lại `ci.yml` rồi chỉ chạy `deploy` khi job này thành công nên deploy production cũng dừng. Chưa bật branch protection, nên “chặn” vẫn là job đỏ chứ chưa phải nút merge bị khóa. `scripts/check-ci-gate.test.mjs` giữ cả hai ràng buộc này khi chạy `pnpm test`.
 - **Chưa tự động hóa:** thứ tự Tab/focus ring, `prefers-reduced-motion`, zoom 200%, i18n Việt/Anh, mic bị chặn và đang tải bản ghi. Axe không bao phủ toàn bộ WCAG và không đánh giá thẩm mỹ.
 
 ## Tham khảo
