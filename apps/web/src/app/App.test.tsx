@@ -45,6 +45,10 @@ function stubApi(options: {
   return fetchMock;
 }
 
+function atPath(path: string) {
+  window.history.replaceState(null, '', path);
+}
+
 function stubDesktop() {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: true,
@@ -72,6 +76,59 @@ describe('khung ứng dụng', () => {
       expect(within(nav).getByRole('button', { name })).toBeTruthy();
     }
     expect(within(nav).getByRole('button', { name: 'Trang chủ' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('mở trực tiếp đường dẫn sau đăng nhập hiển thị đúng màn hình', async () => {
+    atPath('/history');
+    stubApi();
+    render(<App />);
+
+    expect(await screen.findByText('Lịch sử luyện nói')).toBeTruthy();
+    expect(window.location.pathname).toBe('/history');
+    expect(screen.getByRole('button', { name: 'Lịch sử' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('URL có dấu / ở cuối được chuẩn hoá về đường dẫn của màn hình', async () => {
+    atPath('/history/');
+    stubApi();
+    render(<App />);
+
+    expect(await screen.findByText('Lịch sử luyện nói')).toBeTruthy();
+    expect(window.location.pathname).toBe('/history');
+  });
+
+  it('URL lạ quay về Trang chủ và thay URL đã mở', async () => {
+    atPath('/khong-ton-tai');
+    stubApi();
+    render(<App />);
+
+    expect(await screen.findByText('Chào learner_a')).toBeTruthy();
+    expect(window.location.pathname).toBe('/');
+  });
+
+  it('bấm tab đổi URL và back/forward đổi màn hình theo lịch sử', async () => {
+    stubApi();
+    render(<App />);
+    await screen.findByText('Chào learner_a');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'learner_a' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/profile');
+
+    // jsdom không chạy back/forward thật; mô phỏng đúng thứ tự trình duyệt: đổi URL rồi phát popstate.
+    act(() => {
+      window.history.replaceState(null, '', '/history');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(await screen.findByText('Lịch sử luyện nói')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lịch sử' }).getAttribute('aria-current')).toBe('page');
+
+    act(() => {
+      window.history.replaceState(null, '', '/profile');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'learner_a' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/profile');
   });
 
   it('ở desktop hiển thị rail trái thay cho header và tab bar', async () => {
@@ -211,6 +268,21 @@ describe('khung ứng dụng', () => {
     ).toBe(2));
   });
 
+  it('giữ URL mở trực tiếp khi chưa đăng nhập rồi vào đúng màn hình sau đăng nhập', async () => {
+    atPath('/profile');
+    stubApi({ me: false });
+    render(<App />);
+    expect(await screen.findByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
+    expect(window.location.pathname).toBe('/profile');
+
+    fireEvent.change(screen.getByLabelText('Tên tài khoản'), { target: { value: 'learner_a' } });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'fake-testing-password-only-123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'learner_a' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/profile');
+  });
+
   it('đăng xuất trở về màn hình đăng nhập và xóa điều hướng', async () => {
     const fetchMock = stubApi();
     render(<App />);
@@ -221,6 +293,7 @@ describe('khung ứng dụng', () => {
 
     expect(await screen.findByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Điều hướng chính' })).toBeNull();
+    expect(window.location.pathname).toBe('/');
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === '/api/auth/logout')).toBe(true));
   });
 
@@ -303,4 +376,7 @@ function restoreOnline() {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 }
 
-afterEach(restoreOnline);
+afterEach(() => {
+  restoreOnline();
+  window.history.replaceState(null, '', '/');
+});
