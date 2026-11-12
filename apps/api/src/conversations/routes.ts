@@ -125,5 +125,28 @@ export function registerConversations(app: FastifyInstance, database: Database, 
         reply.raw.off('close', close);
       }
     });
+    // Phát âm câu ví dụ đã lưu của nhận xét (ADR-011): server tự đọc `example`, không nhận văn bản từ client.
+    app.post<{ Params: { sessionId: string } }>('/conversations/:sessionId/feedback/speech', { bodyLimit: 256 }, async (request, reply) => {
+      const sessionId = conversationIdSchema.safeParse(request.params.sessionId);
+      if (!sessionId.success || !emptyJsonBodySchema.safeParse(request.body).success) {
+        return reply.code(400).send({ message: 'Buổi cần đọc không hợp lệ.' });
+      }
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      const close = () => { if (!reply.raw.writableFinished) controller.abort(); };
+      request.raw.once('aborted', abort);
+      reply.raw.once('close', close);
+      try {
+        const speech = await service.feedbackSpeech(request.authenticatedSession!.user.id, sessionId.data, controller.signal);
+        return reply
+          .header('Content-Type', 'audio/wav')
+          .header('Content-Length', speech.wav.length)
+          .header('X-Speech-Cache', speech.cached ? 'hit' : 'miss')
+          .send(speech.wav);
+      } finally {
+        request.raw.off('aborted', abort);
+        reply.raw.off('close', close);
+      }
+    });
   });
 }

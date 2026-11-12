@@ -88,8 +88,17 @@ export async function sendConversationAudio(id: string, turnId: string, audio: B
 
 // Chỉ đọc câu trả lời đã lưu qua backend; trình duyệt không bao giờ gọi nhà cung cấp TTS.
 // Backend có thể tái sử dụng file âm thanh còn hạn nên gọi lại không tốn thêm hạn mức.
-export async function speakConversationTurn(id: string, turnId: string, signal: AbortSignal) {
-  const response = await fetch(apiUrl(`/conversations/${id}/turns/${turnId}/speech`), {
+export function speakConversationTurn(id: string, turnId: string, signal: AbortSignal) {
+  return fetchSpeech(`/conversations/${id}/turns/${turnId}/speech`, signal);
+}
+
+// Câu ví dụ của nhận xét cuối buổi: backend tự đọc `example` đã lưu, trình duyệt không gửi văn bản (ADR-011).
+export function speakFeedbackExample(id: string, signal: AbortSignal) {
+  return fetchSpeech(`/conversations/${id}/feedback/speech`, signal);
+}
+
+async function fetchSpeech(path: string, signal: AbortSignal) {
+  const response = await fetch(apiUrl(path), {
     method: 'POST', credentials: 'include', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',

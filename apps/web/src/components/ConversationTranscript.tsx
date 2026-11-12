@@ -106,17 +106,33 @@ function RepliedTurn({
   turn, speech, speechError, speechMeta, speechProgress, speechLabel, onPlay,
 }: TurnContentProps) {
   const { t } = useI18n();
-  const loading = speech?.turnId === turn.turnId && speech.state === 'loading';
-  const playing = speech?.turnId === turn.turnId && speech.state === 'playing';
-  const meta = speechMeta[turn.turnId];
   return (
     <div className="turn-answer">
       <p className="turn-ai" lang="en">
         <span className="sr-only">{t('practice.ai')} </span>{turn.answer}
       </p>
+      <SpeechRow speechKey={turn.turnId} speech={speech} speechError={speechError} speechMeta={speechMeta}
+        speechProgress={speechProgress} speechLabel={speechLabel} onPlay={onPlay} />
+    </div>
+  );
+}
+
+export type SpeechRowProps = Pick<ConversationTranscriptProps, 'speech' | 'speechError' | 'speechMeta' | 'speechProgress' | 'speechLabel' | 'onPlay'> & {
+  /** Mã lượt AI, hoặc khóa riêng của câu ví dụ trong nhận xét. */
+  speechKey: string;
+};
+
+/** Hàng phát: nút tròn, waveform, thời lượng thật sau khi đã tải, trạng thái và lỗi theo mã HTTP. */
+export function SpeechRow({ speechKey, speech, speechError, speechMeta, speechProgress, speechLabel, onPlay }: SpeechRowProps) {
+  const { t } = useI18n();
+  const loading = speech?.turnId === speechKey && speech.state === 'loading';
+  const playing = speech?.turnId === speechKey && speech.state === 'playing';
+  const meta = speechMeta[speechKey];
+  return (
+    <>
       <div className="speech-row">
-        <button type="button" className="speech-play" aria-label={speechLabel(turn.turnId)} disabled={loading}
-          onClick={() => onPlay(turn.turnId)}>
+        <button type="button" className="speech-play" aria-label={speechLabel(speechKey)} disabled={loading}
+          onClick={() => onPlay(speechKey)}>
           {playing ? <StopIcon /> : <PlayIcon />}
         </button>
         <AudioWaveform peaks={meta?.peaks ?? null} progress={playing ? speechProgress : 0} label={waveformLabel(meta, t)} />
@@ -124,8 +140,8 @@ function RepliedTurn({
       </div>
       {loading && <p className="speech-note" role="status">{t('practice.speechLoading')}</p>}
       {playing && <p className="speech-note" role="status">{t('practice.speechPlaying')}</p>}
-      {speechError?.turnId === turn.turnId && <p className="form-alert" role="alert">{t(speechError.key)}</p>}
-    </div>
+      {speechError?.turnId === speechKey && <p className="form-alert" role="alert">{t(speechError.key)}</p>}
+    </>
   );
 }
 

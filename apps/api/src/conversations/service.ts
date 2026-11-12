@@ -19,7 +19,10 @@ import { SttError, type AudioMimeType } from '../stt/provider.js';
 import { markSttUsage, reserveSttUsage, sttUsageStatus } from '../stt/usage.js';
 import { createTts, type Tts } from '../tts/tts.js';
 import { TtsError } from '../tts/provider.js';
-import { markTtsUsage, expireTtsUsage, reserveTtsUsage, ttsUsageRow, type TtsUsageRow } from '../tts/usage.js';
+import {
+  expireFeedbackSpeechUsage, expireTtsUsage, feedbackSpeechUsageRow, markFeedbackSpeechUsage, markTtsUsage,
+  reserveFeedbackSpeechUsage, reserveTtsUsage, ttsUsageRow, type TtsUsageRow,
+} from '../tts/usage.js';
 
 export { ConversationError } from './errors.js';
 
@@ -458,8 +461,28 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     }
   }
 
-  async function markTts(sessionId: string, turnId: string, status: 'failed' | 'unknown') {
-    await database.$transaction((tx) => markTtsUsage(tx, sessionId, turnId, status), TX_OPTIONS).catch(() => undefined);
+  // Thao tác trên dòng giữ chỗ của một âm thanh: câu trả lời của lượt (`tts_usage`) hoặc câu ví dụ của nhận xét
+  // (`feedback_speech_usage`). Hai loại dùng chung luồng gọi nhà cung cấp, lưu file và xử lý lỗi bên dưới.
+  type SpeechUsage = {
+    mark: (tx: Prisma.TransactionClient, status: 'done' | 'failed' | 'unknown', file?: { fileName: string; expiresAt: Date }) => Promise<void>;
+    expire: (tx: Prisma.TransactionClient) => Promise<void>;
+  };
+
+  const turnSpeechUsage = (sessionId: string, turnId: string): SpeechUsage => ({
+    mark: (tx, status, file) => markTtsUsage(tx, sessionId, turnId, status, file),
+    expire: (tx) => expireTtsUsage(tx, sessionId, turnId),
+  });
+
+  const feedbackSpeechUsage = (sessionId: string, requestId: string): SpeechUsage => ({
+    mark: (tx, status, file) => markFeedbackSpeechUsage(tx, sessionId, requestId, status, file),
+    expire: (tx) => expireFeedbackSpeechUsage(tx, sessionId, requestId),
+  });
+
+  // Giữ chỗ quá lâu nghĩa là tiến trình đã dừng giữa chừng: cho tạo lại thay vì khóa lượt đọc vĩnh viễn.
+  const speechStaleBefore = () => new Date(Date.now() - Math.max(2 * tts.config.timeoutMs, 60_000));
+
+  async function markTts(usage: SpeechUsage, status: 'failed' | 'unknown') {
+    await database.$transaction((tx) => usage.mark(tx, status), TX_OPTIONS).catch(() => undefined);
   }
 
   // Kiểm tra lượt và giữ chỗ tạo giọng nói trong một giao dịch ngắn; trả về file còn hạn hoặc nội dung cần đọc.
@@ -482,30 +505,45 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     return { text };
   }
 
-  // Tạo giọng nói cho câu trả lời đã lưu: không gọi lại STT/LLM, không tạo lượt mới.
-  async function speech(userId: string, sessionId: string, turnId: string, signal?: AbortSignal) {
-    // Giữ chỗ quá lâu nghĩa là tiến trình đã dừng giữa chừng: cho tạo lại thay vì khóa lượt đọc vĩnh viễn.
-    const staleBefore = new Date(Date.now() - Math.max(2 * tts.config.timeoutMs, 60_000));
-    const prepared = await database.$transaction(
-      (tx) => prepareSpeech(tx, userId, sessionId, turnId, signal, staleBefore), TX_OPTIONS);
+  // Chỉ đọc câu ví dụ đã lưu của nhận xét `done` thuộc đúng người dùng; không nhận văn bản từ client.
+  async function prepareFeedbackSpeech(tx: Prisma.TransactionClient, userId: string, sessionId: string, signal: AbortSignal | undefined, staleBefore: Date) {
+    const feedback = await tx.conversationFeedback.findFirst({
+      where: { sessionId, conversation: { userId } },
+      select: { requestId: true, status: true, example: true },
+    });
+    if (!feedback) throw new ConversationError(404);
+    if (feedback.status !== 'done' || !feedback.example) throw new ConversationError(409, 'Nhận xét chưa có câu ví dụ để đọc.');
+    const { requestId } = feedback;
+    const usage = await feedbackSpeechUsageRow(tx, sessionId, requestId);
+    const fileName = reusableSpeechFile(usage);
+    if (fileName) return { requestId, fileName };
+    assertSpeechUsageIdle(usage, staleBefore);
+    if (signal?.aborted) throw new ConversationError(503, 'Yêu cầu đã bị hủy. Hãy bấm Phát lại.');
+    const text = speechText(feedback.example, tts.config.maxChars);
+    const reserved = await reserveFeedbackSpeechUsage(tx, { userId, sessionId, requestId }, text.length, tts.config, staleBefore);
+    if (!reserved) throwSpeechReserveFailure(await feedbackSpeechUsageRow(tx, sessionId, requestId));
+    return { requestId, text };
+  }
 
+  // Trả file còn hạn, hoặc gọi nhà cung cấp cho nội dung đã giữ chỗ rồi lưu file và đánh dấu kết quả.
+  async function deliverSpeech(prepared: { fileName: string } | { text: string }, usage: SpeechUsage) {
     if ('fileName' in prepared) {
       try {
         return { wav: await tts.store.read(prepared.fileName), cached: true };
       } catch {
         // File đã bị dọn (ví dụ máy chủ khởi động lại): cho tạo lại khi người dùng bấm Phát lần nữa.
-        await database.$transaction((tx) => expireTtsUsage(tx, sessionId, turnId), TX_OPTIONS).catch(() => undefined);
+        await database.$transaction((tx) => usage.expire(tx), TX_OPTIONS).catch(() => undefined);
         throw new ConversationError(410, 'Âm thanh đã được dọn. Hãy bấm Phát để tạo lại.');
       }
     }
 
     const outcome = await callTts(prepared.text);
     if (outcome.status === 'unknown') {
-      await markTts(sessionId, turnId, 'unknown');
+      await markTts(usage, 'unknown');
       throw new ConversationError(502, 'Chưa rõ nhà cung cấp đã tạo âm thanh chưa. Để tránh phí hai lần, hãy đọc câu trả lời bằng văn bản.');
     }
     if (outcome.status === 'failed') {
-      await markTts(sessionId, turnId, 'failed');
+      await markTts(usage, 'failed');
       // 429 của Gemini là giới hạn tần suất/hạn mức; câu trả lời văn bản vẫn dùng được.
       if (outcome.httpStatus === 429) throw new ConversationError(429, 'Gemini đang giới hạn tần suất tạo giọng nói. Hãy đọc văn bản và thử lại sau.');
       throw new ConversationError(502, 'Không tạo được giọng nói cho lượt này. Câu trả lời văn bản vẫn có sẵn.');
@@ -515,22 +553,38 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     try {
       fileName = await tts.store.write(outcome.wav);
     } catch {
-      await markTts(sessionId, turnId, 'failed');
+      await markTts(usage, 'failed');
       throw new ConversationError(503, 'Không lưu được âm thanh. Hãy bấm Phát lại.');
     }
     const expiresAt = new Date(Date.now() + tts.config.retentionHours * 60 * 60 * 1000);
     try {
-      await database.$transaction((tx) => markTtsUsage(tx, sessionId, turnId, 'done', { fileName, expiresAt }), TX_OPTIONS);
+      await database.$transaction((tx) => usage.mark(tx, 'done', { fileName, expiresAt }), TX_OPTIONS);
     } catch {
       await tts.store.remove(fileName);
-      await markTts(sessionId, turnId, 'failed');
+      await markTts(usage, 'failed');
       throw new ConversationError(503, 'Không lưu được âm thanh. Hãy bấm Phát lại.');
     }
     return { wav: outcome.wav, cached: false };
   }
 
+  // Tạo giọng nói cho câu trả lời đã lưu: không gọi lại STT/LLM, không tạo lượt mới.
+  async function speech(userId: string, sessionId: string, turnId: string, signal?: AbortSignal) {
+    const staleBefore = speechStaleBefore();
+    const prepared = await database.$transaction(
+      (tx) => prepareSpeech(tx, userId, sessionId, turnId, signal, staleBefore), TX_OPTIONS);
+    return deliverSpeech(prepared, turnSpeechUsage(sessionId, turnId));
+  }
+
+  // Phát âm câu ví dụ của nhận xét cuối buổi (ADR-011): không gọi lại LLM, dùng chung hạn mức TTS.
+  async function feedbackSpeech(userId: string, sessionId: string, signal?: AbortSignal) {
+    const staleBefore = speechStaleBefore();
+    const prepared = await database.$transaction(
+      (tx) => prepareFeedbackSpeech(tx, userId, sessionId, signal, staleBefore), TX_OPTIONS);
+    return deliverSpeech(prepared, feedbackSpeechUsage(sessionId, prepared.requestId));
+  }
+
   return {
-    list, create, read, topicToday, send, transcribe, speech,
+    list, create, read, topicToday, send, transcribe, speech, feedbackSpeech,
     progress: progress.get,
     saveNote: notes.save,
     deleteNote: notes.remove,

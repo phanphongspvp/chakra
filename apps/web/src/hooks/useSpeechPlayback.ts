@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { ConversationRequestError, speakConversationTurn } from '../lib/conversations';
+import { ConversationRequestError, speakConversationTurn, speakFeedbackExample } from '../lib/conversations';
 import { readAudioPeaks } from '../lib/audio-peaks';
 import { isOnline } from '../lib/network';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
 import type { SpeechError, SpeechMeta, SpeechState } from '../components/ConversationTranscript';
+
+// Khóa riêng cho câu ví dụ của nhận xét; mã lượt luôn là UUID nên không trùng.
+export const FEEDBACK_SPEECH_KEY = 'feedback';
+
+function fetchSpeechAudio(conversationId: string, key: string, signal: AbortSignal) {
+  return key === FEEDBACK_SPEECH_KEY
+    ? speakFeedbackExample(conversationId, signal)
+    : speakConversationTurn(conversationId, key, signal);
+}
 
 const SPEECH_ERRORS: Record<number, TranslationKey> = {
   401: 'speechError.unauthorized',
@@ -15,7 +24,7 @@ const SPEECH_ERRORS: Record<number, TranslationKey> = {
 };
 
 /**
- * Tải và phát giọng nói của từng lượt AI bằng file WAV thật từ backend.
+ * Tải và phát giọng nói của từng lượt AI (và câu ví dụ của nhận xét) bằng file WAV thật từ backend.
  * Chỉ tạo TTS sau khi người dùng bấm Phát; đổi buổi thì bỏ âm thanh cũ.
  */
 export function useSpeechPlayback(conversationId: string | null) {
@@ -114,7 +123,7 @@ export function useSpeechPlayback(conversationId: string | null) {
     controller.current = request;
     setSpeech({ turnId, state: 'loading' });
     try {
-      const audio = await speakConversationTurn(conversationId, turnId, request.signal);
+      const audio = await fetchSpeechAudio(conversationId, turnId, request.signal);
       if (request.signal.aborted) return;
       const url = URL.createObjectURL(audio);
       speechUrls.current.set(turnId, url);

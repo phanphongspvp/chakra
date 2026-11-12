@@ -55,7 +55,7 @@ export function PracticeBody({
       {feedbackView && conversation && (
         <PracticeFeedback conversation={conversation} ending={ending} errorKey={feedbackError}
           onRetry={onRetryFeedback} onCheck={onCheckFeedback}
-          onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} />
+          onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} speech={speech} onPlay={onPlay} />
       )}
 
       {conversation && !feedbackView && (
