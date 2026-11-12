@@ -123,7 +123,7 @@ Phương án đã được triển khai; mục này ghi phần thay đổi so v�
 - **Phép đo thêm:** request tới `fonts.googleapis.com`/`fonts.gstatic.com` và font/ảnh trả mã lỗi hoặc tải thất bại. Trước khi chạy axe, script chờ animation ngắn kết thúc để tránh đọc tương phản giữa lúc phần tử đang mờ dần.
 - **CI:** ở thời điểm CHAKRA-97 job còn ở giai đoạn 1 với `continue-on-error` nên chưa chặn PR; timeout là 20 phút sau sự cố mirror apt ở PR #105. Quyết định bỏ cờ giai đoạn 1 được chốt ở CHAKRA-108.
 - **CHAKRA-108 — giai đoạn 2:** bỏ `continue-on-error` khỏi job `Rendered UI checks` sau khi `pnpm check:ui` đạt 39 lượt, 0 lỗi chặn trên `main` `e2d2580`. P0 giờ làm job đỏ, và vì `deploy-production.yml` gọi lại `ci.yml` rồi chỉ chạy `deploy` khi job này thành công nên deploy production cũng dừng. Chưa bật branch protection, nên “chặn” vẫn là job đỏ chứ chưa phải nút merge bị khóa. `scripts/check-ci-gate.test.mjs` giữ cả hai ràng buộc này khi chạy `pnpm test`.
-- **Chưa tự động hóa:** thứ tự Tab/focus ring, `prefers-reduced-motion`, zoom 200%, i18n Việt/Anh, mic bị chặn và đang tải bản ghi. Axe không bao phủ toàn bộ WCAG và không đánh giá thẩm mỹ.
+- **Chưa tự động hóa:** thứ tự Tab/focus ring, `prefers-reduced-motion`, zoom 200%, i18n Việt/Anh và chất lượng âm thanh thật. Axe không bao phủ toàn bộ WCAG và không đánh giá thẩm mỹ.
 
 ## Tham khảo
 

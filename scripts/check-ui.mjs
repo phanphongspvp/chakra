@@ -64,6 +64,52 @@ const SCENARIOS = [
   { id: 'feedback-pending', label: 'Nhận xét đang tạo', screens: ['practice'], expect: { practice: '.feedback-spinner' } },
   { id: 'turn-failed', label: 'Lượt gửi lỗi', screens: ['practice'], expect: { practice: '.turn-failure' } },
   { id: 'offline', label: 'Ngoại tuyến', screens: ['practice'], expect: { practice: '.turn-ai' } },
+  {
+    id: 'uploading',
+    label: 'Đang tải bản ghi',
+    screens: ['practice'],
+    mic: 'stream',
+    expect: { practice: '.voice-upload' },
+    prepare: async (page) => {
+      await page.locator('.voice-button').click();
+      // Chờ một nhịp để MediaRecorder có dữ liệu trước khi dừng.
+      await page.waitForTimeout(300);
+      await page.getByRole('button', { name: 'Dừng và gửi' }).click();
+    },
+    assert: async (page) => {
+      const failures = [];
+      const text = await page.locator('.voice-upload').innerText();
+      if (!text.includes('Đang tải bản ghi lên…')) failures.push('thiếu nhãn “Đang tải bản ghi lên…”');
+      if (!text.includes('Bước 1/2')) failures.push('thiếu nhãn “Bước 1/2”');
+      if (!(await page.getByRole('button', { name: 'Hủy' }).isEnabled())) failures.push('nút Hủy bị tắt');
+      const composer = page.locator('.practice-dock textarea, .practice-dock input').first();
+      if (await composer.isEnabled()) failures.push('ô gõ vẫn bật khi đang tải bản ghi');
+      return failures;
+    },
+  },
+  {
+    id: 'mic-denied',
+    label: 'Mic bị chặn',
+    screens: ['practice'],
+    mic: 'denied',
+    expect: { practice: '.mic-alert' },
+    prepare: async (page) => {
+      await page.locator('.voice-button').click();
+    },
+    assert: async (page) => {
+      const failures = [];
+      const alert = await page.locator('.mic-alert').innerText();
+      if (!alert.includes('Chưa dùng được micro.')) failures.push('thiếu nhãn “Chưa dùng được micro.”');
+      if (!alert.includes('từ chối quyền micro')) failures.push('thiếu hướng dẫn theo mã denied');
+      if (!(await page.getByRole('button', { name: 'Thử lại' }).isEnabled())) failures.push('nút Thử lại bị tắt');
+      const composer = page.locator('.practice-dock textarea, .practice-dock input').first();
+      if (!(await composer.isEnabled())) failures.push('ô gõ bị khóa khi chỉ micro bị chặn');
+      await composer.focus();
+      await page.keyboard.type('hello');
+      if ((await composer.inputValue()) !== 'hello') failures.push('ô gõ không nhận chữ từ bàn phím');
+      return failures;
+    },
+  },
 ];
 
 function run(command, args) {
@@ -154,6 +200,8 @@ async function installRoutes(page, scenario) {
     const url = new URL(request.url());
     if (url.pathname.startsWith('/api/')) {
       const fixture = resolveFixture(request.method(), request.url(), scenario);
+      // `null` = fixture cố ý không phản hồi để giữ trạng thái đang tải.
+      if (!fixture) return;
       await route.fulfill({
         status: fixture.status,
         contentType: 'application/json',
@@ -167,6 +215,29 @@ async function installRoutes(page, scenario) {
     }
     await route.abort();
   });
+}
+
+/**
+ * Giả lập micro ngay trong trình duyệt để kiểm tra trạng thái ghi âm mà không cần micro thật.
+ * `stream` trả âm thanh tổng hợp từ WebAudio; `denied` từ chối quyền như khi người dùng bấm "Chặn".
+ */
+function installMicStub(page, mode) {
+  return page.addInitScript((stubMode) => {
+    if (!navigator.mediaDevices) return;
+    if (stubMode === 'denied') {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+      return;
+    }
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      await context.resume();
+      const oscillator = context.createOscillator();
+      const destination = context.createMediaStreamDestination();
+      oscillator.connect(destination);
+      oscillator.start();
+      return destination.stream;
+    };
+  }, mode);
 }
 
 /** Theo dõi font ngoài và asset 404 trên từng trang, không phụ thuộc nội dung màn hình. */
@@ -226,7 +297,7 @@ async function openScreen(page, screen) {
   await page.evaluate(async () => { await document.fonts.ready; });
 }
 
-/* global document, window, getComputedStyle, requestAnimationFrame, setTimeout */
+/* global document, window, getComputedStyle, requestAnimationFrame, setTimeout, AudioContext, DOMException, navigator */
 export function collectGeometry() {
   const isVisible = (element) => {
     const style = getComputedStyle(element);
@@ -296,8 +367,10 @@ async function auditScreen(browser, viewport, scenario, screenId) {
   const page = await context.newPage();
   const assets = trackAssets(page);
   await installRoutes(page, scenario.id);
+  if (scenario.mic) await installMicStub(page, scenario.mic);
   try {
     await openScreen(page, screen);
+    if (scenario.prepare) await scenario.prepare(page);
     const expected = scenario.expect?.[screenId];
     if (expected) await page.waitForSelector(expected, { timeout: 10000 });
     await waitForAnimations(page);
@@ -308,9 +381,11 @@ async function auditScreen(browser, viewport, scenario, screenId) {
     }
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     const geometry = await page.evaluate(collectGeometry);
+    const scenarioFailures = scenario.assert ? await scenario.assert(page) : [];
     return {
       results,
       geometry,
+      scenarioFailures,
       externalFonts: [...assets.externalFonts],
       assetErrors: [...assets.assetErrors],
     };
@@ -320,12 +395,12 @@ async function auditScreen(browser, viewport, scenario, screenId) {
   }
 }
 
-function reportScreen(name, viewport, { results, geometry, externalFonts, assetErrors }) {
+function reportScreen(name, viewport, { results, geometry, scenarioFailures, externalFonts, assetErrors }) {
   const blocking = results.violations.filter((violation) => BLOCKING_IMPACTS.has(violation.impact));
   const advisory = results.violations.filter((violation) => !BLOCKING_IMPACTS.has(violation.impact));
   const label = `${name} @ ${viewport.width}x${viewport.height}`;
   const failures = blocking.length + (geometry.overflow ? 1 : 0) + geometry.smallText.length
-    + externalFonts.length + assetErrors.length;
+    + externalFonts.length + assetErrors.length + scenarioFailures.length;
   console.log(`\n${label}: ${blocking.length} lỗi axe chặn, ${advisory.length} cảnh báo axe, `
     + `${geometry.overflow ? 'CÓ' : 'không'} tràn ngang, ${geometry.smallText.length} chữ dưới 11px, `
     + `${externalFonts.length} request font ngoài, ${assetErrors.length} asset lỗi`);
@@ -342,6 +417,7 @@ function reportScreen(name, viewport, { results, geometry, externalFonts, assetE
   }
   for (const url of externalFonts) console.log(`  - request font ngoài: ${url}; chuyển sang font tự host`);
   for (const error of assetErrors) console.log(`  - asset lỗi: ${error}`);
+  for (const failure of scenarioFailures) console.log(`  - sai trạng thái: ${failure}`);
   return failures;
 }
 

@@ -78,6 +78,20 @@ test('kịch bản rỗng và lỗi tải trả đúng trạng thái', () => {
   }
 });
 
+test('kịch bản đang tải bản ghi và mic bị chặn giữ nguyên dữ liệu, chỉ treo request audio', () => {
+  const audioPath = `/api/conversations/${fixtureIds.active}/turns/${fixtureIds.failedTurn}/audio`;
+  for (const scenario of ['uploading', 'mic-denied']) {
+    const page = parsed(conversationPageSchema, get('/api/conversations', scenario).body, scenario);
+    assert.equal(page.items[0].id, fixtureIds.active, scenario);
+    parsed(conversationSchema, get(`/api/conversations/${fixtureIds.active}`, scenario).body, `${scenario} chi tiết`);
+  }
+
+  // Chỉ kịch bản đang tải mới treo phản hồi; `null` nghĩa là trình duyệt không nhận phản hồi.
+  assert.equal(resolveFixture('POST', audioPath, 'uploading'), null);
+  assert.equal(resolveFixture('POST', audioPath, 'mic-denied').status, 404);
+  assert.equal(resolveFixture('POST', audioPath, 'default').status, 404);
+});
+
 test('màn đăng nhập nhận 401 còn endpoint lạ nhận 404', () => {
   assert.equal(get('/api/auth/me', 'login').status, 401);
   assert.equal(get('/api/khong-ton-tai').status, 404);
