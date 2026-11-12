@@ -125,6 +125,8 @@ const listOrders = {
   'feedback-ready': ['ready', 'active', 'pending', 'failedTurn', 'older'],
   'feedback-pending': ['pending', 'ready', 'active', 'failedTurn', 'older'],
   'turn-failed': ['failedTurn', 'active', 'ready', 'pending', 'older'],
+  uploading: ['active', 'ready', 'pending', 'failedTurn', 'older'],
+  'mic-denied': ['active', 'ready', 'pending', 'failedTurn', 'older'],
   empty: [],
   error: ['active', 'ready', 'pending', 'failedTurn', 'older'],
 };
@@ -166,6 +168,7 @@ function conversationDetail(id) {
  * Trả phản hồi cố định theo kịch bản.
  * `login` chỉ đổi `/api/auth/me` thành 401 để quét màn đăng nhập.
  * `error` làm các endpoint dữ liệu màn hình trả 500; health và phiên vẫn hoạt động.
+ * `uploading` trả `null` cho request tải bản ghi: không phản hồi để giữ trạng thái đang tải.
  */
 export function resolveFixture(method, rawUrl, scenario = 'default') {
   const url = new URL(rawUrl, 'http://fixture.local');
@@ -186,6 +189,12 @@ export function resolveFixture(method, rawUrl, scenario = 'default') {
 
   if (scenario === 'error' && (errorPaths.has(pathname) || pathname.startsWith('/api/conversations/'))) {
     return serverError();
+  }
+
+  const audioMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/turns\/([^/]+)\/audio$/);
+  if (verb === 'POST' && audioMatch) {
+    // `null` = không gửi phản hồi, để trình duyệt giữ trạng thái "đang tải bản ghi".
+    return scenario === 'uploading' ? null : notFound();
   }
 
   if (verb === 'GET' && pathname === '/api/topics/today') {
