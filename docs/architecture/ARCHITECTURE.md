@@ -125,7 +125,15 @@ Màn Luyện tập chỉ hiện **một** trạng thái tại một thời đi�
 - **Hồ sơ:** khối tài khoản gồm avatar 56px, username 26/600 và dòng `Tài khoản do chủ hệ thống cấp.`; nút **Đăng xuất** primary full width giữ trạng thái đang xử lý và lỗi. Mục **Kết nối** hiện đúng ba trạng thái của `useApiHealth` (đang kiểm tra/đã kết nối/không khả dụng), câu mô tả và nút **Kiểm tra lại** outline 40px. Mục **Quyền riêng tư** giữ nội dung đã duyệt hiện có; không đưa câu chờ `[Nội dung chính thức do chủ hệ thống cung cấp]` của mockup vào sản phẩm. Nội dung desktop giới hạn 40rem thay vì kéo hết chiều rộng.
 - **Trạng thái:** Lịch sử giữ hành vi tải/rỗng/lỗi và lỗi tải thêm; khung số liệu lỗi không chặn danh sách. Các nút đều là phần tử điều khiển gốc nên dùng được bằng bàn phím.
 
+## Kiểm chứng giao diện đã render — CHAKRA-97
 
+`pnpm check:ui` là cổng kiểm tra giao diện sau khi build, chạy `vite preview` ở cổng 4173 và điều khiển Chromium bằng Playwright. Lệnh không kết nối API, PostgreSQL hay nhà cung cấp AI; mọi phản hồi đến từ `scripts/ui-fixtures.mjs`.
+
+- **Phạm vi:** 5 màn hình Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ; điều hướng bằng tab bar/rail thật thay vì chỉ tải URL. Mỗi độ rộng 320/390/1280 quét thêm trạng thái rỗng, lỗi tải, ngoại tuyến, nhận xét sẵn sàng/đang tạo và lượt gửi lỗi, tổng 39 lượt.
+- **Fixture:** người dùng giả, chủ đề cố định, danh sách có `nextCursor`/`total`, chi tiết buổi có lượt `replied`/`failed`/`transcribed`, tiến bộ, ghi chú và các trạng thái nhận xét. Fixture được kiểm tra bằng chính schema trong `@companion/shared` qua `scripts/check-ui.test.mjs`, nên lệch hợp đồng làm `pnpm test` thất bại trước khi mở trình duyệt. Không dùng tài khoản, bản chép lời hay âm thanh thật.
+- **Phép đo:** axe-core WCAG 2.0/2.1/2.2 A/AA với impact critical/serious, tràn ngang, chữ chức năng dưới 11px, request tới `fonts.googleapis.com`/`fonts.gstatic.com`, font/ảnh trả mã lỗi hoặc tải thất bại. Mỗi màn hình được chờ animation ngắn kết thúc trước khi đo để tương phản không bị đọc giữa lúc mờ dần.
+- **CI:** job `Rendered UI checks` chạy sau khi cài Chromium, timeout 20 phút và vẫn `continue-on-error` ở giai đoạn 1 nên chưa chặn PR. Chưa có quyết định bỏ cờ này.
+- **Chưa tự động hóa:** thứ tự Tab và focus ring, `prefers-reduced-motion`, zoom 200%, i18n Việt/Anh, mic bị chặn và trạng thái đang tải bản ghi vẫn kiểm tra tay. Axe không bao phủ toàn bộ WCAG và không đánh giá thẩm mỹ; “0 P0” không đồng nghĩa giao diện đúng mockup.
 
 ## PWA cài được trên điện thoại — CHAKRA-39
 `apps/web/public/manifest.webmanifest` khai báo tên, `start_url`, `display: standalone`, màu nền Warm Paper và biểu tượng 192/512 kèm bản maskable; `index.html` thêm manifest, biểu tượng Apple và meta cho iOS. Service worker nguồn ở `apps/web/public/sw.js`; khi build, plugin trong `apps/web/vite.config.ts` chép danh sách precache cùng mã phiên bản vào `dist/sw.js` để mỗi bản có cache riêng và dọn cache cũ khi kích hoạt.

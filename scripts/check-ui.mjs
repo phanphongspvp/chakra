@@ -12,6 +12,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
+import { resolveFixture } from './ui-fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOST = '127.0.0.1';
@@ -24,6 +25,7 @@ const VIEWPORTS = [
 ];
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const BLOCKING_IMPACTS = new Set(['critical', 'serious']);
+const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
 const CHROME_PATHS = [
   process.env.CHROME_PATH,
   '/usr/bin/google-chrome',
@@ -34,11 +36,35 @@ const CHROME_PATHS = [
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
 ];
 
-// Fixture cố định cho màn hình đăng nhập. Màn hình sau đăng nhập sẽ bổ sung sau.
-const API_FIXTURES = {
-  '/api/health': { status: 200, body: { status: 'ok' } },
-  '/api/auth/me': { status: 401, body: { error: 'unauthenticated' } },
+// Năm màn hình chính; điều hướng bằng tab/rail như người dùng thật, không chỉ tải URL.
+const SCREENS = {
+  login: { label: 'Đăng nhập', auth: false, ready: '#login-title' },
+  home: { label: 'Trang chủ', auth: true, ready: '.home-title' },
+  practice: { label: 'Luyện tập', auth: true, nav: 1, ready: '#conversation-title' },
+  history: { label: 'Lịch sử', auth: true, nav: 2, ready: '.history-title' },
+  profile: { label: 'Hồ sơ', auth: true, nav: 3, ready: '.profile-username' },
 };
+
+// Kịch bản dữ liệu giả lập; kịch bản `default` quét đủ bốn màn hình sau đăng nhập.
+const SCENARIOS = [
+  { id: 'login', label: 'Đăng nhập', screens: ['login'] },
+  {
+    id: 'default', label: 'Dữ liệu mặc định', screens: ['home', 'practice', 'history', 'profile'],
+    expect: { home: '.recent-list', practice: '.turn-ai', history: '.history-list', profile: '.profile-api-status' },
+  },
+  {
+    id: 'empty', label: 'Trạng thái rỗng', screens: ['home', 'history'],
+    expect: { home: '.home-state:not(.home-state-error)', history: '.empty-state' },
+  },
+  {
+    id: 'error', label: 'Lỗi tải dữ liệu', screens: ['home', 'history'],
+    expect: { home: '.home-state-error', history: '.history-state-error' },
+  },
+  { id: 'feedback-ready', label: 'Nhận xét sẵn sàng', screens: ['practice'], expect: { practice: '.feedback-success' } },
+  { id: 'feedback-pending', label: 'Nhận xét đang tạo', screens: ['practice'], expect: { practice: '.feedback-spinner' } },
+  { id: 'turn-failed', label: 'Lượt gửi lỗi', screens: ['practice'], expect: { practice: '.turn-failure' } },
+  { id: 'offline', label: 'Ngoại tuyến', screens: ['practice'], expect: { practice: '.turn-ai' } },
+];
 
 function run(command, args) {
   const result = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', env: process.env });
@@ -122,15 +148,16 @@ async function launchBrowser() {
   }
 }
 
-async function installRoutes(page) {
+async function installRoutes(page, scenario) {
   await page.route('**/*', async (route) => {
-    const url = new URL(route.request().url());
+    const request = route.request();
+    const url = new URL(request.url());
     if (url.pathname.startsWith('/api/')) {
-      const fixture = API_FIXTURES[url.pathname] ?? { status: 404, body: { error: 'not_found' } };
+      const fixture = resolveFixture(request.method(), request.url(), scenario);
       await route.fulfill({
         status: fixture.status,
         contentType: 'application/json',
-        body: JSON.stringify(fixture.body),
+        body: fixture.body === undefined ? '' : JSON.stringify(fixture.body),
       });
       return;
     }
@@ -142,7 +169,64 @@ async function installRoutes(page) {
   });
 }
 
-/* global document, window, getComputedStyle */
+/** Theo dõi font ngoài và asset 404 trên từng trang, không phụ thuộc nội dung màn hình. */
+function trackAssets(page) {
+  const state = { externalFonts: new Set(), assetErrors: new Set() };
+  page.on('request', (request) => {
+    const host = new URL(request.url()).hostname;
+    if (FONT_HOSTS.has(host)) state.externalFonts.add(request.url());
+  });
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    const type = response.request().resourceType();
+    if (response.status() >= 400 && (type === 'font' || type === 'image'
+      || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/icons/'))) {
+      state.assetErrors.add(`${response.status()} ${url.pathname}`);
+    }
+  });
+  page.on('requestfailed', (request) => {
+    const url = new URL(request.url());
+    // Request tới font ngoài đã được ghi riêng; không tính hai lần.
+    if (FONT_HOSTS.has(url.hostname)) return;
+    const type = request.resourceType();
+    if (type === 'font' || type === 'image' || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/icons/')) {
+      state.assetErrors.add(`failed ${url.pathname} (${request.failure()?.errorText ?? 'unknown'})`);
+    }
+  });
+  return state;
+}
+
+async function waitForQuiet(page) {
+  await page.waitForLoadState('networkidle', { timeout: 15000 });
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/**
+ * Chờ animation ngắn (ví dụ rise-in) kết thúc để màu/tương phản không bị đo giữa lúc mờ dần.
+ * Spinner vô hạn có thể không bao giờ xong nên dừng chờ sau 2,5 giây.
+ */
+async function waitForAnimations(page) {
+  await page.evaluate(async () => {
+    const running = document.getAnimations().filter((animation) => animation.playState === 'running');
+    await Promise.race([
+      Promise.allSettled(running.map((animation) => animation.finished)),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
+  });
+}
+
+async function openScreen(page, screen) {
+  await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle', timeout: 20000 });
+  await page.waitForSelector(screen.auth ? '.home-title' : '#login-title', { timeout: 15000 });
+  if (screen.nav !== undefined) {
+    await page.locator('.nav-item, .rail-item').nth(screen.nav).click();
+    await page.waitForSelector(screen.ready, { timeout: 15000 });
+    await waitForQuiet(page);
+  }
+  await page.evaluate(async () => { await document.fonts.ready; });
+}
+
+/* global document, window, getComputedStyle, requestAnimationFrame, setTimeout */
 export function collectGeometry() {
   const isVisible = (element) => {
     const style = getComputedStyle(element);
@@ -206,27 +290,45 @@ function printViolation(violation) {
   if (violation.nodes.length > 3) console.log(`    … và ${violation.nodes.length - 3} phần tử khác`);
 }
 
-function auditViewport(browser, viewport) {
-  return (async () => {
-    const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
-    const page = await context.newPage();
-    await installRoutes(page);
-    try {
-      await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle', timeout: 20000 });
-      const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-      const geometry = await page.evaluate(collectGeometry);
-      return { results, geometry };
-    } finally {
-      await context.close();
+async function auditScreen(browser, viewport, scenario, screenId) {
+  const screen = SCREENS[screenId];
+  const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const assets = trackAssets(page);
+  await installRoutes(page, scenario.id);
+  try {
+    await openScreen(page, screen);
+    const expected = scenario.expect?.[screenId];
+    if (expected) await page.waitForSelector(expected, { timeout: 10000 });
+    await waitForAnimations(page);
+    if (scenario.id === 'offline') {
+      await context.setOffline(true);
+      await page.waitForSelector('.practice-offline', { timeout: 10000 });
+      await waitForAnimations(page);
     }
-  })();
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    const geometry = await page.evaluate(collectGeometry);
+    return {
+      results,
+      geometry,
+      externalFonts: [...assets.externalFonts],
+      assetErrors: [...assets.assetErrors],
+    };
+  } finally {
+    if (scenario.id === 'offline') await context.setOffline(false).catch(() => {});
+    await context.close();
+  }
 }
 
-function reportViewport(viewport, { results, geometry }) {
+function reportScreen(name, viewport, { results, geometry, externalFonts, assetErrors }) {
   const blocking = results.violations.filter((violation) => BLOCKING_IMPACTS.has(violation.impact));
   const advisory = results.violations.filter((violation) => !BLOCKING_IMPACTS.has(violation.impact));
-  const label = `${viewport.width}x${viewport.height}`;
-  console.log(`\n${label}: ${blocking.length} lỗi axe chặn, ${advisory.length} cảnh báo axe, ${geometry.overflow ? 'CÓ' : 'không'} tràn ngang, ${geometry.smallText.length} chữ dưới 11px`);
+  const label = `${name} @ ${viewport.width}x${viewport.height}`;
+  const failures = blocking.length + (geometry.overflow ? 1 : 0) + geometry.smallText.length
+    + externalFonts.length + assetErrors.length;
+  console.log(`\n${label}: ${blocking.length} lỗi axe chặn, ${advisory.length} cảnh báo axe, `
+    + `${geometry.overflow ? 'CÓ' : 'không'} tràn ngang, ${geometry.smallText.length} chữ dưới 11px, `
+    + `${externalFonts.length} request font ngoài, ${assetErrors.length} asset lỗi`);
   for (const violation of blocking) printViolation(violation);
   for (const violation of advisory) printViolation(violation);
   if (geometry.overflow) {
@@ -238,7 +340,9 @@ function reportViewport(viewport, { results, geometry }) {
   for (const item of geometry.smallText) {
     console.log(`  - chữ ${item.fontSize}px tại ${item.tag}${item.className ? `.${item.className.split(/\s+/).join('.')}` : ''}: “${item.text}”; tăng lên tối thiểu 11px nếu là chữ chức năng`);
   }
-  return blocking.length + (geometry.overflow ? 1 : 0) + geometry.smallText.length;
+  for (const url of externalFonts) console.log(`  - request font ngoài: ${url}; chuyển sang font tự host`);
+  for (const error of assetErrors) console.log(`  - asset lỗi: ${error}`);
+  return failures;
 }
 
 async function main() {
@@ -249,13 +353,20 @@ async function main() {
     console.log('• Mở vite preview…');
     server = await startPreview();
     browser = await launchBrowser();
-    console.log(`• Quét ${BASE_URL}/ ở ${VIEWPORTS.map(({ width }) => width).join('/')}px`);
+    console.log(`• Quét ${BASE_URL} qua điều hướng tab/rail ở ${VIEWPORTS.map(({ width }) => width).join('/')}px`);
     let failures = 0;
+    let audits = 0;
     for (const viewport of VIEWPORTS) {
-      const result = await auditViewport(browser, viewport);
-      failures += reportViewport(viewport, result);
+      for (const scenario of SCENARIOS) {
+        for (const screenId of scenario.screens) {
+          const result = await auditScreen(browser, viewport, scenario, screenId);
+          failures += reportScreen(`${scenario.label} · ${SCREENS[screenId].label}`, viewport, result);
+          audits += 1;
+        }
+      }
     }
-    console.log(`\nKết quả: ${failures === 0 ? 'ĐẠT (không có P0)' : `KHÔNG ĐẠT (${failures} P0)`}`);
+    console.log(`\nĐã quét ${audits} lượt (màn hình × trạng thái × độ rộng).`);
+    console.log(`Kết quả: ${failures === 0 ? 'ĐẠT (không có P0)' : `KHÔNG ĐẠT (${failures} P0)`}`);
     process.exitCode = failures === 0 ? 0 : 1;
   } catch (error) {
     console.error(`\nKhông hoàn tất kiểm tra giao diện: ${error.message}`);

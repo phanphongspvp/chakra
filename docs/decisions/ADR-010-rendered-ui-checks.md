@@ -1,6 +1,6 @@
 # ADR-010 — Kiểm tra giao diện đã render trong CI
 
-**Trạng thái:** Đề xuất cho [CHAKRA-77](https://github.com/phanphongspvp/chakra/issues/77), chờ người dùng chốt. Chưa thêm dependency, script hay job CI; không thay bốn lệnh gốc `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Việc triển khai thuộc issue riêng sau khi phương án được duyệt.
+**Trạng thái:** Đã chấp nhận và triển khai ở [CHAKRA-86](https://github.com/phanphongspvp/chakra/issues/86); mở rộng phạm vi sau đăng nhập ở [CHAKRA-97](https://github.com/phanphongspvp/chakra/issues/97). Job CI giai đoạn 1 vẫn `continue-on-error` và chưa chặn PR. Không thay bốn lệnh gốc `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
 
 ## Bối cảnh
 
@@ -90,6 +90,8 @@ ui-check:
 - Thời gian: đo trên máy 4,68 giây cho 3 viewport sau khi đã có trình duyệt; cộng build và cài Chromium. Ước tính 15–25 giây khi cache trình duyệt, 60–120 giây khi tải Chromium lần đầu. Cache `~/.cache/ms-playwright` theo khóa `playwright-1.65.0` để giữ job trong giới hạn 10 phút.
 - Thay đổi tài liệu khi triển khai: thêm `pnpm check:ui` vào `README`/`AGENTS.md` nếu lệnh được chấp nhận; giữ nguyên bốn lệnh gốc.
 
+Phạm vi fixture, timeout và phép đo hiện tại đã khác bản đề xuất; xem mục “Cập nhật sau triển khai — CHAKRA-86 và CHAKRA-97”.
+
 ## Phương án không chọn
 
 - **`impeccable`:** mạnh về luật thiết kế và biết `DESIGN.md`, nhưng mỗi lần chỉ quét một viewport, luật “slop” đánh dấu các lựa chọn có chủ đích của Quiet Fluency, và không thay thế kiểm tra a11y chuẩn. Có thể giữ làm công cụ chạy tay, không làm cổng CI.
@@ -97,9 +99,9 @@ ui-check:
 
 ## Phần chưa kiểm chứng
 
-- Chưa quét màn hình sau đăng nhập (Luyện tập, Lịch sử, ghi âm) vì cần tài khoản/fixture phiên giả; các màn hình này có thể có lỗi tương phản, tràn ngang hoặc cỡ chữ mà trang đăng nhập không có.
-- Chưa chạy thử trên GitHub Actions: thời gian cài Chromium, cache và độ ổn định của runner chưa được đo; con số trên là ước tính từ máy cá nhân.
-- Hai phép đo tràn ngang và cỡ chữ chưa được viết thành mã; mới kiểm tra bằng script tạm.
+- Chưa quét màn hình sau đăng nhập (Luyện tập, Lịch sử, ghi âm) vì cần tài khoản/fixture phiên giả; các màn hình này có thể có lỗi tương phản, tràn ngang hoặc cỡ chữ mà trang đăng nhập không có. **Đã bổ sung ở CHAKRA-97** — xem mục “Cập nhật sau triển khai”.
+- Chưa chạy thử trên GitHub Actions: thời gian cài Chromium, cache và độ ổn định của runner chưa được đo; con số trên là ước tính từ máy cá nhân. **Đã chạy sau CHAKRA-86**; job từng chạm timeout 10 phút vì mirror apt chậm và đã nâng lên 20 phút ở CHAKRA-97.
+- Hai phép đo tràn ngang và cỡ chữ chưa được viết thành mã; mới kiểm tra bằng script tạm. **Đã có trong `scripts/check-ui.mjs` từ CHAKRA-86.**
 - `axe-core` không bao phủ hết WCAG và không đánh giá thẩm mỹ; kết quả “0 lỗi” không có nghĩa giao diện đẹp hoặc đúng thiết kế.
 - Chưa kiểm tra khác biệt giữa Chrome 155 trên máy và Chromium 1254 (Chrome for Testing 158) do Playwright 1.65.0 tải; lần chạy thử dùng `playwright-core` 1.65.0 với Chrome có sẵn, không dùng trình duyệt đã ghim.
 - `impeccable`/`sloplint` có thể đổi luật theo phiên bản; kết quả chạy thử chỉ đúng với phiên bản/commit ghi ở trên.
@@ -109,6 +111,17 @@ ui-check:
 - Thêm 2 devDependency và một bước tải trình duyệt vào CI; đổi lại có cổng chặn cho ba lỗi đã nêu.
 - Cần một issue triển khai riêng để thêm script, fixture, job và cập nhật tài liệu; ADR này không tự cho phép sửa mã.
 - Kiểm tra tay trong `chakra-verify-change` vẫn giữ cho các trạng thái khó tự động hóa (lỗi mạng, phục hồi, focus, nội dung động).
+
+## Cập nhật sau triển khai — CHAKRA-86 và CHAKRA-97
+
+Phương án đã được triển khai; mục này ghi phần thay đổi so với bản đề xuất, không thay đổi quyết định chọn `axe-core` + Playwright.
+
+- **CHAKRA-86:** thêm `scripts/check-ui.mjs`, `pnpm check:ui`, job `Rendered UI checks` và fixture `/api/health` + `/api/auth/me` 401. Giai đoạn đầu chỉ quét màn đăng nhập.
+- **CHAKRA-97 — phạm vi:** mở rộng quét 5 màn hình Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ ở 320/390/1280 bằng điều hướng tab bar/rail thật. Thêm trạng thái rỗng, lỗi tải, ngoại tuyến, nhận xét sẵn sàng/đang tạo và lượt gửi lỗi; tổng 39 lượt mỗi lần chạy.
+- **Fixture:** chuyển dữ liệu cố định sang `scripts/ui-fixtures.mjs`; có người dùng giả, chủ đề, danh sách phân trang, chi tiết buổi với lượt `replied`/`failed`/`transcribed`, tiến bộ và ghi chú. `scripts/check-ui.test.mjs` đối chiếu fixture với schema `@companion/shared`; không dùng tài khoản, bản chép lời, âm thanh hay PostgreSQL thật.
+- **Phép đo thêm:** request tới `fonts.googleapis.com`/`fonts.gstatic.com` và font/ảnh trả mã lỗi hoặc tải thất bại. Trước khi chạy axe, script chờ animation ngắn kết thúc để tránh đọc tương phản giữa lúc phần tử đang mờ dần.
+- **CI:** job vẫn ở giai đoạn 1 với `continue-on-error` nên chưa chặn PR; timeout đang là 20 phút sau sự cố mirror apt ở PR #105. Chưa có quyết định bỏ cờ giai đoạn 1.
+- **Chưa tự động hóa:** thứ tự Tab/focus ring, `prefers-reduced-motion`, zoom 200%, i18n Việt/Anh, mic bị chặn và đang tải bản ghi. Axe không bao phủ toàn bộ WCAG và không đánh giá thẩm mỹ.
 
 ## Tham khảo
 

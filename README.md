@@ -119,7 +119,7 @@ pnpm build
 - **Test:** kiểm thử schema dùng chung, API qua Fastify `inject` và trạng thái kết nối của giao diện với phản hồi giả lập. Không cần mở cổng mạng hay gọi AI thật.
 - **Test tích hợp:** chạy thêm `pnpm test:integration` với PostgreSQL đã chuẩn bị như trên. Lệnh này được CI bắt buộc chạy riêng; bốn lệnh gốc không thay thế kiểm thử tích hợp.
 - **Test script deploy:** `bash infra/scripts/deploy.test.sh` chạy harness với `git`/`docker`/`curl`/`flock` giả lập; không cần VPS, Docker hay dữ liệu thật.
-- **Kiểm tra giao diện đã render:** `pnpm check:ui` biên dịch gói chung/web, mở `vite preview` ở cổng 4173, quét trang đăng nhập ở 320/390/1280 bằng `axe-core` + Playwright, kiểm tra tràn ngang và chữ chức năng dưới 11px. Lần đầu cần `pnpm exec playwright install chromium` hoặc đặt `CHROME_PATH` trỏ tới Chrome có sẵn; trên máy đã có trình duyệt, lệnh mất khoảng 10 giây. Lỗi P0 làm lệnh trả mã 1; job CI `Rendered UI checks` đang ở giai đoạn 1 `continue-on-error` nên chưa chặn PR. Lệnh chỉ dùng fixture API trong `scripts/check-ui.mjs`, không kết nối API/AI thật; màn hình sau đăng nhập chưa được quét nên vẫn phải kiểm tra tay.
+- **Kiểm tra giao diện đã render:** `pnpm check:ui` biên dịch gói chung/web, mở `vite preview` ở cổng 4173, rồi quét **5 màn hình** (Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ) ở 320/390/1280 bằng cách bấm tab/rail thật. Mỗi lượt chạy `axe-core` (WCAG A/AA, impact critical/serious), kiểm tra tràn ngang, chữ chức năng dưới 11px, request tới `fonts.googleapis.com`/`fonts.gstatic.com` và font/ảnh 404; tổng cộng 39 lượt cho cả trạng thái rỗng, lỗi tải, ngoại tuyến, nhận xét sẵn sàng/đang tạo và lượt gửi lỗi. Lần đầu cần `pnpm exec playwright install chromium` hoặc đặt `CHROME_PATH` trỏ tới Chrome có sẵn; trên máy đã có trình duyệt, lệnh mất khoảng 1–2 phút. Lỗi P0 làm lệnh trả mã 1; job CI `Rendered UI checks` đang ở giai đoạn 1 `continue-on-error` nên chưa chặn PR. Lệnh chỉ dùng fixture cố định trong `scripts/ui-fixtures.mjs`, không kết nối API/AI/PostgreSQL. Phần chưa tự động hóa (focus, `prefers-reduced-motion`, zoom 200%, i18n, mic bị chặn, đang tải bản ghi) vẫn phải kiểm tra tay theo `chakra-verify-change`.
 - **Build:** tạo mã JavaScript và khai báo kiểu cho gói chung, mã JavaScript cho API và file web tĩnh trong thư mục `dist/` tương ứng. Mã kiểm thử không được đưa vào bản dựng API/gói chung.
 
 Các gói được biên dịch theo thứ tự phụ thuộc. Lệnh `dev`, `typecheck`, `test` tự biên dịch gói chung trước, nên không cần chạy build riêng từ đầu. Gói chung không nhập mã của app, không dùng API riêng của nền tảng và không gây tác dụng phụ khi nạp.
@@ -231,7 +231,7 @@ Khi đổi `TTS_PROVIDER` hoặc khóa, phải **dừng và chạy lại `pnpm d
 
 Màn **Luyện tập** chia ba vùng cố định theo chiều cao màn hình: đầu màn (dòng `Buổi · ngày · trạng thái`, tiêu đề chủ đề thật, chip chọn buổi, nút `+`, tải lại và **Kết thúc**), vùng hội thoại cuộn độc lập, và bảng nhập dính trên tab bar. Nhờ vậy ở 320/390 nút **Nhấn để nói** và ô nhập luôn thấy khi mở màn; cuộn hội thoại không đẩy header hay bảng nhập. Bảng nhập nền trắng bo 28 ở góc trên, gồm nút micro 48, ô nhập 44 kèm bộ đếm `0 / 1000`, nút **Gửi** pill 40 và hai chip 36 **Gợi ý**, **Ghi chú** mở popover nên panel không cao thêm.
 
-Waveform của câu trả lời AI dùng dữ liệu thật: sau khi tải WAV, trình duyệt giải mã để lấy biên độ và thời lượng; khi chưa có thì hiện thanh tiến trình đơn giản, không bịa thời lượng. Ô nhập giới hạn hiển thị **1000 ký tự** (API vẫn nhận tối đa 2000); không đổi hợp đồng API hội thoại, STT/TTS hay giới hạn ký tự phía máy chủ. Bố cục ba cột desktop thuộc issue riêng.
+Waveform của câu trả lời AI dùng dữ liệu thật: sau khi tải WAV, trình duyệt giải mã để lấy biên độ và thời lượng; khi chưa có thì hiện thanh tiến trình đơn giản, không bịa thời lượng. Ô nhập giới hạn hiển thị **1000 ký tự** (API vẫn nhận tối đa 2000); không đổi hợp đồng API hội thoại, STT/TTS hay giới hạn ký tự phía máy chủ. Bố cục ba cột desktop đã làm ở CHAKRA-95.
 
 ## Giao diện và design token (CHAKRA-41)
 
@@ -243,16 +243,21 @@ Mã nguồn web được chia theo vai trò: `app/` (App, điều hướng), `sc
 
 **Điều hướng:** app shell có header 56px và bottom navigation 68px trên mobile, rail trái 240px từ 1024px với bốn mục **Trang chủ / Luyện nói / Lịch sử / Hồ sơ** (CHAKRA-90). Điều hướng bằng state React (`Screen` trong `apps/web/src/app/navigation.ts`), không thêm thư viện router. Tải lại trang quay về Trang chủ và không làm vỡ giao diện; link trực tiếp tới từng màn hình chưa được hỗ trợ. Phiên đăng nhập do `useSession` giữ và dùng chung giữa các màn hình. Trạng thái kết nối API nằm trong **Hồ sơ** để không chiếm màn hình học.
 
-Bảng dưới ghi lại phạm vi đã làm ở #41; cột mockup trỏ tới bộ mockup hiện tại trong `mockup/` để đối chiếu, không phải bản mockup lúc làm #41.
+Bảng dưới là đối chiếu cuối của redesign Warm Paper (CHAKRA-90–CHAKRA-95, chốt ở CHAKRA-97). Cột bằng chứng ghi kết quả `pnpm check:ui` hoặc ghi chú kiểm tra tay; ảnh chụp chỉ dùng trong phiên làm việc, không commit.
 
-| Hiện tại (trước #41) | Mockup hiện tại (CHAKRA-88) | Việc đã làm trong #41 | Tính năng thuộc issue khác |
+| Màn hình / trạng thái | Mockup | File mã | Bằng chứng |
 | --- | --- | --- | --- |
-| Đăng nhập trong `AccountPanel` | `mockup/mobile/screens/01_login` | Màn hình đăng nhập riêng, token, lỗi/đang xử lý | Không thêm chức năng mới |
-| Trang chủ gồm intro, health, hội thoại | `mockup/mobile/screens/02_home` | Header, bottom nav, CTA, buổi gần đây từ dữ liệu thật | Goal/streak/XP: ngoài phạm vi MVP |
-| `ConversationPanel` một thẻ lớn | `mockup/mobile/screens/03_practice` | Bubble người học/AI, ghi âm, phát TTS, lỗi và thử lại | Gợi ý #36; kết thúc/góp ý #37 |
-| Chọn buổi bằng `<select>` | `mockup/mobile/screens/04_history` | Màn hình Lịch sử dạng thẻ, trạng thái rỗng thật | Bộ lọc: ngoài phạm vi; ghi chú/tiến bộ đã làm ở #38 |
-| Không có điều hướng | Bottom nav bốn mục | State điều hướng, trạng thái active, giữ phiên | PWA đã xong ở #39 |
-| Thẻ trạng thái API trên trang | Không có trong mockup | Chuyển vào Hồ sơ | Không |
+| Đăng nhập | `mockup/mobile/screens/01_login` | `apps/web/src/screens/LoginScreen.tsx`, `apps/web/src/components/AppHeader.tsx` | `check:ui` 320/390/1280; Tab + focus ring; i18n Anh |
+| Trang chủ, chủ đề hôm nay và buổi gần đây | `mockup/mobile/screens/02_home`, `mockup/desktop/screens/01_home` | `HomeScreen.tsx`, `TodayTopicCard.tsx`, `SessionTopic.tsx` | `check:ui` mặc định/rỗng/lỗi; zoom 200%; i18n Anh |
+| Luyện tập mobile: hội thoại, waveform, bảng nhập dính đáy | `mockup/mobile/screens/03_practice`, `03b_practice_en` | `PracticeScreen.tsx`, `ConversationPanel.tsx`, `PracticeHeader/Body/Dock`, `VoiceRecorder`, `AudioWaveform` | `check:ui` mặc định/lượt gửi lỗi/ngoại tuyến; Tab tới ô nhập và nút gửi; aria-label |
+| Luyện tập desktop ba cột | `mockup/desktop/screens/02_practice` | `PracticeScreen.tsx`, `PracticeSessions.tsx`, `PracticeSide.tsx` | `check:ui` 1280; Tab qua rail → nội dung → composer; zoom 200% |
+| Lịch sử và số liệu tiến bộ | `mockup/mobile/screens/04_history`, `mockup/desktop/screens/03_history` | `HistoryScreen.tsx`, `HistoryProgress.tsx` | `check:ui` mặc định/rỗng/lỗi; zoom 200%; i18n Anh |
+| Hồ sơ, kết nối và quyền riêng tư | `mockup/mobile/screens/05_profile` | `ProfileScreen.tsx`, `useApiHealth.ts` | `check:ui` mặc định; Tab + focus ring; i18n Anh |
+| Nhận xét sẵn sàng / đang tạo | `mockup/mobile/states/05_feedback_ready`, `06_feedback_pending_failed_unclear` | `PracticeFeedback.tsx`, `useSpeechPlayback.ts` | `check:ui` feedback-ready/feedback-pending; reduced motion giữ chữ trạng thái |
+| Gửi lượt thất bại | `mockup/mobile/states/02_send_failed` | `ConversationTranscript.tsx`, `PracticeDock.tsx` | `check:ui` turn-failed; nút chuẩn bị thử lại có trong thứ tự Tab |
+| Ngoại tuyến | `mockup/mobile/states/01_offline` | `PracticeStates.tsx`, `AppNotices.tsx`, `useOnlineStatus.ts` | `check:ui` offline; băng có `aria-live`, ô nhập bị khóa |
+| Rỗng, lỗi tải, băng cập nhật PWA | `mockup/mobile/states/07_update_banner_loading_empty_error` | `HomeScreen.tsx`, `HistoryScreen.tsx`, `AppNotices.tsx` | `check:ui` empty/error; băng cập nhật kiểm tra tay |
+| Đang tải bản ghi, mic bị chặn | `mockup/mobile/states/03_uploading`, `04_mic_denied` | `VoiceRecorder.tsx`, `PracticeDock.tsx` | Kiểm tra tay; không tự động hóa vì cần quyền micro/âm thanh thật |
 
 Trang chủ và Lịch sử chỉ hiển thị buổi luyện thật từ API; khi chưa có dữ liệu thì dùng trạng thái rỗng. Không hiển thị streak, mục tiêu 15 phút, điểm phát âm, CEFR, B1 target hay thống kê tuần khi chưa có dữ liệu/chức năng.
 
@@ -508,14 +513,14 @@ pnpm check:agents
 
 ## Phạm vi và review
 
-Repo đã hoàn thành **MVP theo blueprint 4.1–4.4** (mốc M1–M3) và đang chạy production. Toàn bộ issue GitHub đã đóng; không còn PR mở. Các phần đã có: đăng nhập riêng và dữ liệu tách theo người dùng, hội thoại văn bản/STT/TTS, chủ đề và gợi ý, kết thúc buổi và góp ý, lịch sử/ghi chú/tiến bộ, PWA, CI và deploy tự động từ `release-prd`.
+Repo đã hoàn thành **MVP theo blueprint 4.1–4.4** (mốc M1–M3) và đang chạy production. Các issue MVP đã đóng; kế hoạch redesign Warm Paper đang theo dõi ở [CHAKRA-88](https://github.com/phanphongspvp/chakra/issues/88). Các phần đã có: đăng nhập riêng và dữ liệu tách theo người dùng, hội thoại văn bản/STT/TTS, chủ đề và gợi ý, kết thúc buổi và góp ý, lịch sử/ghi chú/tiến bộ, PWA, CI và deploy tự động từ `release-prd`.
 
 **Chưa kiểm chứng hoặc còn giới hạn:**
 
 - STT/TTS/PWA mới kiểm chứng trên máy tính và trình duyệt mô phỏng điện thoại; chưa thử micro/giọng thật, Safari `audio/mp4` hoặc cài trên điện thoại thật.
 - Supabase Free chưa có backup/PITR và chưa diễn tập khôi phục; chỉ dùng dữ liệu cá nhân với rủi ro đã chấp nhận.
 - Chưa có bằng chứng trong repo rằng monitor UptimeRobot và cảnh báo Telegram đã bật trên production; cần xác nhận trên VPS.
-- `pnpm check:ui` chỉ quét trang đăng nhập; màn hình sau đăng nhập vẫn phải kiểm tra tay.
+- `pnpm check:ui` quét 5 màn hình và các trạng thái chính bằng fixture; vẫn phải kiểm tra tay focus, reduced motion, zoom 200%, i18n và trạng thái cần micro/âm thanh thật.
 - Đợt dùng thử học tập 14 ngày (blueprint 7.4) chưa thực hiện.
 
 **Review và phát hành:** mọi thay đổi vẫn cần người dùng review và gộp PR; agent không tự gộp. Gộp PR từ `main` vào `release-prd` sẽ kích hoạt `Deploy production` theo [ADR-008](docs/decisions/ADR-008-automatic-production-deploy.md).
