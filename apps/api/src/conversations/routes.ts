@@ -100,6 +100,27 @@ export function registerConversations(app: FastifyInstance, database: Database, 
         reply.raw.off('close', close);
       }
     });
+    // Chỉ dịch câu AI đã lưu của đúng người dùng; bản dịch đã có được trả lại nên bấm lại không tốn hạn mức.
+    app.post<{ Params: { sessionId: string; turnId: string } }>('/conversations/:sessionId/turns/:turnId/translation', { bodyLimit: 256 }, async (request, reply) => {
+      const sessionId = conversationIdSchema.safeParse(request.params.sessionId);
+      const turnId = turnIdSchema.safeParse(request.params.turnId);
+      if (!sessionId.success || !turnId.success || !emptyJsonBodySchema.safeParse(request.body).success) {
+        return reply.code(400).send({ message: 'Lượt cần dịch không hợp lệ.' });
+      }
+      // Trình duyệt đóng kết nối trước lúc giữ chỗ thì không phát sinh phí; lời gọi đã bắt đầu vẫn chạy tới hạn
+      // của nó để lưu bản dịch, thay vì bị ngắt và rơi vào trạng thái "chưa xác định".
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      const close = () => { if (!reply.raw.writableFinished) controller.abort(); };
+      request.raw.once('aborted', abort);
+      reply.raw.once('close', close);
+      try {
+        return await service.translation(request.authenticatedSession!.user.id, sessionId.data, turnId.data, controller.signal);
+      } finally {
+        request.raw.off('aborted', abort);
+        reply.raw.off('close', close);
+      }
+    });
     app.post<{ Params: { sessionId: string; turnId: string } }>('/conversations/:sessionId/turns/:turnId/speech', { bodyLimit: 256 }, async (request, reply) => {
       const sessionId = conversationIdSchema.safeParse(request.params.sessionId);
       const turnId = turnIdSchema.safeParse(request.params.turnId);

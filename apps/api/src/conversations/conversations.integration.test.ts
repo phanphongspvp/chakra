@@ -49,7 +49,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     app = buildApp({ logger: { stream, serializers: { req: (request) => ({ method: request.method }) },
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } },
     await openDatabase(isolated.href), authConfig({ APP_ORIGIN: origin }),
-    { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 300, ...overrides } } });
+    { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 300, ...overrides } } });
     await app.ready();
   };
 

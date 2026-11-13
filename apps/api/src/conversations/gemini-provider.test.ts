@@ -4,7 +4,7 @@ import { SYSTEM_PROMPT } from './context.js';
 import { ProviderError } from './provider.js';
 
 const secret = 'fake-gemini-key-must-not-leak';
-const config = { apiKey: secret, model: 'gemini-2.5-flash-lite', maxOutputTokens: 150 };
+const config = { apiKey: secret, model: 'gemini-2.5-flash-lite', maxOutputTokens: 150, translationMaxOutputTokens: 900 };
 const messages = [{ role: 'user' as const, content: 'Hi' }, { role: 'assistant' as const, content: 'Hello!' }, { role: 'user' as const, content: 'I like cats.' }];
 const ok = (body: unknown, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
 const provider = (response: () => Response | Promise<Response>) => {
@@ -36,7 +36,7 @@ describe('adapter Gemini (fetch giả, không gọi mạng)', () => {
     expect(body.systemInstruction.parts[0].text).toBe(prompt);
   });
 
-  it('bỏ temperature và dùng thinkingLevel cho model 3.5', async () => {    const config35 = { apiKey: secret, model: 'gemini-3.5-flash-lite', maxOutputTokens: 150 };
+  it('bỏ temperature và dùng thinkingLevel cho model 3.5', async () => {    const config35 = { apiKey: secret, model: 'gemini-3.5-flash-lite', maxOutputTokens: 150, translationMaxOutputTokens: 900 };
     const fetchImpl = vi.fn(async () => ok({ candidates: [{ content: { parts: [{ text: 'Hi' }] } }] }));
     const adapter = geminiProvider(config35, fetchImpl as unknown as typeof fetch);
     await expect(adapter.reply(messages, signal(), SYSTEM_PROMPT)).resolves.toEqual({ text: 'Hi' });
@@ -65,6 +65,32 @@ describe('adapter Gemini (fetch giả, không gọi mạng)', () => {
     for (const body of ['not json', 'null', {}, { candidates: [] }, { candidates: [{ content: { parts: [{ text: '  ' }] } }] }, { candidates: [{ finishReason: 'SAFETY' }] }]) {
       await expect(provider(() => ok(body)).adapter.reply(messages, signal(), SYSTEM_PROMPT)).rejects.toMatchObject({ kind: 'invalid' });
     }
+  });
+
+  it('dịch câu AI sang tiếng Việt bằng ngân sách đầu ra riêng, bỏ phần thought', async () => {
+    const { fetchImpl } = provider(() => ok({
+      candidates: [{ content: { parts: [{ text: 'hidden', thought: true }, { text: ' Xin chào! ' }] } }],
+      usageMetadata: { totalTokenCount: 21 },
+    }));
+    const adapter = geminiProvider(
+      { apiKey: secret, model: 'gemini-3.5-flash-lite', maxOutputTokens: 150, translationMaxOutputTokens: 900 },
+      fetchImpl as unknown as typeof fetch,
+    );
+    await expect(adapter.translate('Hello!', signal())).resolves.toEqual({ text: 'Xin chào!', tokens: 21 });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
+    expect(init.body).not.toContain(secret);
+    const body = JSON.parse(init.body as string);
+    expect(body.systemInstruction.parts[0].text).toMatch(/tiếng Việt/);
+    expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'Hello!' }] }]);
+    expect(body.generationConfig).toEqual({ maxOutputTokens: 900, thinkingConfig: { thinkingLevel: 'minimal' } });
+  });
+
+  it('dịch bằng temperature 0 cho model 2.5 để bám sát nghĩa', async () => {
+    const { fetchImpl, adapter } = provider(() => ok({ candidates: [{ content: { parts: [{ text: 'Xin chào!' }] } }] }));
+    await adapter.translate('Hello!', signal());
+    const body = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(body.generationConfig).toEqual({ maxOutputTokens: 900, temperature: 0 });
   });
 
   it('chuyển tín hiệu hủy cho fetch', async () => {

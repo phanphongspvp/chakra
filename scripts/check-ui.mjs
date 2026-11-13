@@ -78,6 +78,28 @@ const SCENARIOS = [
   { id: 'feedback-ready', label: 'Nhận xét sẵn sàng', screens: ['practice'], expect: { practice: '.feedback-success' } },
   { id: 'feedback-pending', label: 'Nhận xét đang tạo', screens: ['practice'], expect: { practice: '.feedback-spinner' } },
   { id: 'turn-failed', label: 'Lượt gửi lỗi', screens: ['practice'], expect: { practice: '.turn-failure' } },
+  {
+    id: 'translation', label: 'Bản dịch tiếng Việt', screens: ['practice'],
+    expect: { practice: '.translation-text' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Hiện bản dịch' }).first().click();
+    },
+    assert: async (page) => {
+      const failures = [];
+      const text = page.locator('.translation-text').first();
+      if ((await text.getAttribute('lang')) !== 'vi') failures.push('bản dịch thiếu lang="vi"');
+      if (!(await text.innerText()).includes('khởi đầu nhẹ nhàng')) failures.push('sai nội dung bản dịch');
+      if (!(await page.locator('.turn-ai').first().innerText()).includes('calm start')) failures.push('câu tiếng Anh bị mất');
+      await page.getByRole('button', { name: 'Ẩn bản dịch' }).first().click();
+      if (await page.locator('.translation-text').count() !== 0) failures.push('không ẩn được bản dịch');
+      // Bàn phím: nút là phần tử gốc nên Enter mở lại bản dịch, không cần chuột.
+      const show = page.getByRole('button', { name: 'Hiện bản dịch' }).first();
+      await show.focus();
+      await page.keyboard.press('Enter');
+      if (await page.locator('.translation-text').count() !== 1) failures.push('không mở lại được bản dịch bằng bàn phím');
+      return failures;
+    },
+  },
   { id: 'offline', label: 'Ngoại tuyến', screens: ['practice'], expect: { practice: '.turn-ai' } },
   {
     id: 'uploading',

@@ -20,7 +20,8 @@ const upgradeUrl = isolatedUrl(base.href, upgradeName).href;
 const mismatchUrl = isolatedUrl(base.href, mismatchName).href;
 
 const tableNames = [
-  'auth_sessions', 'conversation_feedback', 'conversation_notes', 'conversation_turns', 'conversations', 'feedback_speech_usage',
+  'auth_sessions', 'conversation_feedback', 'conversation_notes', 'conversation_translations', 'conversation_turns',
+  'conversations', 'feedback_speech_usage',
   'llm_usage', 'session_locks', 'stt_usage', 'tts_usage', 'user_accounts', 'users',
 ];
 
@@ -104,7 +105,7 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
     expect(rows.rows.map((row) => row.table_name)).toEqual(expect.arrayContaining(tableNames));
     const history = await emptySql.query<{ n: number }>('SELECT count(*)::int AS n FROM "_prisma_migrations"');
-    expect(history.rows[0]!.n).toBe(6);
+    expect(history.rows[0]!.n).toBe(7);
   });
 
   it('giữ CHECK constraint, partial index và identity của schema cũ', async () => {
@@ -165,6 +166,7 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
       '20261109020000_conversation_notes',
       '20261111010000_feedback_speech_usage',
       '20261113030000_conversation_duration',
+      '20261113050000_conversation_translations',
     ]);
     expect((await upgradeSql.query('SELECT count(*)::int AS n FROM pgmigrations')).rows[0]!.n).toBe(1);
     const next = await upgradeSql.query<{ position: string }>(

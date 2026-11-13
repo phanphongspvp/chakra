@@ -28,9 +28,9 @@ describe('hội thoại với AI', () => {
       await waitFor(() => expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLTextAreaElement).value).toBe(''));
     }
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Bạn: Hello!AI: Tell me more.',
-      'Bạn: I like music.AI: Tell me more.',
-      'Bạn: I play guitar.AI: Tell me more.',
+      'Bạn: Hello!AI: Tell me more.Dịch',
+      'Bạn: I like music.AI: Tell me more.Dịch',
+      'Bạn: I play guitar.AI: Tell me more.Dịch',
     ]);
     const requests = fetchMock.mock.calls.slice(2).map(([, init]) => JSON.parse(init.body as string));
     expect(new Set(requests.map((request) => request.turnId)).size).toBe(3);

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import type { Turn } from '@companion/shared';
 import { AudioWaveform } from './AudioWaveform';
-import { MicIcon, PlayIcon, RetryIcon, StopIcon, WarningIcon } from './icons';
+import { GlobeIcon, MicIcon, PlayIcon, RetryIcon, SpinnerIcon, StopIcon, WarningIcon } from './icons';
 import { formatDuration } from '../lib/format';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
+import type { TurnTranslation } from '../hooks/useTurnTranslations';
 
 export type SpeechState = { turnId: string; state: 'loading' | 'playing' } | null;
 export type SpeechError = { turnId: string; key: TranslationKey } | null;
@@ -23,6 +24,8 @@ type ConversationTranscriptProps = {
   /** Tiến trình phát của lượt đang phát, 0–1. */
   speechProgress: number;
   speechLabel: (turnId: string) => string;
+  /** Bản dịch tiếng Việt của từng lượt AI (CHAKRA-119). */
+  translation: (turnId: string) => TurnTranslation;
   /** Lỗi của lượt đang chờ gửi lại; nằm ngay dưới nội dung người dùng. */
   sendError: TranslationKey | null;
   /** Lượt chưa có trên máy chủ (lỗi mạng) để vẫn hiện nội dung và lỗi dưới nó. */
@@ -32,13 +35,14 @@ type ConversationTranscriptProps = {
   /** Buổi đã kết thúc: chỉ đọc, không hiện nút chuẩn bị gửi lại. */
   locked: boolean;
   onPlay: (turnId: string) => void;
+  onTranslate: (turnId: string) => void;
   onPrepareRetry: (turn: Turn) => void;
 };
 
 /** Nội dung hội thoại đã lưu cùng hàng phát giọng nói, lỗi gửi lượt và nút thử lại. */
 export function ConversationTranscript({
   turns, busy, pending, audioBusy, recording, speech, speechError, speechMeta, speechProgress, speechLabel,
-  sendError, pendingTurn, uploadingSeconds, locked, onPlay, onPrepareRetry,
+  translation, sendError, pendingTurn, uploadingSeconds, locked, onPlay, onTranslate, onPrepareRetry,
 }: ConversationTranscriptProps) {
   const { t } = useI18n();
   const end = useRef<HTMLDivElement>(null);
@@ -66,7 +70,8 @@ export function ConversationTranscript({
           </p>
           <TurnContent turn={turn} busy={busy} pending={pending} audioBusy={audioBusy} recording={recording}
             speech={speech} speechError={speechError} speechMeta={speechMeta} speechProgress={speechProgress}
-            speechLabel={speechLabel} sendError={sendError} locked={locked} onPlay={onPlay} onPrepareRetry={onPrepareRetry} />
+            speechLabel={speechLabel} translation={translation} sendError={sendError} locked={locked} onPlay={onPlay}
+            onTranslate={onTranslate} onPrepareRetry={onPrepareRetry} />
         </li>)}
 
         {uploadingSeconds !== null && (
@@ -103,7 +108,7 @@ function TurnContent(props: TurnContentProps) {
 }
 
 function RepliedTurn({
-  turn, speech, speechError, speechMeta, speechProgress, speechLabel, onPlay,
+  turn, speech, speechError, speechMeta, speechProgress, speechLabel, translation, onPlay, onTranslate,
 }: TurnContentProps) {
   const { t } = useI18n();
   return (
@@ -113,6 +118,41 @@ function RepliedTurn({
       </p>
       <SpeechRow speechKey={turn.turnId} speech={speech} speechError={speechError} speechMeta={speechMeta}
         speechProgress={speechProgress} speechLabel={speechLabel} onPlay={onPlay} />
+      <TranslationRow turnId={turn.turnId} translation={translation(turn.turnId)} onTranslate={onTranslate} />
+    </div>
+  );
+}
+
+/** Nhãn nút theo trạng thái; `unknown` không có nút vì lần trước chưa rõ đã tính phí chưa. */
+function translationLabelKey(status: TurnTranslation['status'], visible: boolean): TranslationKey | null {
+  if (status === 'loading') return 'practice.translationLoading';
+  if (status === 'done') return visible ? 'practice.translationHide' : 'practice.translationShowSaved';
+  if (status === 'failed' || status === 'error') return 'practice.translationRetry';
+  if (status === 'unknown') return null;
+  return 'practice.translationShow';
+}
+
+/** Nút Dịch dưới câu AI: bản dịch chỉ hiện khi người học bấm, đọc bằng tiếng Việt. */
+function TranslationRow({ turnId, translation, onTranslate }: {
+  turnId: string;
+  translation: TurnTranslation;
+  onTranslate: (turnId: string) => void;
+}) {
+  const { t } = useI18n();
+  const { status, visible, text, errorKey } = translation;
+  const labelKey = translationLabelKey(status, visible);
+  const label = labelKey ? t(labelKey) : null;
+  return (
+    <div className="translation">
+      {label && (
+        <button type="button" className="translation-toggle" disabled={status === 'loading'}
+          onClick={() => onTranslate(turnId)}>
+          {status === 'loading' ? <SpinnerIcon /> : <GlobeIcon />}
+          {label}
+        </button>
+      )}
+      {errorKey && <p className="form-alert" role="alert">{t(errorKey)}</p>}
+      {status === 'done' && visible && text && <p className="translation-text" lang="vi">{text}</p>}
     </div>
   );
 }

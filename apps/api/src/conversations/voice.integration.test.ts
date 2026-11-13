@@ -80,7 +80,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     app = buildApp({ logger: { stream, serializers: { req: (request) => ({ method: request.method }) },
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } },
     await openDatabase(isolated.href), authConfig({ APP_ORIGIN: origin }),
-    { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt });
+    { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt });
     await app.ready();
   };
 
@@ -241,7 +241,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
   it('yêu cầu đã bị hủy trước khi giữ chỗ thì không gọi STT và cho gửi lại', async () => {
     const id = await create();
     const turnId = randomUUID();
-    const service = conversationService(database, app.log, { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt });
+    const service = conversationService(database, app.log, { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt });
     const controller = new AbortController();
     controller.abort();
     await expect(service.transcribe(userA, id, { turnId, audio: webm(), mimeType: 'audio/webm' }, controller.signal)).rejects.toMatchObject({ statusCode: 503 });
@@ -265,7 +265,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     const id = await create();
     const turnId = randomUUID();
     const sttMock = vi.fn(() => new Promise<string>(() => {}));
-    const service = conversationService(database, app.log, { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } },
+    const service = conversationService(database, app.log, { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 500 } },
       stt: { ...stt!, config: { ...stt!.config, timeoutMs: 200 }, provider: { transcribe: sttMock } } });
     await expect(service.transcribe(userA, id, { turnId, audio: webm(), mimeType: 'audio/webm' })).rejects.toMatchObject({ statusCode: 502 });
     expect(sttMock).toHaveBeenCalledTimes(1);
@@ -283,7 +283,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
       started();
       signal.addEventListener('abort', () => reject(new Error('cancelled')));
     }));
-    const service = conversationService(database, app.log, { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt: { ...stt!, provider: { transcribe: hanging } } });
+    const service = conversationService(database, app.log, { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt: { ...stt!, provider: { transcribe: hanging } } });
     const controller = new AbortController();
     const pending = service.transcribe(userA, id, { turnId, audio: webm(), mimeType: 'audio/webm' }, controller.signal);
     await entered;

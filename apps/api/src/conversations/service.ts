@@ -11,6 +11,7 @@ import { conversationFeedbackService, feedbackSelect, feedbackView } from './fee
 import { createLlm, type Llm } from './llm.js';
 import { conversationNoteService, noteSelect, noteView } from './note-service.js';
 import { conversationProgressService } from './progress-service.js';
+import { conversationTranslationService, translatedTurn, turnTranslationSelect } from './translation-service.js';
 import { ProviderError } from './provider.js';
 import { reserveUsage } from './usage.js';
 import { hasAudioSignature } from '../stt/audio.js';
@@ -112,6 +113,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
   const waitingSends: (() => void)[] = [];
   const feedback = conversationFeedbackService(database, log, { provider, config }, withSlot);
   const notes = conversationNoteService(database);
+  const translations = conversationTranslationService(database, log, { provider, config });
   const progress = conversationProgressService(database);
 
   async function list(userId: string, query: { limit: number; cursor?: string | undefined }) {
@@ -169,7 +171,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
         note: { select: noteSelect },
         turns: {
           orderBy: { position: 'asc' },
-          select: { turnId: true, input: true, status: true, answer: true },
+          select: { turnId: true, input: true, status: true, answer: true, ...turnTranslationSelect },
         },
       },
     });
@@ -177,7 +179,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     const summary = toSummary(row);
     return conversationSchema.parse({
       ...summary,
-      turns: row.turns,
+      turns: row.turns.map(translatedTurn),
       feedback: row.feedback ? feedbackView(row.feedback) : null,
       note: row.note ? noteView(row.note) : null,
     });
@@ -586,7 +588,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
   }
 
   return {
-    list, create, read, topicToday, send, transcribe, speech, feedbackSpeech,
+    list, create, read, topicToday, send, transcribe, speech, feedbackSpeech, translation: translations.translation,
     progress: progress.get,
     saveNote: notes.save,
     deleteNote: notes.remove,
