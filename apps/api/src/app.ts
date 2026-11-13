@@ -18,7 +18,7 @@ export function buildApp(options: FastifyServerOptions = {}, database?: Database
     app.register(cors, {
       origin: config.origin,
       credentials: true,
-      methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'X-Audio-Seconds'],
       maxAge: 600,
     });

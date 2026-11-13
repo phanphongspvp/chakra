@@ -1,7 +1,7 @@
 import {
   conversationEndResponseSchema, conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
   dailyTopicResponseSchema, practiceProgressSchema, translationResponseSchema, turnSchema,
-  type ConversationDurationMinutes, type ConversationPage, type SendTurn,
+  type ConversationDifficulty, type ConversationDurationMinutes, type ConversationPage, type SendTurn,
 } from '@companion/shared';
 import { apiUrl } from './api';
 
@@ -10,7 +10,7 @@ export class ConversationRequestError extends Error {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: object;
   timeoutMs?: number;
 };
@@ -41,6 +41,10 @@ export async function listConversations(signal: AbortSignal, options: ListOption
 export const createConversation = async (signal: AbortSignal, topicId: string, durationMinutes: ConversationDurationMinutes) =>
   conversationSummarySchema.parse(await request('', signal, { body: { topicId, durationMinutes } }));
 export const readConversation = async (id: string, signal: AbortSignal) => conversationSchema.parse(await request(`/${id}`, signal));
+
+// Đổi độ khó của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
+export const setConversationDifficulty = async (id: string, difficulty: ConversationDifficulty, signal: AbortSignal) =>
+  conversationSummarySchema.parse(await request(`/${id}/difficulty`, signal, { method: 'PATCH', body: { difficulty } }));
 export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => turnSchema.parse(await request(`/${id}/turns`, signal, { body, timeoutMs: 20000 }));
 
 // Ghi chú học tập: PUT tạo mới hoặc cập nhật, DELETE xóa nhưng giữ buổi.

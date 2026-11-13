@@ -1,4 +1,4 @@
-import type { ConversationListItem } from '@companion/shared';
+import type { Conversation, ConversationListItem } from '@companion/shared';
 import { SessionTopic } from './SessionTopic';
 import { SpinnerIcon } from './icons';
 import { useI18n } from '../i18n/useI18n';
@@ -7,7 +7,8 @@ export type SessionOption = ConversationListItem & { number: number };
 
 type PracticeSessionsProps = {
   sessions: SessionOption[];
-  currentId: string | null;
+  /** Buổi đang mở; `null` khi chưa có buổi nào được chọn. */
+  currentConversation: Conversation | null;
   /** Khóa chọn buổi khi buổi khác đang tải hoặc đang gửi. */
   disabled: boolean;
   nextCursor: string | null;
@@ -22,9 +23,10 @@ type PracticeSessionsProps = {
  * có nền trắng và viền để nhận ra ngay. Tải thêm giữ nguyên danh sách khi lỗi.
  */
 export function PracticeSessions({
-  sessions, currentId, disabled, nextCursor, loadingMore, loadMoreError, onOpenSession, onLoadMore,
+  sessions, currentConversation, disabled, nextCursor, loadingMore, loadMoreError, onOpenSession, onLoadMore,
 }: PracticeSessionsProps) {
   const { t, formatDay } = useI18n();
+  const currentId = currentConversation?.id ?? null;
   return (
     <aside className="practice-sessions" aria-labelledby="practice-sessions-title">
       <h2 id="practice-sessions-title" className="practice-sessions-title">{t('practice.sessionsTitle')}</h2>
