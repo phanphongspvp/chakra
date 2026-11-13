@@ -10,6 +10,8 @@ describe('hợp đồng hội thoại', () => {
   it('chọn thời lượng buổi 5/10/15 và mặc định 5 phút', () => {
     expect(createConversationSchema.parse({ topicId: topicIds[0], durationMinutes: 10 }).durationMinutes).toBe(10);
     expect(createConversationSchema.parse({ topicId: topicIds[0] }).durationMinutes).toBe(5);
+    // Buổi quay lại sau thời gian nghỉ dùng 2 phút (CHAKRA-121), không có trong bộ chọn thường.
+    expect(createConversationSchema.parse({ topicId: topicIds[0], durationMinutes: 2 }).durationMinutes).toBe(2);
     expect(createConversationSchema.safeParse({ topicId: topicIds[0], durationMinutes: 7 }).success).toBe(false);
     expect(createConversationSchema.safeParse({ topicId: topicIds[0], durationMinutes: 15, userId: turnId }).success).toBe(false);
   });

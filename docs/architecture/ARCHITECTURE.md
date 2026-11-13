@@ -119,7 +119,11 @@ Màn Luyện tập chỉ hiện **một** trạng thái tại một thời đi�
 
 ## Thời lượng buổi và đồng hồ phiên — CHAKRA-118
 
-`conversations.duration_minutes` (nullable, 5/10/15) lưu thời lượng mục tiêu của buổi; buổi cũ `NULL` được API đọc thành 5 phút. `POST /conversations` nhận `durationMinutes` (thiếu thì 5) và trả lại trong tóm tắt, danh sách và chi tiết buổi; không có endpoint cập nhật thời lượng. Thẻ chủ đề ở Trang chủ có nhóm radio **Thời lượng buổi** (mặc định 5), lựa chọn do `App` giữ và dùng lại cho nút **Buổi mới** trong màn Luyện tập.
+`conversations.duration_minutes` (nullable, 2/5/10/15) lưu thời lượng mục tiêu của buổi; buổi cũ `NULL` được API đọc thành 5 phút. `POST /conversations` nhận `durationMinutes` (thiếu thì 5) và trả lại trong tóm tắt, danh sách và chi tiết buổi; không có endpoint cập nhật thời lượng. Thẻ chủ đề ở Trang chủ có nhóm radio **Thời lượng buổi** (mặc định 5) và vẫn chỉ 5/10/15; lựa chọn do `App` giữ và dùng lại cho nút **Buổi mới** trong màn Luyện tập. Giá trị 2 phút chỉ dành cho thẻ quay lại ở mục dưới.
+
+## Buổi quay lại sau thời gian nghỉ — CHAKRA-121
+
+Trang chủ đọc `GET /progress` và chỉ hiện thẻ **Quay lại nhẹ nhàng** khi `lastPracticedAt` cách hôm nay ít nhất 3 ngày theo ngày UTC, cùng quy ước với phần tiến bộ. Chưa có lần luyện nào, mới luyện trong vòng chưa đủ 3 ngày, hoặc đã bỏ qua trong ngày thì không hiện. Chủ đề ưu tiên chủ đề của buổi gần nhất trong ba buổi Trang chủ đã tải; buổi đó không có chủ đề thì dùng chủ đề hôm nay. Bấm bắt đầu dùng đúng `POST /conversations` với `durationMinutes: 2` rồi mở màn Luyện tập; không thêm endpoint hay cơ chế AI mới, và buổi quay lại được lưu/hiện như mọi buổi khác. Lựa chọn **Bỏ qua hôm nay** chỉ lưu ngày UTC trong `localStorage` (`chakra.comebackSkippedOn`), không phải dữ liệu học tập và không đồng bộ giữa thiết bị. Thẻ không hiện streak, số ngày nghỉ hay điểm số.
 
 ## Độ khó thủ công — CHAKRA-120
 
@@ -143,7 +147,7 @@ Blueprint 2.4 có thêm nút **Dịch** cho từng câu trả lời của AI. `P
 
 `pnpm check:ui` là cổng kiểm tra giao diện sau khi build, chạy `vite preview` ở cổng 4173 và điều khiển Chromium bằng Playwright. Lệnh không kết nối API, PostgreSQL hay nhà cung cấp AI; mọi phản hồi đến từ `scripts/ui-fixtures.mjs`.
 
-- **Phạm vi:** 5 màn hình Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ; điều hướng bằng tab bar/rail thật, thêm kịch bản mở trực tiếp URL của từng màn hình sau đăng nhập. Mỗi độ rộng 320/390/1280 quét thêm trạng thái rỗng, lỗi tải, ngoại tuyến, nhận xét sẵn sàng/đang tạo, lượt gửi lỗi, đang tải bản ghi, mic bị chặn, bản dịch tiếng Việt, chọn thời lượng và nhắc tới mốc, tổng 66 lượt.
+- **Phạm vi:** 5 màn hình Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ; điều hướng bằng tab bar/rail thật, thêm kịch bản mở trực tiếp URL của từng màn hình sau đăng nhập. Mỗi độ rộng 320/390/1280 quét thêm trạng thái rỗng, lỗi tải, ngoại tuyến, nhận xét sẵn sàng/đang tạo, lượt gửi lỗi, đang tải bản ghi, mic bị chặn, bản dịch tiếng Việt, chọn thời lượng, thẻ quay lại và nhắc tới mốc, tổng 69 lượt.
 - **Fixture:** người dùng giả, chủ đề cố định, danh sách có `nextCursor`/`total`, chi tiết buổi có lượt `replied`/`failed`/`transcribed`, tiến bộ, ghi chú và các trạng thái nhận xét. Fixture được kiểm tra bằng chính schema trong `@companion/shared` qua `scripts/check-ui.test.mjs`, nên lệch hợp đồng làm `pnpm test` thất bại trước khi mở trình duyệt. Không dùng tài khoản, bản chép lời hay âm thanh thật.
 - **Phép đo:** axe-core WCAG 2.0/2.1/2.2 A/AA với impact critical/serious, tràn ngang, chữ chức năng dưới 11px, request tới `fonts.googleapis.com`/`fonts.gstatic.com`, font/ảnh trả mã lỗi hoặc tải thất bại. Mỗi màn hình được chờ animation ngắn kết thúc trước khi đo để tương phản không bị đọc giữa lúc mờ dần.
 - **CI:** job `Rendered UI checks` chạy sau khi cài Chromium, timeout 20 phút. Từ CHAKRA-108 job ở giai đoạn 2: không còn `continue-on-error`, P0 làm job đỏ và `Deploy production` gọi lại workflow này chỉ chạy khi job đạt.

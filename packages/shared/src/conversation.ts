@@ -8,10 +8,13 @@ export const turnIdSchema = z.uuid();
 export const conversationTopicSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/).nullable();
 // Tiêu đề lưu kèm lúc tạo buổi để lịch sử vẫn hiện đúng nếu danh sách chủ đề đổi tên hoặc bỏ chủ đề.
 export const conversationTopicTitleSchema = z.string().min(1).max(80).nullable();
-// Ba lựa chọn thời lượng của blueprint 2.5; buổi cũ không có giá trị được coi là 5 phút.
+// Ba lựa chọn thời lượng của bộ chọn thường; buổi cũ không có giá trị được coi là 5 phút.
 export const conversationDurations = [5, 10, 15] as const;
 export const defaultConversationDurationMinutes = 5;
-export const conversationDurationSchema = z.union([z.literal(5), z.literal(10), z.literal(15)]);
+// Buổi quay lại nhẹ sau thời gian nghỉ dùng 2 phút (blueprint 3.1, CHAKRA-121);
+// không đưa vào bộ chọn thường để người học không vô tình chọn buổi quá ngắn.
+export const comebackConversationDurationMinutes = 2;
+export const conversationDurationSchema = z.union([z.literal(2), z.literal(5), z.literal(10), z.literal(15)]);
 export const createConversationSchema = z.object({
   topicId: topicIdSchema,
   durationMinutes: conversationDurationSchema.default(defaultConversationDurationMinutes),

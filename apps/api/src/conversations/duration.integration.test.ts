@@ -86,6 +86,13 @@ describe('thời lượng buổi học trên PostgreSQL thật', () => {
     expect(summary.durationMinutes).toBe(10);
     expect((await read(summary.id)).durationMinutes).toBe(10);
 
+    // Buổi quay lại nhẹ sau thời gian nghỉ dùng 2 phút (CHAKRA-121).
+    const comeback = await create({ topicId: topicIds[1], durationMinutes: 2 });
+    expect(comeback.statusCode).toBe(201);
+    const comebackSummary = conversationSummarySchema.parse(comeback.json());
+    expect(comebackSummary.durationMinutes).toBe(2);
+    expect((await read(comebackSummary.id)).durationMinutes).toBe(2);
+
     const defaulted = await create({ topicId: topicIds[1] });
     expect(defaulted.statusCode).toBe(201);
     expect(conversationSummarySchema.parse(defaulted.json()).durationMinutes).toBe(5);
@@ -97,10 +104,13 @@ describe('thời lượng buổi học trên PostgreSQL thật', () => {
   it('danh sách trả thời lượng của từng buổi', async () => {
     const five = conversationSummarySchema.parse((await create({ topicId: topicIds[0], durationMinutes: 5 })).json());
     const fifteen = conversationSummarySchema.parse((await create({ topicId: topicIds[1], durationMinutes: 15 })).json());
+    // Buổi quay lại 2 phút vẫn là buổi bình thường và hiện trong Lịch sử.
+    const comeback = conversationSummarySchema.parse((await create({ topicId: topicIds[0], durationMinutes: 2 })).json());
     const page = await list();
     const byId = new Map(page.items.map((item) => [item.id, item.durationMinutes]));
     expect(byId.get(five.id)).toBe(5);
     expect(byId.get(fifteen.id)).toBe(15);
+    expect(byId.get(comeback.id)).toBe(2);
   });
 
   it('buổi cũ không có thời lượng vẫn đọc và hiện 5 phút', async () => {
