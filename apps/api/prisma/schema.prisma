@@ -10,14 +10,15 @@ datasource db {
 // Bảng người dùng. Ràng buộc updated_at >= created_at nằm trong baseline SQL
 // vì Prisma Client không biểu diễn CHECK constraint.
 model User {
-  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
-  account       UserAccount?
-  conversations Conversation[]
-  llmUsage      LlmUsage[]
-  sttUsage      SttUsage[]
-  ttsUsage      TtsUsage[]
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
+  account             UserAccount?
+  conversations       Conversation[]
+  llmUsage            LlmUsage[]
+  sttUsage            SttUsage[]
+  ttsUsage            TtsUsage[]
+  feedbackSpeechUsage FeedbackSpeechUsage[]
 
   @@map("users")
 }
@@ -44,18 +45,19 @@ model AuthSession {
 }
 
 model Conversation {
-  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId     String             @map("user_id") @db.Uuid
-  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  endedAt    DateTime?          @map("ended_at") @db.Timestamptz(6)
-  topic      String?
-  topicTitle String?            @map("topic_title")
-  user       User               @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  turns      ConversationTurn[]
-  feedback   ConversationFeedback?
-  note       ConversationNote?
-  sttUsage   SttUsage[]
-  ttsUsage   TtsUsage[]
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId              String                @map("user_id") @db.Uuid
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  endedAt             DateTime?             @map("ended_at") @db.Timestamptz(6)
+  topic               String?
+  topicTitle          String?               @map("topic_title")
+  user                User                  @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  turns               ConversationTurn[]
+  feedback            ConversationFeedback?
+  note                ConversationNote?
+  sttUsage            SttUsage[]
+  ttsUsage            TtsUsage[]
+  feedbackSpeechUsage FeedbackSpeechUsage[]
 
   @@index([userId, createdAt(sort: Desc), id], map: "conversations_owner_idx")
   @@map("conversations")
@@ -147,6 +149,27 @@ model TtsUsage {
   @@id([sessionId, turnId])
   @@index([day, userId], map: "tts_usage_day_user_idx")
   @@map("tts_usage")
+}
+
+// CHAKRA-96: âm thanh câu ví dụ của nhận xét cuối buổi (ADR-011). Khóa theo buổi + request_id của nhận xét
+// để cache gắn đúng nội dung; dùng chung hạn mức với tts_usage.
+model FeedbackSpeechUsage {
+  sessionId    String       @map("session_id") @db.Uuid
+  requestId    String       @map("request_id") @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  day          DateTime     @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text))::date")) @db.Date
+  status       String
+  characters   Int
+  fileName     String?      @map("file_name")
+  expiresAt    DateTime?    @map("expires_at") @db.Timestamptz(6)
+  attempts     Int          @default(1)
+  reservedAt   DateTime     @default(now()) @map("reserved_at") @db.Timestamptz(6)
+  conversation Conversation @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user         User         @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([sessionId, requestId])
+  @@index([day, userId], map: "feedback_speech_usage_day_user_idx")
+  @@map("feedback_speech_usage")
 }
 
 // Khóa lease nội bộ thay cho advisory lock session-level. Không có khóa ngoại:

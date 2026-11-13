@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConversationPanel } from './ConversationPanel';
 import { RecordingError, startAudioRecording } from '../lib/audio-recorder';
@@ -32,7 +32,7 @@ describe('ghi âm trong hội thoại', () => {
     const fetchMock = await setup();
     fetchMock.mockImplementationOnce(async () => response(answered));
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     expect(await screen.findByText('Hi! Tell me more.')).toBeTruthy();
     const [url, init] = audioCalls(fetchMock)[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/conversations\/[0-9a-f-]+\/turns\/[0-9a-f-]+\/audio$/);
@@ -43,18 +43,61 @@ describe('ghi âm trong hội thoại', () => {
     expect(screen.queryByLabelText(/GOOGLE|GEMINI|API_KEY/i)).toBeNull();
   });
 
-  it('báo lỗi khi bị từ chối quyền micro', async () => {
-    await setup();
+  it('micro bị chặn hiện thẻ đỏ, giữ hướng dẫn riêng và vẫn cho gõ câu trả lời', async () => {
+    const fetchMock = await setup();
+    fetchMock.mockImplementationOnce(async (_url: string, init: RequestInit) =>
+      response({ ...JSON.parse(init.body as string), status: 'replied', answer: 'Sure, go ahead.' }));
     start.mockRejectedValue(new RecordingError('denied'));
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('từ chối quyền micro');
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Chưa dùng được micro.');
+    expect(alert.textContent).toContain('từ chối quyền micro');
+    expect(screen.getByText('Trong lúc đó, bạn vẫn có thể gõ câu trả lời:')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Tin nhắn tiếng Anh'), { target: { value: 'I will type instead.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }));
+    expect(await screen.findByText('Sure, go ahead.')).toBeTruthy();
+  });
+
+  it('giữ phân biệt lý do thiếu micro và trình duyệt không hỗ trợ', async () => {
+    await setup();
+    start.mockRejectedValueOnce(new RecordingError('missing'));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Không tìm thấy micro');
+    start.mockRejectedValueOnce(new RecordingError('unsupported'));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('không hỗ trợ ghi âm');
+  });
+
+  it('hủy tải bản ghi sẽ abort request và trở lại trạng thái sẵn sàng', async () => {
+    const fetchMock = await setup();
+    let signal: AbortSignal | undefined;
+    fetchMock.mockImplementationOnce((_url: string, init: RequestInit) => {
+      signal = init.signal!;
+      return new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      });
+    });
+    start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
+    expect(await screen.findByText('Đang tải bản ghi lên…')).toBeTruthy();
+    expect(screen.getByText(/Bước 1\/2 · Tiếp theo: chuyển thành chữ/)).toBeTruthy();
+    expect(screen.getByText('Ô gõ và nút ghi âm tạm tắt trong lúc xử lý.')).toBeTruthy();
+    expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLInputElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(signal?.aborted).toBe(true));
+    expect(await screen.findByRole('button', { name: 'Nhấn để nói' })).toBeTruthy();
+    expect(screen.queryByText('Đang tải bản ghi lên…')).toBeNull();
+    expect(audioCalls(fetchMock)).toHaveLength(1);
   });
 
   it('gửi lại bản ghi bằng đúng lượt sau lỗi mạng', async () => {
     const fetchMock = await setup();
     fetchMock.mockImplementationOnce(async () => { throw new TypeError('network'); }).mockImplementationOnce(async () => response(answered));
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Gửi lại bản ghi' }));
     expect(await screen.findByText('Hi! Tell me more.')).toBeTruthy();
     const calls = audioCalls(fetchMock) as [string, RequestInit][];
@@ -67,7 +110,7 @@ describe('ghi âm trong hội thoại', () => {
     const fetchMock = await setup();
     fetchMock.mockImplementationOnce(async () => response({}, 503)).mockImplementationOnce(async () => response({}, 502));
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Gửi lại bản ghi' }));
     expect((await screen.findByRole('alert')).textContent).toContain('ghi một lượt mới');
     expect(screen.queryByRole('button', { name: 'Gửi lại bản ghi' })).toBeNull();
@@ -80,7 +123,7 @@ describe('ghi âm trong hội thoại', () => {
     const fetchMock = await setup();
     const cancel = vi.fn();
     start.mockResolvedValue({ mimeType: 'audio/webm', done: new Promise(() => {}), stop: vi.fn(), cancel });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     await screen.findByText(/Đang ghi âm/);
     fireEvent.click(screen.getByRole('button', { name: 'Hủy bản ghi' }));
     expect(cancel).toHaveBeenCalledTimes(1);
@@ -92,10 +135,10 @@ describe('ghi âm trong hội thoại', () => {
     const fetchMock = await setup();
     fetchMock.mockImplementationOnce(async () => response({}, 422)).mockImplementationOnce(async () => response({}, 413));
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Không nhận dạng được giọng nói');
     start.mockResolvedValue({ mimeType: 'audio/webm', done: Promise.resolve(blob()), stop: vi.fn(), cancel: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi âm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     expect((await screen.findByRole('alert')).textContent).toContain('quá lớn');
   });
 

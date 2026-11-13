@@ -1,4 +1,4 @@
-import { ArrowRightIcon, HistoryIcon, MicIcon } from '../components/icons';
+import { HistoryIcon, MicIcon } from '../components/icons';
 import { HistoryProgress } from '../components/HistoryProgress';
 import { SessionTopic } from '../components/SessionTopic';
 import { useConversationList } from '../hooks/useConversationList';
@@ -11,36 +11,32 @@ type HistoryScreenProps = {
   onStartPractice: () => void;
 };
 
-function feedbackLabel(item: ConversationListItem): TranslationKey | null {
+function feedbackLabel(item: ConversationListItem): TranslationKey {
   switch (item.feedbackStatus) {
     case 'pending': return 'history.feedbackPending';
     case 'done': return 'history.feedbackDone';
     case 'failed': return 'history.feedbackFailed';
     case 'unknown': return 'history.feedbackUnknown';
-    default: return item.endedAt ? 'history.feedbackNone' : null;
+    default: return 'history.feedbackNone';
   }
 }
 
 export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenProps) {
-  const { t, formatDate } = useI18n();
+  const { t, formatDay } = useI18n();
   const { items, total, state, nextCursor, loadingMore, loadMoreError, loadMore, reload } = useConversationList();
 
   return (
-    <div className="screen">
-      <section className="screen-heading">
-        <p className="eyebrow">{t('history.eyebrow')}</p>
-        <h1>{t('history.title')}</h1>
-        <p className="lede">{t('history.lede')}</p>
-      </section>
+    <div className="screen history-screen">
+      <h1 className="history-title">{t('history.title')}</h1>
 
       <HistoryProgress />
 
-      {state === 'loading' && <p className="muted" role="status">{t('history.loading')}</p>}
+      {state === 'loading' && <p className="history-state" role="status">{t('history.loading')}</p>}
 
       {state === 'error' && (
-        <div className="empty-state">
+        <div className="history-state history-state-error" role="alert">
           <p>{t('history.loadError')}</p>
-          <button type="button" className="button button-secondary" onClick={reload}>{t('common.retry')}</button>
+          <button type="button" className="button button-secondary button-compact" onClick={reload}>{t('common.retry')}</button>
         </div>
       )}
 
@@ -58,31 +54,26 @@ export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenP
 
       {state === 'ready' && total > 0 && (
         <>
-          <p className="meta" role="status">
-            {t(total === 1 ? 'history.countOne' : 'history.countMany', { count: total })}
-          </p>
           <ol className="history-list" aria-label={t('history.listLabel')}>
             {items.map((item, index) => {
-              const feedbackKey = feedbackLabel(item);
+              const number = total - index;
+              const ended = item.endedAt ? t('history.ended') : t('history.inProgress');
               return (
-                <li key={item.id} className="history-card">
-                  <div className="history-card-head">
-                    <span className="session-icon" aria-hidden="true"><HistoryIcon /></span>
-                    <span className="session-copy">
-                      <span className="history-card-title">{t('session.number', { number: total - index })}</span>
-                      <SessionTopic topicId={item.topic} topicTitle={item.topicTitle} />
-                      <span className="meta">
-                        {formatDate(item.createdAt)} · {t('history.turnCount', { count: item.turnCount })}
-                      </span>
+                <li key={item.id} className="history-row">
+                  <span className="history-row-copy">
+                    <SessionTopic className="history-row-title" topicId={item.topic} topicTitle={item.topicTitle} />
+                    <span className="history-row-meta">
+                      <span className="history-row-date">{formatDay(item.createdAt)}</span>
+                      <span className="history-row-turns">{t('history.turnCount', { count: item.turnCount })}</span>
+                      <span className="history-row-status">{ended}</span>
                     </span>
-                  </div>
-                  <div className="history-card-status">
-                    <span className="pill">{item.endedAt ? t('history.ended') : t('history.inProgress')}</span>
-                    {feedbackKey && <span className="pill pill-muted">{t(feedbackKey)}</span>}
-                  </div>
-                  <button type="button" className="button button-secondary button-wide" onClick={() => onOpenSession(item.id, total - index)}>
+                    <span className="history-row-feedback">
+                      {t('history.feedbackLine', { status: t(feedbackLabel(item)) })}
+                    </span>
+                  </span>
+                  <button type="button" className="button button-secondary history-open"
+                    aria-label={t('history.openSession', { number })} onClick={() => onOpenSession(item.id, number)}>
                     {t('history.open')}
-                    <ArrowRightIcon />
                   </button>
                 </li>
               );
@@ -90,9 +81,11 @@ export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenP
           </ol>
           {loadMoreError && <p className="form-alert" role="alert">{t('history.loadMoreError')}</p>}
           {nextCursor && (
-            <button type="button" className="button button-secondary button-wide" disabled={loadingMore} onClick={loadMore}>
-              {loadingMore ? t('history.loadingMore') : t('history.loadMore')}
-            </button>
+            <div className="history-more">
+              <button type="button" className="button button-secondary button-wide" disabled={loadingMore} onClick={loadMore}>
+                {loadingMore ? t('history.loadingMore') : t('history.loadMore')}
+              </button>
+            </div>
           )}
         </>
       )}

@@ -10,7 +10,7 @@ type PracticeScreenProps = {
 
 export function PracticeScreen({ initialConversationId, initialSessionNumber, newSessionTopicId }: PracticeScreenProps) {
   return (
-    <div className="screen">
+    <div className="screen practice-screen">
       <ConversationPanel initialConversationId={initialConversationId} initialSessionNumber={initialSessionNumber}
         newSessionTopicId={newSessionTopicId} />
     </div>

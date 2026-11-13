@@ -1,0 +1,81 @@
+import type { Conversation, Turn } from '@companion/shared';
+import type { Recording } from '../lib/audio-recorder';
+import { ConversationTranscript } from './ConversationTranscript';
+import { PracticeAlerts, PracticeIdleState } from './PracticeStates';
+import { PracticeEndPanel } from './PracticeEndPanel';
+import { PracticeFeedback } from './PracticeFeedback';
+import { useI18n } from '../i18n/useI18n';
+import type { TranslationKey } from '../i18n/dictionary';
+import type { useSpeechPlayback } from '../hooks/useSpeechPlayback';
+
+type PracticeBodyProps = {
+  conversation: Conversation | null;
+  message: TranslationKey | null;
+  busy: boolean;
+  audioBusy: boolean;
+  recording: Recording | null;
+  pending: boolean;
+  ending: boolean;
+  locked: boolean;
+  feedbackError: TranslationKey | null;
+  feedbackView: boolean;
+  backToFeedback: boolean;
+  sendError: TranslationKey | null;
+  pendingTurn: { turnId: string; input: string } | null;
+  uploadSeconds: number | null;
+  speech: ReturnType<typeof useSpeechPlayback>;
+  confirmEnd: boolean;
+  onCancelEnd: () => void;
+  onConfirmEnd: () => void;
+  onShowTranscript: () => void;
+  onShowFeedback: () => void;
+  onRetryFeedback: () => void;
+  onCheckFeedback: () => void;
+  onNoteChange: (note: Conversation['note']) => void;
+  onPlay: (turnId: string) => void;
+  onPrepareRetry: (turn: Turn) => void;
+};
+
+/** Vùng hội thoại cuộn: cảnh báo, hộp xác nhận, nhận xét cuối buổi hoặc bản chép lời. */
+export function PracticeBody({
+  conversation, message, busy, audioBusy, recording, pending, ending, locked, feedbackError, feedbackView,
+  backToFeedback, sendError, pendingTurn, uploadSeconds, speech, confirmEnd,
+  onCancelEnd, onConfirmEnd, onShowTranscript, onShowFeedback, onRetryFeedback, onCheckFeedback, onNoteChange,
+  onPlay, onPrepareRetry,
+}: PracticeBodyProps) {
+  const { t } = useI18n();
+  // Bảng nhập đang ẩn thì cảnh báo thao tác phải nằm trong vùng cuộn để vẫn thấy.
+  const bodyAlerts = locked || conversation === null;
+  return (
+    <div className="practice-body">
+      {bodyAlerts && <PracticeAlerts message={message} />}
+
+      <PracticeEndPanel confirmEnd={confirmEnd} onCancel={onCancelEnd} onConfirm={onConfirmEnd} />
+
+      {feedbackView && conversation && (
+        <PracticeFeedback conversation={conversation} ending={ending} errorKey={feedbackError}
+          onRetry={onRetryFeedback} onCheck={onCheckFeedback}
+          onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} speech={speech} onPlay={onPlay} />
+      )}
+
+      {conversation && !feedbackView && (
+        <>
+          {backToFeedback && (
+            <button type="button" className="button button-secondary button-compact feedback-back" autoFocus onClick={onShowFeedback}>
+              {t('feedback.showFeedback')}
+            </button>
+          )}
+          <ConversationTranscript key={conversation.id} turns={conversation.turns} busy={busy} pending={pending}
+            audioBusy={audioBusy} recording={recording !== null} speech={speech.speech} speechError={speech.speechError}
+            speechMeta={speech.speechMeta} speechProgress={speech.speechProgress} speechLabel={speech.speechLabel}
+            sendError={sendError} pendingTurn={pendingTurn} uploadingSeconds={uploadSeconds} locked={locked}
+            onPlay={onPlay} onPrepareRetry={onPrepareRetry} />
+        </>
+      )}
+
+      {!conversation && busy && <PracticeIdleState />}
+
+      {!locked && <p className="practice-note">{t('practice.note')}</p>}
+    </div>
+  );
+}

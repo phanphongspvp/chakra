@@ -1,0 +1,213 @@
+import { URL } from 'node:url';
+
+// Fixture cố định cho kiểm tra giao diện sau đăng nhập.
+// Không dùng tài khoản thật, PostgreSQL, Gemini/STT/TTS hay dữ liệu người dùng;
+// mọi giá trị ở đây chỉ để dàn trang và được kiểm tra lại bằng schema dùng chung.
+
+const FIXTURE_DATE = '2026-11-12';
+const FIXTURE_CREATED_AT = '2026-11-01T00:00:00.000Z';
+const FIXTURE_EXPIRES_AT = '2030-11-12T00:00:00.000Z';
+
+export const fixtureIds = {
+  user: '5e6f7081-92a3-4e1f-8a3b-4c5d6e7f8091',
+  active: '0f8e2c1a-4b3d-4c5e-8f90-1a2b3c4d5e6f',
+  ready: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+  pending: '2b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d6e',
+  failedTurn: '3c4d5e6f-7081-4c9d-8e1f-2a3b4c5d6e7f',
+  older: '4d5e6f70-8192-4d0e-9f2a-3b4c5d6e7f80',
+};
+
+const turnIds = [
+  '6f708192-a3b4-4f2a-9b4c-5d6e7f8091a2',
+  '708192a3-b4c5-4a3b-8c5d-6e7f8091a2b3',
+  '8192a3b4-c5d6-4b4c-9d6e-7f8091a2b3c4',
+  '92a3b4c5-d6e7-4c5d-8e7f-8091a2b3c4d5',
+];
+
+const json = (status, body) => ({ status, body });
+const notFound = () => json(404, { error: 'not_found' });
+const serverError = () => json(500, { message: 'Không tải được dữ liệu kiểm tra.' });
+
+const session = {
+  user: { id: fixtureIds.user, username: 'ban_hoc', createdAt: FIXTURE_CREATED_AT },
+  expiresAt: FIXTURE_EXPIRES_AT,
+};
+
+const summaries = {
+  active: {
+    id: fixtureIds.active, createdAt: '2026-11-12T07:30:00.000Z',
+    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null,
+  },
+  ready: {
+    id: fixtureIds.ready, createdAt: '2026-11-11T09:00:00.000Z',
+    topic: 'weekend-plans', topicTitle: 'Weekend plans', endedAt: '2026-11-11T09:12:00.000Z',
+  },
+  pending: {
+    id: fixtureIds.pending, createdAt: '2026-11-10T18:00:00.000Z',
+    topic: 'ordering-coffee', topicTitle: 'Ordering coffee', endedAt: '2026-11-10T18:10:00.000Z',
+  },
+  failedTurn: {
+    id: fixtureIds.failedTurn, createdAt: '2026-11-09T10:00:00.000Z',
+    topic: 'travel-plans', topicTitle: 'Travel plans', endedAt: null,
+  },
+  older: {
+    id: fixtureIds.older, createdAt: '2026-11-08T09:00:00.000Z',
+    topic: 'hobbies', topicTitle: 'Free-time hobbies', endedAt: '2026-11-08T09:20:00.000Z',
+  },
+};
+
+const listMeta = {
+  active: { turnCount: 2, feedbackStatus: null },
+  ready: { turnCount: 3, feedbackStatus: 'done' },
+  pending: { turnCount: 2, feedbackStatus: 'pending' },
+  failedTurn: { turnCount: 3, feedbackStatus: null },
+  older: { turnCount: 1, feedbackStatus: 'unknown' },
+};
+
+const turns = {
+  repliedHabit: {
+    turnId: turnIds[0], input: 'I usually wake up at six thirty.', status: 'replied',
+    answer: 'That sounds like a calm start to the day. What do you do after breakfast?',
+  },
+  repliedWeekend: {
+    turnId: turnIds[1], input: 'This weekend I am going to visit my parents.', status: 'replied',
+    answer: 'Visiting family sounds lovely. Who will you travel with?',
+  },
+  transcribed: {
+    turnId: turnIds[2], input: 'I walk to school with my sister.', status: 'transcribed', answer: null,
+  },
+  failed: {
+    turnId: turnIds[3], input: 'Sometimes I listen to music before class.', status: 'failed', answer: null,
+  },
+};
+
+const readyFeedback = {
+  status: 'done', reason: null, retryable: false,
+  priority: 'Dùng trạng từ tần suất để câu tự nhiên hơn',
+  explanation: 'Câu của bạn đúng thì hiện tại đơn. Thêm "usually" hoặc "often" sẽ giúp người nghe hiểu thói quen rõ hơn.',
+  example: 'I usually wake up at six thirty and have breakfast at home.',
+};
+
+const pendingFeedback = {
+  status: 'pending', reason: null, retryable: false,
+  priority: null, explanation: null, example: null,
+};
+
+const fixtureNote = {
+  content: 'Ghi chú fixture, không phải dữ liệu người dùng thật.',
+  createdAt: '2026-11-11T09:13:00.000Z',
+  updatedAt: '2026-11-11T09:13:00.000Z',
+};
+
+const details = {
+  active: { ...summaries.active, turns: [turns.repliedHabit, turns.repliedWeekend], feedback: null, note: null },
+  ready: {
+    ...summaries.ready,
+    turns: [turns.repliedWeekend, turns.failed, turns.transcribed],
+    feedback: readyFeedback,
+    note: fixtureNote,
+  },
+  pending: { ...summaries.pending, turns: [turns.repliedHabit, turns.transcribed], feedback: pendingFeedback, note: null },
+  failedTurn: { ...summaries.failedTurn, turns: [turns.repliedHabit, turns.failed, turns.transcribed], feedback: null, note: null },
+  older: {
+    ...summaries.older,
+    turns: [turns.repliedHabit],
+    feedback: { status: 'unknown', reason: 'error', retryable: false, priority: null, explanation: null, example: null },
+    note: null,
+  },
+};
+
+// Thứ tự buổi quyết định buổi nào mở đầu tiên trên màn Luyện tập.
+const listOrders = {
+  default: ['active', 'ready', 'pending', 'failedTurn', 'older'],
+  login: ['active', 'ready', 'pending', 'failedTurn', 'older'],
+  offline: ['active', 'ready', 'pending', 'failedTurn', 'older'],
+  'feedback-ready': ['ready', 'active', 'pending', 'failedTurn', 'older'],
+  'feedback-pending': ['pending', 'ready', 'active', 'failedTurn', 'older'],
+  'turn-failed': ['failedTurn', 'active', 'ready', 'pending', 'older'],
+  uploading: ['active', 'ready', 'pending', 'failedTurn', 'older'],
+  'mic-denied': ['active', 'ready', 'pending', 'failedTurn', 'older'],
+  empty: [],
+  error: ['active', 'ready', 'pending', 'failedTurn', 'older'],
+};
+
+const progress = {
+  endedSessions: 3,
+  totalTurns: 11,
+  practiceDays: 4,
+  lastPracticedAt: '2026-11-11T09:12:00.000Z',
+};
+
+const keyById = Object.fromEntries(Object.entries(summaries).map(([key, value]) => [value.id, key]));
+
+function conversationListItem(id) {
+  return { ...summaries[id], ...listMeta[id] };
+}
+
+function listFixture(url, scenario) {
+  const order = listOrders[scenario] ?? listOrders.default;
+  const requested = Number(url.searchParams.get('limit'));
+  const limit = Number.isInteger(requested) && requested > 0 ? Math.min(requested, 50) : 20;
+  const cursorKey = keyById[url.searchParams.get('cursor') ?? ''];
+  const cursorIndex = cursorKey ? order.indexOf(cursorKey) : -1;
+  const start = cursorKey ? Math.max(0, cursorIndex + 1) : 0;
+  const ids = order.slice(start, start + limit);
+  const items = ids.map(conversationListItem);
+  const nextCursor = start + limit < order.length ? items.at(-1)?.id ?? null : null;
+  return json(200, { items, nextCursor, total: order.length });
+}
+
+const errorPaths = new Set(['/api/topics/today', '/api/conversations', '/api/progress']);
+
+function conversationDetail(id) {
+  const key = keyById[id];
+  return key && Object.hasOwn(details, key) ? details[key] : null;
+}
+
+/**
+ * Trả phản hồi cố định theo kịch bản.
+ * `login` chỉ đổi `/api/auth/me` thành 401 để quét màn đăng nhập.
+ * `error` làm các endpoint dữ liệu màn hình trả 500; health và phiên vẫn hoạt động.
+ * `uploading` trả `null` cho request tải bản ghi: không phản hồi để giữ trạng thái đang tải.
+ */
+export function resolveFixture(method, rawUrl, scenario = 'default') {
+  const url = new URL(rawUrl, 'http://fixture.local');
+  const pathname = url.pathname;
+  const verb = method.toUpperCase();
+
+  if (pathname === '/api/health') return json(200, { status: 'ok' });
+  if (pathname === '/api/auth/me') {
+    return scenario === 'login' ? json(401, { error: 'unauthenticated' }) : json(200, session);
+  }
+
+  const noteMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/note$/);
+  if (noteMatch) {
+    if (verb === 'PUT') return json(200, fixtureNote);
+    if (verb === 'DELETE') return { status: 204 };
+    return notFound();
+  }
+
+  if (scenario === 'error' && (errorPaths.has(pathname) || pathname.startsWith('/api/conversations/'))) {
+    return serverError();
+  }
+
+  const audioMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/turns\/([^/]+)\/audio$/);
+  if (verb === 'POST' && audioMatch) {
+    // `null` = không gửi phản hồi, để trình duyệt giữ trạng thái "đang tải bản ghi".
+    return scenario === 'uploading' ? null : notFound();
+  }
+
+  if (verb === 'GET' && pathname === '/api/topics/today') {
+    return json(200, { date: FIXTURE_DATE, topicId: 'morning-routines' });
+  }
+  if (verb === 'GET' && pathname === '/api/progress') return json(200, progress);
+  if (verb === 'GET' && pathname === '/api/conversations') return listFixture(url, scenario);
+
+  const detailMatch = pathname.match(/^\/api\/conversations\/([^/]+)$/);
+  if (verb === 'GET' && detailMatch) {
+    const detail = conversationDetail(detailMatch[1]);
+    return detail ? json(200, detail) : notFound();
+  }
+
+  return notFound();
+}

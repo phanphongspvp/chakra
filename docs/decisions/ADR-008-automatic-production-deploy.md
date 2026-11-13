@@ -79,6 +79,7 @@ Repo là private trên GitHub Free nên không bật được branch protection/
 - Script chạy `docker compose build api caddy` trước khi thay container; build lỗi thì container đang chạy không bị đổi.
 - Sau khi build, `docker compose up -d --remove-orphans --wait` áp dụng migration và cập nhật API/Caddy. PostgreSQL không bị tạo lại nếu cấu hình không đổi.
 - Ảnh cũ vẫn còn trên máy với thẻ `sha-...` để quay lại; không tự xóa ảnh.
+- Hai package GHCR của pipeline cũ (`chakra-api`, `chakra-web`) không còn thuộc production và đã xoá ngày 10/11/2026; rollback chỉ dùng ảnh có sẵn trên VPS, không kéo từ registry.
 
 ### Health check
 

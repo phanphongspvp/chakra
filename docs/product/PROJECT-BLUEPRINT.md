@@ -42,7 +42,7 @@
 ### Hạ tầng
 
 - **6.1 Một VPS:** RAM 2 GB / ổ đĩa 40 GB; Docker Compose; Caddy phục vụ PWA và chuyển tiếp yêu cầu tới Fastify; PostgreSQL chỉ truy cập nội bộ.
-- **6.2 GitHub Actions và VPS (cập nhật CHAKRA-25):** GitHub Actions kiểm tra mã và xác minh nguồn phát hành (PR đã gộp vào nhánh production); VPS tự build ảnh production từ mã nguồn `release-prd` và triển khai. Việc dùng GHCR cho pipeline production đã bỏ; chi tiết ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md). Giữ nhãn phiên bản ảnh cố định để quay lại bản cũ.
+- **6.2 GitHub Actions và VPS (cập nhật CHAKRA-25):** GitHub Actions kiểm tra mã và xác minh nguồn phát hành (PR đã gộp vào nhánh production); VPS tự build ảnh production từ mã nguồn `release-prd` và triển khai; chi tiết ở [ADR-008](../decisions/ADR-008-automatic-production-deploy.md). Giữ nhãn phiên bản ảnh cố định để quay lại bản cũ.
 - **6.3 Vận hành gọn:** giám sát hoạt động, cảnh báo Telegram, sao lưu cơ sở dữ liệu có mã hóa ở nơi khác và diễn tập khôi phục.
 - **6.4 Nhiều lớp bảo vệ:** khóa SSH, tường lửa, TLS, phân quyền, hạn mức sử dụng, cơ sở dữ liệu riêng, bảo vệ bí mật và chỉ cấp quyền cần thiết.
 

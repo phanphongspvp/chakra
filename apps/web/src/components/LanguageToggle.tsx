@@ -1,3 +1,4 @@
+import { GlobeIcon } from './icons';
 import { useI18n } from '../i18n/useI18n';
 
 export function LanguageToggle() {
@@ -9,11 +10,14 @@ export function LanguageToggle() {
     <button
       type="button"
       className="language-toggle"
-      aria-label={label}
+      // WCAG 2.5.3: tên truy cập phải chứa nhãn nhìn thấy ("en"/"vi").
+      // Không đặt mã ngôn ngữ trong ngoặc: axe bỏ phần ngoặc khi so sánh.
+      aria-label={`${label} - ${next}`}
       title={label}
       onClick={() => setLanguage(next)}
     >
-      {next}
+      <GlobeIcon className="language-toggle-icon" />
+      <span aria-hidden="true">{next.toUpperCase()}</span>
     </button>
   );
 }

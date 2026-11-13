@@ -101,3 +101,58 @@ describe('phát giọng nói cho câu trả lời', () => {
     expect(speechCalls(fetchMock)).toHaveLength(0);
   });
 });
+
+describe('phát âm câu ví dụ trong nhận xét', () => {
+  const endedAt = '2026-11-11T10:00:00.000Z';
+  const done = { status: 'done', reason: null, retryable: false, priority: 'Ưu tiên', explanation: 'Giải thích.', example: 'I went to school yesterday.' };
+  const openFeedback = async (feedback: unknown) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback, turns: [answered] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId="ordering-coffee" />);
+    await screen.findByText('Nhận xét đã sẵn sàng');
+    return fetchMock;
+  };
+
+  it('chỉ gọi máy chủ khi bấm Phát, đúng endpoint của nhận xét, phát lại không gọi lần hai', async () => {
+    const fetchMock = await openFeedback(done);
+    // Không tự tạo âm thanh khi mở màn nhận xét.
+    expect(speechCalls(fetchMock)).toHaveLength(0);
+    fetchMock.mockResolvedValueOnce(audio());
+    fireEvent.click(screen.getByRole('button', { name: 'Phát' }));
+    expect(await screen.findByRole('button', { name: 'Dừng' })).toBeTruthy();
+    const [url, init] = speechCalls(fetchMock)[0]!;
+    expect(url).toBe(`/api/conversations/${id}/feedback/speech`);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe('{}');
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Phát lại' }));
+    expect(await screen.findByRole('button', { name: 'Dừng' })).toBeTruthy();
+    expect(speechCalls(fetchMock)).toHaveLength(1);
+  });
+
+  it('lỗi 410 hiện thông báo, giữ câu ví dụ và nút Phát để bấm lại', async () => {
+    const fetchMock = await openFeedback(done);
+    fetchMock.mockResolvedValueOnce(response({}, 410));
+    fireEvent.click(screen.getByRole('button', { name: 'Phát' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('I went to school yesterday.')).toBeTruthy();
+    fetchMock.mockResolvedValueOnce(audio());
+    fireEvent.click(screen.getByRole('button', { name: 'Phát' }));
+    expect(await screen.findByRole('button', { name: 'Dừng' })).toBeTruthy();
+    expect(speechCalls(fetchMock)).toHaveLength(2);
+  });
+
+  it('nhận xét không có câu ví dụ thì không có nút Phát', async () => {
+    const failed = { status: 'failed', reason: 'empty', retryable: false, priority: null, explanation: null, example: null };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback: failed, turns: [answered] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId="ordering-coffee" />);
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'Phát' })).toBeNull();
+    expect(speechCalls(fetchMock)).toHaveLength(0);
+  });
+});

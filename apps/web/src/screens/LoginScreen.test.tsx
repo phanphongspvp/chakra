@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { LoginScreen } from './LoginScreen';
 
@@ -17,32 +17,42 @@ describe('màn hình đăng nhập', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    await waitFor(() => expect(onLogin).toHaveBeenCalledWith('learner_a', 'fake-testing-password-only-123'));
+    expect(onLogin).toHaveBeenCalledWith('learner_a', 'fake-testing-password-only-123');
     expect((screen.getByLabelText('Mật khẩu') as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('Tên tài khoản') as HTMLInputElement).value).toBe('learner_a');
   });
 
-  it('hiển thị lỗi đăng nhập và vô hiệu hóa nút khi đang xử lý', () => {
-    setup({ busy: true, message: 'Không thể đăng nhập. Kiểm tra tài khoản và mật khẩu, rồi thử lại.' });
+  it('hiển thị lỗi trong banner phía trên form và vô hiệu hóa nút khi đang xử lý', () => {
+    setup({ busy: true, message: 'Tên đăng nhập hoặc mật khẩu chưa đúng. Hãy kiểm tra và thử lại.' });
 
-    expect(screen.getByRole('alert').textContent).toContain('Không thể đăng nhập');
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Không đăng nhập được.');
+    expect(alert.textContent).toContain('Tên đăng nhập hoặc mật khẩu chưa đúng.');
+
+    const form = screen.getByRole('button', { name: 'Đang xử lý…' }).closest('form');
+    expect(form).toBeTruthy();
+    expect(alert.compareDocumentPosition(form as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Đang xử lý…' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('cho thử đăng xuất lại khi lần trước chưa xác nhận', () => {
     const { onRetryLogout } = setup({ logoutFailed: true, message: 'Chưa xác nhận đăng xuất trên máy chủ.' });
 
-    expect(screen.getByRole('alert').textContent).toContain('Chưa xác nhận');
-    fireEvent.click(screen.getByRole('button', { name: 'Thử đăng xuất lại' }));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Chưa đăng xuất được.');
+    expect(alert.textContent).toContain('Chưa xác nhận');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Thử đăng xuất lại' }));
     expect(onRetryLogout).toHaveBeenCalledTimes(1);
   });
 
-  it('hiện và ẩn mật khẩu bằng nút có nhãn rõ ràng', () => {
+  it('hiện và ẩn mật khẩu bằng nút biểu tượng có nhãn rõ ràng', () => {
     setup();
     const input = screen.getByLabelText('Mật khẩu') as HTMLInputElement;
     expect(input.type).toBe('password');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+    const show = screen.getByRole('button', { name: 'Hiện mật khẩu' });
+    expect(show.textContent).toBe('');
+    fireEvent.click(show);
     expect(input.type).toBe('text');
     expect(screen.getByRole('button', { name: 'Ẩn mật khẩu' }).getAttribute('aria-pressed')).toBe('true');
 
@@ -50,11 +60,23 @@ describe('màn hình đăng nhập', () => {
     expect(input.type).toBe('password');
   });
 
-  it('chỉ hiển thị hướng dẫn hỗ trợ thật, không có khôi phục mật khẩu tự động', () => {
+  it('gộp ghi chú tài khoản và quên mật khẩu, bỏ khối hỗ trợ trùng lặp', () => {
     setup();
 
-    expect(screen.getByText('Cần hỗ trợ đăng nhập?')).toBeTruthy();
-    expect(screen.getByText(/Liên hệ chủ hệ thống/)).toBeTruthy();
+    expect(screen.getByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
+    expect(screen.getByText('Mỗi buổi vài phút, nói hay gõ đều được.')).toBeTruthy();
+    expect(screen.getByText(/Tài khoản do chủ hệ thống cấp/)).toBeTruthy();
+    expect(screen.getByText(/Quên mật khẩu\?/)).toBeTruthy();
+    expect(screen.queryByText('Cần hỗ trợ đăng nhập?')).toBeNull();
+    expect(screen.queryByText('Luyện nói mỗi ngày')).toBeNull();
     expect(screen.queryByRole('button', { name: /quên mật khẩu/i })).toBeNull();
+  });
+
+  it('hiện tiêu đề Đăng nhập trên header kèm nút đổi ngôn ngữ', () => {
+    setup();
+
+    const header = screen.getByRole('banner');
+    expect(within(header).getByText('Đăng nhập')).toBeTruthy();
+    expect(within(header).getByRole('button', { name: 'Chuyển sang tiếng Anh - en' })).toBeTruthy();
   });
 });

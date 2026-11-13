@@ -1,16 +1,33 @@
-import type { Conversation, ConversationListItem } from '@companion/shared';
-import { HistoryIcon, MicIcon } from './icons';
-import { SessionTopic } from './SessionTopic';
+import { topicById, type Conversation, type ConversationListItem } from '@companion/shared';
+import { PlusIcon, RetryIcon } from './icons';
+import { SessionPicker } from './SessionPicker';
 import { useI18n } from '../i18n/useI18n';
 
 function actionsBusy(busy: boolean, pending: boolean, recording: boolean, audioBusy: boolean, ending: boolean) {
   return busy || pending || recording || audioBusy || ending;
 }
 
+type Translate = ReturnType<typeof useI18n>['t'];
+
+function metaLine(conversation: Conversation | null, number: number | undefined, status: string,
+  formatDay: (value: string) => string, t: Translate) {
+  if (!conversation || !number) return status;
+  return t('practice.meta', { number, date: formatDay(conversation.createdAt), status });
+}
+
+function topicTitle(conversation: Conversation | null, fallback: string, t: Translate) {
+  if (!conversation) return fallback;
+  return conversation.topicTitle ?? topicById(conversation.topic)?.title ?? t('session.noTopic');
+}
+
 type PracticeHeaderProps = {
   sessions: Array<ConversationListItem & { number: number }>;
   conversation: Conversation | null;
   status: string;
+  /** `feedback`: chế độ xem nhận xét cuối buổi, chỉ có meta và tiêu đề. */
+  mode: 'practice' | 'feedback';
+  /** `desktop`: hàng tiêu đề và hai nút pill, không có chip chọn buổi vì danh sách nằm bên trái. */
+  variant?: 'mobile' | 'desktop';
   busy: boolean;
   audioBusy: boolean;
   pending: boolean;
@@ -26,68 +43,117 @@ type PracticeHeaderProps = {
   onEnd: () => void;
 };
 
-/** Tiêu đề, nút thao tác buổi học và bộ chọn buổi cũ. */
+type ControlsProps = {
+  disabled: boolean;
+  topicReady: boolean;
+  ended: boolean;
+  hasConversation: boolean;
+  onCreate: () => void;
+  onReload: () => void;
+  onEnd: () => void;
+};
+
+function DesktopControls({ disabled, topicReady, ended, hasConversation, onCreate, onReload, onEnd }: ControlsProps) {
+  const { t } = useI18n();
+  return (
+    <div className="practice-controls-actions">
+      <button type="button" className="button button-secondary button-compact"
+        disabled={disabled || !topicReady} onClick={onCreate}>
+        {t('practice.new')}
+      </button>
+      <button type="button" className="practice-icon-button" aria-label={t('practice.reload')}
+        disabled={disabled} onClick={onReload}>
+        <RetryIcon />
+      </button>
+      {hasConversation && !ended && (
+        <button type="button" className="button button-secondary button-compact" disabled={disabled} onClick={onEnd}>
+          {t('practice.endShort')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+type MobileControlsProps = ControlsProps & {
+  sessions: Array<ConversationListItem & { number: number }>;
+  conversation: Conversation | null;
+  number: number | undefined;
+  onOpenSession: (id: string) => void;
+};
+
+function MobileControls({
+  sessions, conversation, number, disabled, topicReady, ended, hasConversation, onCreate, onReload, onOpenSession, onEnd,
+}: MobileControlsProps) {
+  const { t } = useI18n();
+  return (
+    <div className="practice-controls">
+      <SessionPicker sessions={sessions} currentId={conversation?.id ?? null} currentNumber={number ?? null}
+        disabled={disabled} onOpenSession={onOpenSession} />
+      <div className="practice-controls-actions">
+        <button type="button" className="practice-icon-button" aria-label={t('practice.new')}
+          disabled={disabled || !topicReady} onClick={onCreate}>
+          <PlusIcon />
+        </button>
+        <button type="button" className="practice-icon-button" aria-label={t('practice.reload')}
+          disabled={disabled} onClick={onReload}>
+          <RetryIcon />
+        </button>
+        {hasConversation && !ended && (
+          <button type="button" className="button button-secondary button-compact" aria-label={t('practice.end')}
+            disabled={disabled} onClick={onEnd}>
+            {t('practice.endShort')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Đầu màn luyện tập: dòng meta Buổi · ngày · trạng thái, tiêu đề chủ đề thật của buổi,
+ * bộ chọn buổi và các nút tạo buổi, tải lại, kết thúc. Phần này không cuộn cùng hội thoại.
+ * Ở chế độ nhận xét, đầu màn chỉ còn meta và tiêu đề màn nhận xét.
+ */
 export function PracticeHeader({
-  sessions, conversation, status, busy, audioBusy, pending, recording, ended, ending, topicReady,
+  sessions, conversation, status, mode, variant = 'mobile', busy, audioBusy, pending, recording, ended, ending, topicReady,
   onCreate, onReload, onOpenSession, onEnd,
 }: PracticeHeaderProps) {
-  const { t, formatDate } = useI18n();
+  const { t, formatDay } = useI18n();
   const anyActionBusy = actionsBusy(busy, pending, recording, audioBusy, ending);
-  const actionDisabled = anyActionBusy || !topicReady;
-  const selectDisabled = anyActionBusy;
-  const showEnd = conversation !== null && !ended;
+  const number = conversation ? sessions.find((session) => session.id === conversation.id)?.number : undefined;
+  const feedback = mode === 'feedback';
+  const title = feedback ? t('feedback.screenTitle') : topicTitle(conversation, t('practice.title'), t);
+  const heading = (
+    <h1 id="conversation-title" lang={conversation && !feedback ? 'en' : undefined}
+      tabIndex={feedback ? -1 : undefined}>{title}</h1>
+  );
+  const controls = {
+    disabled: anyActionBusy, topicReady, ended, hasConversation: conversation !== null,
+    onCreate, onReload, onEnd,
+  };
+
   return (
-    <>
-      <div className="practice-head">
-        <div>
-          <p className="eyebrow">{t('practice.eyebrow')}</p>
-          <h1 id="conversation-title">{t('practice.title')}</h1>
-        </div>
-        <div className="practice-actions">
-          <button type="button" className="button button-primary button-compact" disabled={actionDisabled} onClick={onCreate}>
-            <MicIcon />
-            {t('practice.new')}
-          </button>
-          <button type="button" className="button button-ghost button-compact"
-            disabled={actionsBusy(busy, false, recording, audioBusy, ending)} onClick={onReload}>
-            {t('practice.reload')}
-          </button>
-          {showEnd && (
-            <button type="button" className="button button-secondary button-compact"
-              disabled={anyActionBusy} onClick={onEnd}>
-              {t('practice.end')}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <p className="practice-note">{t('practice.note')}</p>
-
-      {conversation && (
-        <p className="practice-topic">
-          <span className="eyebrow">{t('practice.topicLabel')}</span>
-          <SessionTopic topicId={conversation.topic} topicTitle={conversation.topicTitle} />
-        </p>
-      )}
-
-      {sessions.length > 0 && (
-        <label className="session-select">
-          <span>{t('practice.sessionLabel')}</span>
-          <span className="select-wrap">
-            <HistoryIcon className="select-icon" />
-            <select aria-label={t('practice.sessionLabel')} value={conversation?.id ?? ''} disabled={selectDisabled}
-              onChange={(event) => onOpenSession(event.target.value)}>
-              {sessions.map((session) => <option key={session.id} value={session.id}>
-                {t('practice.sessionOption', { number: session.number, date: formatDate(session.createdAt) })}
-              </option>)}
-            </select>
-          </span>
-        </label>
-      )}
-
-      <p className="practice-status" role="status" aria-live="polite">
-        {status}
+    <header className={`practice-head${variant === 'desktop' ? ' practice-head-desktop' : ''}`}>
+      <p className="practice-meta" role="status" aria-live="polite">
+        {metaLine(conversation, number, status, formatDay, t)}
       </p>
-    </>
+
+      {feedback && heading}
+
+      {!feedback && variant === 'desktop' && (
+        <div className="practice-head-main">
+          {heading}
+          <DesktopControls {...controls} />
+        </div>
+      )}
+
+      {!feedback && variant !== 'desktop' && (
+        <>
+          {heading}
+          <MobileControls {...controls} sessions={sessions} conversation={conversation} number={number}
+            onOpenSession={onOpenSession} />
+        </>
+      )}
+    </header>
   );
 }

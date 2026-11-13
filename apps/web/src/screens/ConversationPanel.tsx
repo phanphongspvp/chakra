@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { hintsByTopicId, type Conversation, type ConversationListItem, type SendTurn, type Turn } from '@companion/shared';
+import { type Conversation, type ConversationListItem, type SendTurn, type Turn } from '@companion/shared';
 import {
   ConversationRequestError, createConversation, endConversation, listConversations, readConversation, retryConversationFeedback,
-  sendConversationAudio, sendConversationTurn, speakConversationTurn,
+  sendConversationAudio, sendConversationTurn,
 } from '../lib/conversations';
 import { RecordingError, startAudioRecording, type Recording, type RecordingErrorCode } from '../lib/audio-recorder';
-import { ConversationComposer } from '../components/ConversationComposer';
-import { ConversationHints } from '../components/ConversationHints';
-import { ConversationTranscript } from '../components/ConversationTranscript';
-import { PracticeEndPanel } from '../components/PracticeEndPanel';
+import { PracticeBody } from '../components/PracticeBody';
+import { PracticeDock } from '../components/PracticeDock';
 import { PracticeHeader } from '../components/PracticeHeader';
-import { SessionNote } from '../components/SessionNote';
-import { VoiceRecorder } from '../components/VoiceRecorder';
+import { PracticeSessions } from '../components/PracticeSessions';
+import { PracticeSide } from '../components/PracticeSide';
+import { PracticeOfflineBanner } from '../components/PracticeStates';
+import { useIsDesktopLayout } from '../hooks/useIsDesktopLayout';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useSpeechPlayback } from '../hooks/useSpeechPlayback';
 import { isOnline } from '../lib/network';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
@@ -22,14 +23,6 @@ const RECORDING_MESSAGES: Record<RecordingErrorCode, TranslationKey> = {
   missing: 'recordingError.missing',
   unsupported: 'recordingError.unsupported',
   failed: 'recordingError.failed',
-};
-
-const SPEECH_ERRORS: Record<number, TranslationKey> = {
-  401: 'speechError.unauthorized',
-  409: 'speechError.conflict',
-  410: 'speechError.gone',
-  429: 'speechError.quota',
-  502: 'speechError.provider',
 };
 
 // Mã lỗi khi gửi âm thanh: thông điệp hiển thị và có giữ bản ghi để gửi lại hay không.
@@ -61,12 +54,53 @@ function withTurn(current: Conversation | null, sessionId: string, result: Turn)
   };
 }
 
-function textInputDisabled(ended: boolean, busy: boolean, pending: boolean, failed: boolean, recording: boolean, audioBusy: boolean, pendingAudio: boolean) {
-  return ended || busy || pending || failed || recording || audioBusy || pendingAudio;
+/**
+ * Lượt `failed` đã lưu thì gửi lại đúng `turnId` cũ: API trả kết quả đã lưu hoặc gọi lại LLM
+ * một lần, không tạo lượt mới và không tính phí hai lần.
+ */
+function retryTurnOf(value: Conversation | null): SendTurn | null {
+  const failed = value?.turns.find((turn) => turn.status === 'failed');
+  return failed ? { turnId: failed.turnId, input: failed.input } : null;
 }
 
-function submitButtonDisabled(ended: boolean, busy: boolean, audioBusy: boolean, recording: boolean, pendingAudio: boolean) {
-  return ended || busy || audioBusy || recording || pendingAudio;
+function textInputDisabled(locked: boolean, busy: boolean, pending: boolean, failed: boolean, recording: boolean, audioBusy: boolean, pendingAudio: boolean, online: boolean) {
+  return locked || busy || pending || failed || recording || audioBusy || pendingAudio || !online;
+}
+
+function submitButtonDisabled(locked: boolean, busy: boolean, audioBusy: boolean, recording: boolean, pendingAudio: boolean, online: boolean) {
+  return locked || busy || audioBusy || recording || pendingAudio || !online;
+}
+
+/** Ba quyết định giao diện khi buổi đã kết thúc hoặc lần kết thúc trước bị lỗi. */
+function viewState(conversation: Conversation | null, ending: boolean, feedbackError: TranslationKey | null, showTranscript: boolean) {
+  const ended = conversation?.endedAt != null;
+  const locked = ended || ending || feedbackError !== null;
+  return { locked, feedbackView: locked && !showTranscript, backToFeedback: showTranscript && locked };
+}
+
+function pendingTurnOf(pending: SendTurn | null, conversation: Conversation | null) {
+  if (!pending || !conversation) return null;
+  return conversation.turns.some((turn) => turn.turnId === pending.turnId) ? null : pending;
+}
+
+/** Khóa chọn buổi khi một thao tác khác đang chạy, giống các nút trên đầu màn. */
+function sessionsLocked(busy: boolean, pending: boolean, recording: boolean, audioBusy: boolean, ending: boolean) {
+  return busy || pending || recording || audioBusy || ending;
+}
+
+function openConversationId(conversation: Conversation | null) {
+  return conversation?.id ?? null;
+}
+
+function practiceStatus(locked: boolean, online: boolean, busy: boolean, audioBusy: boolean, hasConversation: boolean,
+  topicReady: boolean, sendFailed: boolean, t: ReturnType<typeof useI18n>['t']) {
+  if (locked) return t('practice.statusEnded');
+  if (!online) return t('practice.offlineStatus');
+  if (busy) return t('practice.statusBusy');
+  if (sendFailed) return t('practice.statusSendFailed');
+  if (audioBusy) return t('practice.statusAudioBusy');
+  if (hasConversation) return t('practice.statusReady');
+  return topicReady ? t('practice.statusNoSession') : t('practice.topicUnavailable');
 }
 
 type ConversationPanelProps = {
@@ -82,9 +116,13 @@ type SessionOption = ConversationListItem & { number: number };
 
 export function ConversationPanel({ initialConversationId = null, initialSessionNumber = null, newSessionTopicId }: ConversationPanelProps) {
   const { t } = useI18n();
+  const desktop = useIsDesktopLayout();
   const online = useOnlineStatus();
   const [sessions, setSessions] = useState<SessionOption[]>([]);
   const [sessionTotal, setSessionTotal] = useState(0);
+  const [sessionCursor, setSessionCursor] = useState<string | null>(null);
+  const [loadingMoreSessions, setLoadingMoreSessions] = useState(false);
+  const [sessionListError, setSessionListError] = useState(false);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<SendTurn | null>(null);
@@ -95,11 +133,19 @@ export function ConversationPanel({ initialConversationId = null, initialSession
   const [seconds, setSeconds] = useState(0);
   const [audioBusy, setAudioBusy] = useState(false);
   const [audioError, setAudioError] = useState<TranslationKey | null>(null);
+  /** Lý do micro không dùng được, tách khỏi lỗi tải bản ghi. */
+  const [micError, setMicError] = useState<RecordingErrorCode | null>(null);
+  /** Lỗi của lượt đang chờ gửi lại, hiện ngay dưới nội dung người dùng. */
+  const [sendError, setSendError] = useState<TranslationKey | null>(null);
+  const [uploadSeconds, setUploadSeconds] = useState(0);
   const [pendingAudio, setPendingAudio] = useState<{ turnId: string; blob: Blob; seconds: number } | null>(null);
   const [ending, setEnding] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [feedbackError, setFeedbackError] = useState<TranslationKey | null>(null);
+  /** Buổi đã kết thúc: mặc định xem nhận xét, người dùng có thể mở lại bản chép lời. */
+  const [showTranscript, setShowTranscript] = useState(false);
   const controller = useRef<AbortController | null>(null);
+  const moreSessions = useRef<AbortController | null>(null);
   // Chỉ dùng ID mở từ Lịch sử cho lần tải đầu; các lần "Tải lại" sau đó mở buổi gần nhất.
   const startupId = useRef(initialConversationId);
   const startupNumber = useRef(initialSessionNumber);
@@ -107,38 +153,42 @@ export function ConversationPanel({ initialConversationId = null, initialSession
   const recordingRef = useRef<Recording | null>(null);
   const secondsRef = useRef(0);
   const inFlight = useRef(false);
-  const [speech, setSpeech] = useState<{ turnId: string; state: 'loading' | 'playing' } | null>(null);
-  const [speechError, setSpeechError] = useState<{ turnId: string; key: TranslationKey } | null>(null);
-  const speechUrls = useRef(new Map<string, string>());
-  const speechController = useRef<AbortController | null>(null);
-  const player = useRef<HTMLAudioElement | null>(null);
+  const speech = useSpeechPlayback(conversation?.id ?? null);
 
   useEffect(() => {
     const active = new AbortController();
     controller.current = active;
     inFlight.current = true;
     setBusy(true);
+    setLoadingMoreSessions(false);
+    setSessionListError(false);
     void listConversations(active.signal).then(async (page) => {
       const items = page.items;
+      const options: SessionOption[] = items.map((item, index) => ({ ...item, number: page.total - index }));
+      const startupNumberValue = startupNumber.current;
+      // Đặt danh sách buổi ngay khi trang đầu về, để lỗi đọc chi tiết không làm mất danh sách.
+      if (!active.signal.aborted) {
+        setSessions(options); setSessionTotal(page.total); setSessionCursor(page.nextCursor); setSessionListError(false);
+      }
       const targetId = startupId.current ?? items[0]?.id;
       const latest = targetId ? await readConversation(targetId, active.signal) : null;
-      const options: SessionOption[] = items.map((item, index) => ({ ...item, number: page.total - index }));
+      const retry = retryTurnOf(latest);
+      if (active.signal.aborted) return;
       // Buổi quá cũ có thể nằm ngoài trang đầu; thêm vào bộ chọn để không hiện ô trống.
-      if (latest && !options.some((item) => item.id === latest.id)) {
-        options.push({
-          id: latest.id, createdAt: latest.createdAt, topic: latest.topic, topicTitle: latest.topicTitle,
-          endedAt: latest.endedAt, turnCount: latest.turns.length,
-          feedbackStatus: latest.feedback?.status ?? null, number: startupNumber.current ?? page.total + 1,
-        });
-      }
-      if (!active.signal.aborted) {
-        setSessions(options); setSessionTotal(page.total); setConversation(latest); setMessageKey(null);
-        setConfirmEnd(false); setFeedbackError(null);
-      }
+      const merged = latest && !options.some((item) => item.id === latest.id) ? [...options, {
+        id: latest.id, createdAt: latest.createdAt, topic: latest.topic, topicTitle: latest.topicTitle,
+        endedAt: latest.endedAt, turnCount: latest.turns.length,
+        feedbackStatus: latest.feedback?.status ?? null, number: startupNumberValue ?? page.total + 1,
+      }] : options;
+      setSessions(merged);
+      setConversation(latest); setMessageKey(null);
+      setPending(retry); setInput(retry?.input ?? ''); setSendError(retry ? 'practice.sendFailed' : null);
+      setPendingAudio(null); setAudioError(null); setMicError(null); setUploadSeconds(0);
+      setShowTranscript(false); setConfirmEnd(false); setFeedbackError(null);
     }).catch((error: unknown) => {
       if (!active.signal.aborted) {
         if (error instanceof ConversationRequestError && error.status === 401) {
-          setConversation(null); setSessions([]); setPending(null); setInput('');
+          setConversation(null); setSessions([]); setPending(null); setInput(''); setSendError(null);
           setMessageKey('auth.sessionExpired');
         } else {
           setMessageKey(isOnline() ? 'conversationError.loadFailed' : 'conversationError.offline');
@@ -152,20 +202,14 @@ export function ConversationPanel({ initialConversationId = null, initialSession
         inFlight.current = false;
       }
     });
-    return () => active.abort();
+    return () => { active.abort(); moreSessions.current?.abort(); };
   }, [attempt]);
 
   useEffect(() => { recordingRef.current = recording; }, [recording]);
-  // Đổi buổi thì bỏ âm thanh đã tải của buổi trước.
-  useEffect(() => { clearSpeech(); }, [conversation?.id]);
   useEffect(() => () => {
-    // Rời trang khi đang ghi, đang gửi hoặc đang phát: dừng micro/kết nối/âm thanh, dữ liệu không được gửi tiếp.
+    // Rời trang khi đang ghi hoặc đang tải âm thanh: dừng micro/kết nối, dữ liệu không được gửi tiếp.
     recordingRef.current?.cancel();
     audioController.current?.abort();
-    speechController.current?.abort();
-    stopPlayer();
-    for (const url of speechUrls.current.values()) URL.revokeObjectURL(url);
-    speechUrls.current.clear();
   }, []);
 
   async function operate(action: (signal: AbortSignal) => Promise<void>) {
@@ -216,7 +260,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       if (!signal.aborted) {
         if (error instanceof ConversationRequestError && error.status === 401) {
           setConversation(null); setSessions([]); setPending(null); setInput(''); setPendingAudio(null);
-          setMessageKey('auth.sessionExpired');
+          setSendError(null); setMessageKey('auth.sessionExpired');
         } else {
           setFeedbackError('feedbackError.endFailed');
         }
@@ -237,14 +281,45 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       const created = await createConversation(signal, topicId);
       if (!signal.aborted) {
         setSessions([{ ...created, turnCount: 0, feedbackStatus: null, number: sessionTotal + 1 }, ...sessions]); setSessionTotal((value) => value + 1); setConversation({ ...created, turns: [], feedback: null, note: null }); setInput('');
-        setPendingAudio(null); setAudioError(null); setConfirmEnd(false); setFeedbackError(null);
+        setPending(null); setSendError(null); setPendingAudio(null); setAudioError(null); setMicError(null);
+        setShowTranscript(false); setConfirmEnd(false); setFeedbackError(null);
       }
     });
   }
 
   function reload() {
-    setPending(null); setInput(''); setPendingAudio(null); setAudioError(null);
+    setPending(null); setSendError(null); setInput(''); setPendingAudio(null); setAudioError(null); setMicError(null);
     setConfirmEnd(false); setFeedbackError(null); setAttempt((value) => value + 1);
+  }
+
+  /** Đọc trang buổi cũ hơn bằng con trỏ; lỗi không xóa danh sách đã tải. */
+  function loadMoreSessions() {
+    if (!sessionCursor || loadingMoreSessions) return;
+    moreSessions.current?.abort();
+    const active = new AbortController();
+    moreSessions.current = active;
+    setLoadingMoreSessions(true);
+    setSessionListError(false);
+    void listConversations(active.signal, { cursor: sessionCursor }).then((page) => {
+      if (active.signal.aborted) return;
+      setSessions((current) => {
+        const seen = new Set(current.map((item) => item.id));
+        const added = page.items.map((item, index) => ({ ...item, number: page.total - (current.length + index) }));
+        return [...current, ...added.filter((item) => !seen.has(item.id))];
+      });
+      setSessionTotal(page.total);
+      setSessionCursor(page.nextCursor);
+      setLoadingMoreSessions(false);
+    }).catch((error: unknown) => {
+      if (active.signal.aborted) return;
+      setLoadingMoreSessions(false);
+      if (error instanceof ConversationRequestError && error.status === 401) {
+        setConversation(null); setSessions([]); setPending(null); setInput(''); setSendError(null);
+        setMessageKey('auth.sessionExpired');
+        return;
+      }
+      setSessionListError(true);
+    });
   }
 
   function openSession(id: string) {
@@ -252,14 +327,18 @@ export function ConversationPanel({ initialConversationId = null, initialSession
     void operate(async (signal) => {
       const value = await readConversation(id, signal);
       if (!signal.aborted) {
-        setConversation(value); setInput(''); setPendingAudio(null); setAudioError(null);
+        // Giữ nội dung đang gõ để không mất bản nháp khi đổi buổi; bỏ lượt chờ và âm thanh của buổi cũ.
+        const retry = retryTurnOf(value);
+        setConversation(value); setPending(retry); setSendError(retry ? 'practice.sendFailed' : null);
+        if (retry) setInput(retry.input);
+        setPendingAudio(null); setAudioError(null); setMicError(null); setShowTranscript(false);
         setConfirmEnd(false); setFeedbackError(null);
       }
     });
   }
 
   function prepareRetry(turn: Turn) {
-    setPending({ turnId: turn.turnId, input: turn.input }); setInput(turn.input);
+    setPending({ turnId: turn.turnId, input: turn.input }); setInput(turn.input); setSendError(null);
   }
 
   function send(event: FormEvent<HTMLFormElement>) {
@@ -272,16 +351,31 @@ export function ConversationPanel({ initialConversationId = null, initialSession
     const turn = pending ?? { turnId: crypto.randomUUID(), input: input.trim() };
     void operate(async (signal) => {
       setPending(turn);
-      const result = await sendConversationTurn(conversation.id, turn, signal);
-      if (signal.aborted) return;
-      setConversation((current) => withTurn(current, conversation.id, result));
-      if (result.status === 'replied') { setPending(null); setInput(''); }
-      else if (result.status === 'unknown') {
-        // Không gửi lại cùng ID: có thể lần trước đã được xử lý và tính phí. Giữ nội dung để gửi như tin mới.
-        setPending(null);
-        setMessageKey('conversationError.unknown');
+      setSendError(null);
+      try {
+        const result = await sendConversationTurn(conversation.id, turn, signal);
+        if (signal.aborted) return;
+        setConversation((current) => withTurn(current, conversation.id, result));
+        if (result.status === 'replied') { setPending(null); setSendError(null); setInput(''); }
+        else if (result.status === 'unknown') {
+          // Không gửi lại cùng ID: có thể lần trước đã được xử lý và tính phí. Giữ nội dung để gửi như tin mới.
+          setPending(null); setSendError(null);
+          setMessageKey('conversationError.unknown');
+        } else {
+          // Lượt đã lưu ở trạng thái failed: gửi lại đúng turnId, không tạo lượt mới.
+          setSendError('conversationError.noAnswer');
+        }
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ConversationRequestError && error.status === 401) {
+          setConversation(null); setSessions([]); setPending(null); setInput(''); setSendError(null);
+          setMessageKey('auth.sessionExpired');
+        } else {
+          setSendError(error instanceof ConversationRequestError && error.status === 429
+            ? 'conversationError.quota'
+            : 'practice.sendFailed');
+        }
       }
-      else setMessageKey('conversationError.noAnswer');
     });
   }
 
@@ -292,6 +386,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
     }
     if (!conversation || conversation.endedAt || recording || pendingAudio) return;
     setAudioError(null);
+    setMicError(null);
     setMessageKey(null);
     try {
       const active = await startAudioRecording((value) => { secondsRef.current = value; setSeconds(value); });
@@ -309,7 +404,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
         setAudioError(error instanceof RecordingError ? RECORDING_MESSAGES[error.code] : 'recordingError.failed');
       });
     } catch (error) {
-      setAudioError(error instanceof RecordingError ? RECORDING_MESSAGES[error.code] : 'recordingError.failed');
+      setMicError(error instanceof RecordingError ? error.code : 'failed');
     }
   }
 
@@ -329,6 +424,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
     setAudioBusy(true);
     setAudioError(null);
     setMessageKey(null);
+    setUploadSeconds(seconds);
     try {
       const result = await sendConversationAudio(sessionId, turnId, blob, seconds, upload.signal);
       if (upload.signal.aborted) return;
@@ -349,7 +445,13 @@ export function ConversationPanel({ initialConversationId = null, initialSession
     } finally {
       audioController.current = null;
       setAudioBusy(false);
+      setUploadSeconds(0);
     }
+  }
+
+  /** Hủy request tải bản ghi; không giữ trạng thái treo và không gửi tiếp. */
+  function cancelAudioUpload() {
+    audioController.current?.abort();
   }
 
   function resendAudio() {
@@ -361,140 +463,85 @@ export function ConversationPanel({ initialConversationId = null, initialSession
     setPendingAudio(null); setAudioError('practice.audioDiscarded');
   }
 
-  // Chỉ gọi pause() khi đã gán nguồn: tránh lỗi "not implemented" ở môi trường kiểm thử.
-  function stopPlayer() {
-    const audio = player.current;
-    if (audio?.src) audio.pause();
+  const view = viewState(conversation, ending, feedbackError, showTranscript);
+
+  // Màn nhận xét thay thế bản chép lời (và hộp xác nhận vừa đóng): đưa focus về tiêu đề
+  // để bàn phím/trình đọc màn hình biết ngữ cảnh mới thay vì rơi về body.
+  useEffect(() => {
+    if (view.feedbackView) document.getElementById('conversation-title')?.focus();
+  }, [view.feedbackView]);
+
+  function practiceStatusText() {
+    return practiceStatus(view.locked, online, busy, audioBusy, conversation !== null, newSessionTopicId !== null,
+      sendError === 'practice.sendFailed' && pending !== null, t);
   }
 
-  function clearSpeech() {
-    speechController.current?.abort();
-    stopPlayer();
-    for (const url of speechUrls.current.values()) URL.revokeObjectURL(url);
-    speechUrls.current.clear();
-    setSpeech(null);
-    setSpeechError(null);
+  const failedTurn = conversation?.turns.find((turn) => turn.status === 'failed' || turn.status === 'transcribed');
+  const textDisabled = textInputDisabled(view.locked, busy, !!pending, !!failedTurn, !!recording, audioBusy, !!pendingAudio, online);
+  const submitDisabled = submitButtonDisabled(view.locked, busy, audioBusy, !!recording, !!pendingAudio, online);
+  const pendingTurn = pendingTurnOf(pending, conversation);
+
+  function updateNote(note: Conversation['note']) {
+    setConversation((current) => current && current.id === conversation?.id ? { ...current, note } : current);
   }
 
-  function speechLabel(turnId: string) {
-    if (speech?.turnId === turnId) {
-      if (speech.state === 'loading') return t('practice.speechLoading');
-      if (speech.state === 'playing') return t('practice.speechStop');
-    }
-    return speechUrls.current.has(turnId) ? t('practice.speechReplay') : t('practice.speechPlay');
-  }
+  const layout = desktop ? 'desktop' : 'mobile';
+  const sessionsAreDisabled = sessionsLocked(busy, pending !== null, recording !== null, audioBusy, ending);
+  const header = (
+    <PracticeHeader sessions={sessions} conversation={conversation} status={practiceStatusText()} busy={busy}
+      mode={view.feedbackView ? 'feedback' : 'practice'} variant={layout}
+      audioBusy={audioBusy} pending={!!pending} recording={!!recording} ended={view.locked} ending={ending}
+      topicReady={newSessionTopicId !== null}
+      onCreate={createNew} onReload={reload} onOpenSession={openSession} onEnd={() => setConfirmEnd(true)} />
+  );
+  const body = (
+    <PracticeBody conversation={conversation} message={messageKey} busy={busy} audioBusy={audioBusy} recording={recording}
+      pending={!!pending} ending={ending} locked={view.locked} feedbackError={feedbackError} feedbackView={view.feedbackView}
+      backToFeedback={view.backToFeedback} sendError={sendError} pendingTurn={pendingTurn}
+      uploadSeconds={audioBusy ? uploadSeconds : null} speech={speech} confirmEnd={confirmEnd}
+      onCancelEnd={() => setConfirmEnd(false)} onConfirmEnd={() => { void finish('end'); }}
+      onShowTranscript={() => setShowTranscript(true)} onShowFeedback={() => setShowTranscript(false)}
+      onRetryFeedback={() => { void finish('retry'); }} onCheckFeedback={() => { void finish('end'); }}
+      onNoteChange={updateNote} onPlay={(turnId) => { void speech.playSpeech(turnId); }} onPrepareRetry={prepareRetry} />
+  );
+  const dock = (
+    <PracticeDock conversation={conversation} locked={view.locked} variant={layout} message={messageKey} input={input}
+      pending={!!pending} busy={busy} textDisabled={textDisabled} submitDisabled={submitDisabled} offline={!online}
+      recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio} audioError={audioError}
+      micError={micError} onChangeInput={setInput} onSubmit={send} onNoteChange={updateNote}
+      onStart={() => { void beginRecording(); }} onStop={stopRecording} onCancel={cancelRecording}
+      onResend={resendAudio} onDiscard={discardAudio} onCancelUpload={cancelAudioUpload} />
+  );
+  const player = (
+    <audio ref={speech.player} hidden onEnded={speech.onPlayerEnded} onError={speech.onPlayerError}
+      onLoadedMetadata={speech.onPlayerMetadata} onTimeUpdate={speech.onPlayerTimeUpdate} />
+  );
 
-  async function startPlayback(turnId: string, url: string) {
-    const audio = player.current;
-    if (!audio) return;
-    audio.src = url;
-    try {
-      await audio.play();
-      setSpeech({ turnId, state: 'playing' });
-    } catch {
-      // Trình duyệt chặn phát (ví dụ chưa có thao tác người dùng): câu trả lời văn bản vẫn còn nguyên.
-      setSpeech(null);
-      setSpeechError({ turnId, key: 'speechError.playbackBlocked' });
-    }
-  }
-
-  async function playSpeech(turnId: string) {
-    setSpeechError(null);
-    if (speech?.turnId === turnId) {
-      if (speech.state === 'playing') { stopPlayer(); setSpeech(null); return; }
-      if (speech.state === 'loading') return;
-    } else {
-      stopPlayer();
-      setSpeech(null);
-    }
-    // Đã tải trong phiên này: phát lại ngay, không gọi máy chủ.
-    const cached = speechUrls.current.get(turnId);
-    if (cached) { await startPlayback(turnId, cached); return; }
-    if (!conversation) return;
-    const sessionId = conversation.id;
-    speechController.current?.abort();
-    const request = new AbortController();
-    speechController.current = request;
-    setSpeech({ turnId, state: 'loading' });
-    try {
-      const audio = await speakConversationTurn(sessionId, turnId, request.signal);
-      if (request.signal.aborted) return;
-      const url = URL.createObjectURL(audio);
-      speechUrls.current.set(turnId, url);
-      await startPlayback(turnId, url);
-    } catch (error) {
-      if (request.signal.aborted) return;
-      setSpeech(null);
-      const status = error instanceof ConversationRequestError ? error.status : 0;
-      const key = !isOnline() ? 'speechError.offline' : SPEECH_ERRORS[status] ?? 'speechError.generic';
-      setSpeechError({ turnId, key });
-    } finally {
-      if (speechController.current === request) speechController.current = null;
-    }
-  }
-
-  function handlePlayerError() {
-    if (speech) setSpeechError({ turnId: speech.turnId, key: 'speechError.playFailed' });
-    setSpeech(null);
-  }
-
-  function practiceStatus() {
-    if (ending) return t('practice.ending');
-    if (busy) return t('practice.statusBusy');
-    if (conversation?.endedAt) return t('practice.ended');
-    if (audioBusy) return t('practice.statusAudioBusy');
-    if (!newSessionTopicId) return t('practice.topicUnavailable');
-    return conversation ? t('practice.statusReady') : t('practice.statusNoSession');
-  }
-
-  const ended = conversation?.endedAt != null;
-  const failed = conversation?.turns.find((turn) => turn.status === 'failed' || turn.status === 'transcribed');
-  const textDisabled = textInputDisabled(ended, busy, !!pending, !!failed, !!recording, audioBusy, !!pendingAudio);
-  const submitDisabled = submitButtonDisabled(ended, busy, audioBusy, !!recording, !!pendingAudio) || !online;
   return (
-    <section className="practice" aria-labelledby="conversation-title">
-      <PracticeHeader sessions={sessions} conversation={conversation} status={practiceStatus()} busy={busy}
-        audioBusy={audioBusy} pending={!!pending} recording={!!recording} ended={ended} ending={ending}
-        topicReady={newSessionTopicId !== null}
-        onCreate={createNew} onReload={reload} onOpenSession={openSession} onEnd={() => setConfirmEnd(true)} />
+    <section className={`practice${desktop ? ' practice-desktop' : ''}`} aria-labelledby="conversation-title" aria-busy={busy}>
+      {!online && <PracticeOfflineBanner />}
 
-      <PracticeEndPanel conversation={conversation} confirmEnd={confirmEnd} ending={ending} feedbackError={feedbackError}
-        onCancel={() => setConfirmEnd(false)} onConfirm={() => { void finish('end'); }}
-        onRetry={() => { void finish('retry'); }} onCheck={() => { void finish('end'); }} />
-
-      {conversation ? (
-        <>
-          <SessionNote
-            key={conversation.id}
-            conversationId={conversation.id}
-            note={conversation.note}
-            onChange={(note) => setConversation((current) => current && current.id === conversation.id ? { ...current, note } : current)}
-          />
-          <ConversationTranscript turns={conversation.turns} busy={busy} pending={!!pending} audioBusy={audioBusy}
-            recording={!!recording} speech={speech} speechError={speechError} speechLabel={speechLabel}
-            onPlay={(turnId) => { void playSpeech(turnId); }} onPrepareRetry={prepareRetry} />
-
-          {!ended && (
-            <div className="practice-dock">
-              {messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>}
-              {!online && messageKey !== 'practice.offline' && <p className="form-alert" role="status">{t('practice.offline')}</p>}
-
-              <ConversationHints key={conversation.id} hints={hintsByTopicId(conversation.topic)} />
-
-              <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
-                audioError={audioError} busy={busy} pending={!!pending} offline={!online} onStart={() => { void beginRecording(); }}
-                onStop={stopRecording} onCancel={cancelRecording} onResend={resendAudio} onDiscard={discardAudio} />
-
-              <ConversationComposer input={input} pending={!!pending} textDisabled={textDisabled} submitDisabled={submitDisabled}
-                onChange={setInput} onSubmit={send} />
-            </div>
-          )}
-
-          <audio ref={player} hidden onEnded={() => setSpeech(null)} onError={handlePlayerError} />
-        </>
+      {desktop ? (
+        <div className="practice-layout">
+          <PracticeSessions sessions={sessions} currentId={openConversationId(conversation)} disabled={sessionsAreDisabled}
+            nextCursor={sessionCursor} loadingMore={loadingMoreSessions} loadMoreError={sessionListError}
+            onOpenSession={openSession} onLoadMore={loadMoreSessions} />
+          <div className="practice-main-column">
+            {header}
+            {body}
+            {dock}
+          </div>
+          <PracticeSide conversation={conversation} onNoteChange={updateNote} />
+        </div>
       ) : (
-        messageKey && <p className="form-alert" role="alert">{t(messageKey)}</p>
+        <>
+          {header}
+          {body}
+          {dock}
+        </>
       )}
+
+      {player}
     </section>
   );
 }

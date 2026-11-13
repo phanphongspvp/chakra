@@ -18,10 +18,11 @@ function renderLogin() {
 }
 
 function DateProbe() {
-  const { formatDate, setLanguage } = useI18n();
+  const { formatDate, formatDay, setLanguage } = useI18n();
   return (
     <>
       <span data-testid="date">{formatDate('2026-10-21T00:00:00.000Z')}</span>
+      <span data-testid="day">{formatDay('2026-10-21T00:00:00.000Z')}</span>
       <button type="button" onClick={() => setLanguage('en')}>change</button>
     </>
   );
@@ -31,20 +32,20 @@ describe('i18n song ngữ', () => {
   it('mặc định tiếng Việt, chuyển sang tiếng Anh và ghi nhớ lựa chọn', async () => {
     const first = renderLogin();
 
-    expect(screen.getByText('Chào mừng trở lại.')).toBeTruthy();
+    expect(screen.getByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
     expect(document.documentElement.lang).toBe('vi');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh - en' }));
 
-    expect(await screen.findByText('Welcome back.')).toBeTruthy();
+    expect(await screen.findByText('Speak English, a little at a time.')).toBeTruthy();
     expect(screen.getByLabelText('Username')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Switch to Vietnamese' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Switch to Vietnamese - vi' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('en');
     expect(window.localStorage.getItem(languageStorageKey)).toBe('en');
 
     first.unmount();
     renderLogin();
-    expect(await screen.findByText('Welcome back.')).toBeTruthy();
+    expect(await screen.findByText('Speak English, a little at a time.')).toBeTruthy();
     expect(document.documentElement.lang).toBe('en');
   });
 
@@ -54,7 +55,7 @@ describe('i18n song ngữ', () => {
     });
     try {
       renderLogin();
-      expect(screen.getByText('Chào mừng trở lại.')).toBeTruthy();
+      expect(screen.getByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
       expect(document.documentElement.lang).toBe('vi');
     } finally {
       getItem.mockRestore();
@@ -67,8 +68,8 @@ describe('i18n song ngữ', () => {
     });
     try {
       renderLogin();
-      fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh' }));
-      expect(await screen.findByText('Welcome back.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh - en' }));
+      expect(await screen.findByText('Speak English, a little at a time.')).toBeTruthy();
       expect(document.documentElement.lang).toBe('en');
     } finally {
       setItem.mockRestore();
@@ -79,7 +80,7 @@ describe('i18n song ngữ', () => {
     window.localStorage.setItem(languageStorageKey, 'fr');
     renderLogin();
 
-    expect(screen.getByText('Chào mừng trở lại.')).toBeTruthy();
+    expect(screen.getByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
     expect(document.documentElement.lang).toBe('vi');
   });
 
@@ -91,10 +92,13 @@ describe('i18n song ngữ', () => {
     );
     const date = screen.getByTestId('date');
     expect(date.textContent).toContain('thg 10');
+    const day = screen.getByTestId('day');
+    expect(day.textContent).toBe('21 thg 10');
 
     fireEvent.click(screen.getByRole('button', { name: 'change' }));
 
     expect(date.textContent).toContain('Oct');
+    expect(day.textContent).toBe('Oct 21');
   });
 
   it('dịch thông báo lỗi đăng nhập theo ngôn ngữ đã chọn', async () => {
@@ -107,6 +111,6 @@ describe('i18n song ngữ', () => {
 
     await act(async () => { await result.current.login('learner_a', 'fake-testing-password-only-123'); });
 
-    expect(result.current.message).toBe('Could not sign in. Check your account and password, then try again.');
+    expect(result.current.message).toBe('The username or password is incorrect. Check them and try again.');
   });
 });
