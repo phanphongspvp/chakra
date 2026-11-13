@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  conversationPageSchema, conversationSchema, conversationSummarySchema, createConversationSchema, saveConversationNoteSchema,
-  practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, topicIds, translationResponseSchema, turnSchema,
+  conversationDifficulties, conversationDifficultySchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
+  createConversationSchema, saveConversationNoteSchema,
+  practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, setConversationDifficultySchema, topicIds, translationResponseSchema, turnSchema,
 } from './index.js';
 
 const turnId = '00000000-0000-4000-8000-000000000015';
@@ -17,6 +18,19 @@ describe('hợp đồng hội thoại', () => {
     expect(conversationSummarySchema.parse(base).durationMinutes).toBe(5);
     expect(conversationSummarySchema.parse({ ...base, durationMinutes: 15 }).durationMinutes).toBe(15);
     expect(conversationSummarySchema.safeParse({ ...base, durationMinutes: 7 }).success).toBe(false);
+  });
+  it('độ khó có ba mức, mặc định Tiêu chuẩn và từ chối giá trị lạ', () => {
+    const base = { id: turnId, createdAt: '2026-11-04T00:00:00.000Z', topic: null, topicTitle: null, endedAt: null };
+    expect(conversationDifficulties).toEqual(['easier', 'standard', 'harder']);
+    for (const difficulty of conversationDifficulties) {
+      expect(conversationDifficultySchema.safeParse(difficulty).success).toBe(true);
+    }
+    expect(conversationDifficultySchema.safeParse('extreme').success).toBe(false);
+    // Buổi cũ trước CHAKRA-120 không có cột này vẫn đọc được với mức mặc định.
+    expect(conversationSummarySchema.parse(base).difficulty).toBe('standard');
+    expect(conversationSummarySchema.parse({ ...base, difficulty: 'harder' }).difficulty).toBe('harder');
+    expect(setConversationDifficultySchema.parse({ difficulty: 'easier' }).difficulty).toBe('easier');
+    expect(setConversationDifficultySchema.safeParse({ difficulty: 'standard', userId: turnId }).success).toBe(false);
   });
   it('chuẩn hóa nội dung và từ chối giả mạo chủ sở hữu', () => {
     expect(sendTurnSchema.parse({ turnId, input: ' Hello! ' }).input).toBe('Hello!');

@@ -54,6 +54,8 @@ model Conversation {
   topicTitle          String?               @map("topic_title")
   // Thời lượng mục tiêu 5/10/15 phút; NULL cho buổi cũ và được coi là 5 phút.
   durationMinutes     Int?                  @map("duration_minutes")
+  // Mức độ khó người học tự chọn (easier/standard/harder); NULL cho buổi cũ và được coi là standard.
+  difficulty          String?
   user                User                  @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   turns               ConversationTurn[]
   feedback            ConversationFeedback?

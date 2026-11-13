@@ -16,6 +16,12 @@ export const createConversationSchema = z.object({
   topicId: topicIdSchema,
   durationMinutes: conversationDurationSchema.default(defaultConversationDurationMinutes),
 }).strict();
+// Ba mức độ khó của buổi luyện (blueprint 3.3). Buổi cũ trước CHAKRA-120 không có giá trị
+// được coi là "standard"; không suy ra CEFR và không chấm điểm.
+export const conversationDifficulties = ['easier', 'standard', 'harder'] as const;
+export const defaultConversationDifficulty = 'standard';
+export const conversationDifficultySchema = z.enum(conversationDifficulties);
+export const setConversationDifficultySchema = z.object({ difficulty: conversationDifficultySchema }).strict();
 // Body JSON rỗng của các lệnh POST không mang dữ liệu (ví dụ yêu cầu tạo giọng nói).
 export const emptyJsonBodySchema = z.object({}).strict();
 // Ba định dạng MediaRecorder tạo ra trên Chrome/Edge, Firefox và Safari. Backend chỉ nhận đúng các giá trị này.
@@ -34,6 +40,8 @@ export const conversationSummarySchema = z.object({
   endedAt: z.iso.datetime().nullable().default(null),
   // Buổi cũ trước CHAKRA-118 không có thời lượng; coi là 5 phút thay vì sửa dữ liệu lịch sử.
   durationMinutes: conversationDurationSchema.default(defaultConversationDurationMinutes),
+  // Buổi cũ trước CHAKRA-120 không có độ khó; coi là "standard" thay vì sửa dữ liệu lịch sử.
+  difficulty: conversationDifficultySchema.default(defaultConversationDifficulty),
 }).strict();
 // Ghi chú học tập do người dùng tự nhập. Mỗi buổi có tối đa một ghi chú;
 // nội dung được cắt khoảng trắng hai đầu trước khi lưu.
@@ -148,6 +156,7 @@ export const conversationEndResponseSchema = z.object({
 }).strict();
 export type Conversation = z.infer<typeof conversationSchema>;
 export type ConversationDurationMinutes = z.infer<typeof conversationDurationSchema>;
+export type ConversationDifficulty = z.infer<typeof conversationDifficultySchema>;
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;
 export type ConversationListItem = z.infer<typeof conversationListItemSchema>;
 export type ConversationPage = z.infer<typeof conversationPageSchema>;

@@ -63,4 +63,23 @@ describe('bộ tạo ngữ cảnh', () => {
     const long = buildContext([], 'Now', limits, { title: 'a'.repeat(300), description: 'b'.repeat(500) });
     expect(long.systemPrompt.length).toBeLessThan(SYSTEM_PROMPT.length + 400);
   });
+
+  it('ba mức độ khó đổi chỉ dẫn gửi LLM; Tiêu chuẩn giữ nguyên chỉ dẫn hiện tại', () => {
+    const topic = { title: 'Ordering coffee', description: 'Practise polite requests and simple choices at a café.' };
+    const standard = buildContext([turn(1)], 'Now', limits, topic, 'standard');
+    const easier = buildContext([turn(1)], 'Now', limits, topic, 'easier');
+    const harder = buildContext([turn(1)], 'Now', limits, topic, 'harder');
+    // Mức mặc định và "standard" dùng đúng chỉ dẫn cũ, không đổi hành vi đang có.
+    expect(standard.systemPrompt).toBe(buildContext([turn(1)], 'Now', limits, topic).systemPrompt);
+    expect(easier.systemPrompt).toContain('very short sentences');
+    expect(easier.systemPrompt).toMatch(/avoid idioms/i);
+    expect(harder.systemPrompt).toMatch(/why/i);
+    expect(harder.systemPrompt).toMatch(/A1-B2/);
+    expect(new Set([easier.systemPrompt, standard.systemPrompt, harder.systemPrompt]).size).toBe(3);
+    // Chỉ dẫn dài hơn vẫn nằm trong ngân sách đầu vào và giữ nguyên lượt hiện tại.
+    for (const value of [easier, standard, harder]) {
+      expect(value.inputTokens).toBeLessThanOrEqual(limits.maxInputTokens);
+      expect(value.messages.at(-1)).toEqual({ role: 'user', content: 'Now' });
+    }
+  });
 });
