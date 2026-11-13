@@ -123,6 +123,10 @@ Màn Luyện tập chỉ hiện **một** trạng thái tại một thời đi�
 
 Màn Luyện tập hiện đồng hồ `Đã luyện m:ss / m:ss` ngay dưới đầu màn. Mốc bắt đầu của buổi đang mở được lưu theo tab ở `sessionStorage` (`chakra.practice.started.<mã buổi>`), nên tải lại trang vẫn giữ thời gian đã luyện; mở buổi cũ từ Lịch sử bắt đầu tính từ lúc mở trong tab đó. Khi tới mốc, băng nhắc trong màn (không phải modal) hiện **Tiếp tục** và **Kết thúc**. Đang ghi âm hoặc đang tải bản ghi thì lời nhắc được hoãn tới khi lượt kết thúc; không có thao tác nào bị chặn. **Tiếp tục** ẩn băng và hiện phần `Vượt mốc m:ss`; **Kết thúc** dùng lại hộp xác nhận và luồng kết thúc/góp ý hiện có. Trạng thái đã chọn Tiếp tục chỉ nằm trong phiên hiện tại; tải lại trang có thể hiện lại lời nhắc nhưng không ảnh hưởng dữ liệu buổi. Server không tự kết thúc và không chặn gửi lượt sau mốc, nên đồng hồ chỉ là hiển thị phía trình duyệt và không thêm log dữ liệu người dùng.
 
+## Dịch câu AI sang tiếng Việt — CHAKRA-119
+
+Blueprint 2.4 có thêm nút **Dịch** cho từng câu trả lời của AI. `POST /conversations/:sessionId/turns/:turnId/translation` kiểm tra chủ sở hữu và chỉ đọc câu AI đã lưu trước khi gọi LLM; bản dịch nằm ở bảng `conversation_translations` theo khóa `(session_id, turn_id)` và được trả trong `translation` của mỗi lượt ở `GET /conversations/:sessionId`, nên mở lại buổi không gọi LLM lần nữa. Hạn mức và token dùng chung `llm_usage` với hội thoại: giữ chỗ trước khi gọi, chốt sau; lỗi bị từ chối rõ ràng được thử lại, còn timeout/phản hồi không dùng được là `unknown` và không tự gọi lại. Dịch không tạo lượt, không sửa bản chép lời, không đổi góp ý và không dịch câu của người học. Giao diện chỉ gọi khi người học bấm, có trạng thái đang dịch/lỗi/hết hạn mức và nút ẩn/hiện; bản dịch dùng `lang="vi"` và không đi qua từ điển giao diện.
+
 ## Lịch sử và Hồ sơ — CHAKRA-94
 
 `HistoryScreen` và `ProfileScreen` chỉ đổi cách trình bày; hợp đồng `GET /progress`, `GET /conversations`, `GET /health`, luồng đăng xuất và chính sách riêng tư không đổi.

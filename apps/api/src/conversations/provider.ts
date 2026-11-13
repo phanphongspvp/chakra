@@ -13,7 +13,15 @@ export class ProviderError extends Error {
 export interface ConversationProvider {
   // systemPrompt chứa chỉ dẫn chung và chủ đề của buổi; provider chỉ chuyển tiếp, không tự thêm.
   reply(messages: ChatMessage[], signal: AbortSignal, systemPrompt: string): Promise<ProviderReply>;
+  // Dịch một câu AI sang tiếng Việt (CHAKRA-119); chỉ trả bản dịch, không thêm giải thích.
+  translate(text: string, signal: AbortSignal): Promise<ProviderReply>;
 }
+
+export const TRANSLATION_SYSTEM_PROMPT = [
+  'Bạn là người dịch cho người học tiếng Anh trình độ A1-A2.',
+  'Dịch câu tiếng Anh của trợ lý sang tiếng Việt tự nhiên, giữ đúng nghĩa và giọng thân thiện.',
+  'Chỉ trả bản dịch, không thêm nhãn, giải thích hay câu hỏi.',
+].join(' ');
 
 export const fakeFeedbackReply = {
   priority: 'Dùng câu ngắn và rõ ràng',
@@ -34,5 +42,11 @@ export const fakeConversationProvider: ConversationProvider = {
       ? 'Hello! What do you like to do in your free time?'
       : 'That sounds interesting. Can you tell me a little more?';
     return { text, tokens: messages.reduce((sum, message) => sum + estimateTokens(message.content), estimateTokens(text)) };
+  },
+  async translate(text, signal) {
+    signal.throwIfAborted();
+    // Tiền tố cố định để người thử biết đây là bản giả lập, không phải bản dịch của AI thật.
+    const translated = `Bản dịch: ${text}`;
+    return { text: translated, tokens: estimateTokens(text) + estimateTokens(translated) };
   },
 };

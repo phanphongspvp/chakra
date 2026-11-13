@@ -68,13 +68,33 @@ export const practiceProgressSchema = z.object({
   practiceDays: z.number().int().nonnegative(),
   lastPracticedAt: z.iso.datetime().nullable(),
 }).strict();
+// Bản dịch tiếng Việt của câu AI (CHAKRA-119) do người học yêu cầu; lượt chưa dịch đọc thành null.
+// Dài hơn câu tiếng Anh (tối đa 2000) vì tiếng Việt thường chiếm nhiều ký tự hơn.
+export const turnTranslationSchema = z.string().trim().min(1).max(3000).nullable().default(null);
+const turnResponseSchema = sendTurnSchema.extend({ translation: turnTranslationSchema }).strict();
 export const turnSchema = z.discriminatedUnion('status', [
-  sendTurnSchema.extend({ status: z.literal('replied'), answer: z.string().min(1).max(2000) }).strict(),
-  sendTurnSchema.extend({ status: z.literal('failed'), answer: z.null() }).strict(),
+  turnResponseSchema.extend({ status: z.literal('replied'), answer: z.string().min(1).max(2000) }).strict(),
+  turnResponseSchema.extend({ status: z.literal('failed'), answer: z.null() }).strict(),
   // Không rõ nhà cung cấp đã xử lý/tính phí chưa; gửi lại cùng ID không gọi lại.
-  sendTurnSchema.extend({ status: z.literal('unknown'), answer: z.null() }).strict(),
+  turnResponseSchema.extend({ status: z.literal('unknown'), answer: z.null() }).strict(),
   // Đã chép lời nhưng chưa có câu trả lời LLM (ví dụ tiến trình dừng giữa chừng); bản chép lời nằm trong input.
-  sendTurnSchema.extend({ status: z.literal('transcribed'), answer: z.null() }).strict(),
+  turnResponseSchema.extend({ status: z.literal('transcribed'), answer: z.null() }).strict(),
+]);
+// Phản hồi tạo bản dịch: chỉ trả bản dịch đã lưu của đúng lượt, không trả câu gốc.
+// Chỉ lỗi bị từ chối rõ ràng mới thử lại được; timeout/phản hồi không dùng được là "chưa xác định".
+export const translationResponseSchema = z.discriminatedUnion('status', [
+  z.object({
+    turnId: turnIdSchema, status: z.literal('done'),
+    translation: z.string().trim().min(1).max(3000), retryable: z.literal(false),
+  }).strict(),
+  z.object({
+    turnId: turnIdSchema, status: z.literal('failed'),
+    reason: z.literal('provider'), translation: z.null(), retryable: z.literal(true),
+  }).strict(),
+  z.object({
+    turnId: turnIdSchema, status: z.literal('unknown'),
+    reason: z.enum(['timeout', 'invalid', 'error']), translation: z.null(), retryable: z.literal(false),
+  }).strict(),
 ]);
 // Nội dung LLM trả về: một điểm sửa, giải thích ngắn và một câu ví dụ. Không có điểm số hay CEFR.
 export const feedbackContentSchema = z.object({
@@ -135,6 +155,7 @@ export type ConversationNote = z.infer<typeof conversationNoteSchema>;
 export type PracticeProgress = z.infer<typeof practiceProgressSchema>;
 export type ConversationFeedback = z.infer<typeof conversationFeedbackSchema>;
 export type FeedbackContent = z.infer<typeof feedbackContentSchema>;
+export type TranslationResponse = z.infer<typeof translationResponseSchema>;
 export type ConversationEndResponse = z.infer<typeof conversationEndResponseSchema>;
 export type Turn = z.infer<typeof turnSchema>;
 export type SendTurn = z.infer<typeof sendTurnSchema>;

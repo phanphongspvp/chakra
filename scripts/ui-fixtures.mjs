@@ -68,6 +68,8 @@ const turns = {
   repliedHabit: {
     turnId: turnIds[0], input: 'I usually wake up at six thirty.', status: 'replied',
     answer: 'That sounds like a calm start to the day. What do you do after breakfast?',
+    // Bản dịch đã lưu (CHAKRA-119); fixture khác không có bản dịch nên đọc thành null.
+    translation: 'Đó là một khởi đầu nhẹ nhàng cho ngày mới. Bạn làm gì sau bữa sáng?',
   },
   repliedWeekend: {
     turnId: turnIds[1], input: 'This weekend I am going to visit my parents.', status: 'replied',
@@ -125,6 +127,7 @@ const listOrders = {
   'feedback-ready': ['ready', 'active', 'pending', 'failedTurn', 'older'],
   'feedback-pending': ['pending', 'ready', 'active', 'failedTurn', 'older'],
   'turn-failed': ['failedTurn', 'active', 'ready', 'pending', 'older'],
+  translation: ['active', 'ready', 'pending', 'failedTurn', 'older'],
   uploading: ['active', 'ready', 'pending', 'failedTurn', 'older'],
   'mic-denied': ['active', 'ready', 'pending', 'failedTurn', 'older'],
   empty: [],

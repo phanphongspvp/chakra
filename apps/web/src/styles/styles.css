@@ -2250,6 +2250,55 @@ select[aria-invalid='true']:focus-visible {
   line-height: 1.5;
 }
 
+/* Bản dịch tiếng Việt của câu AI (CHAKRA-119): nút nhỏ dưới hàng phát, bản dịch là đoạn riêng. */
+.translation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 34rem;
+}
+
+.translation-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-chip);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--color-on-surface-variant);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.translation-toggle svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.translation-toggle:hover:enabled {
+  color: var(--color-on-surface);
+}
+
+.translation-toggle:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.translation-text {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-line);
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-sm);
+  line-height: 1.6;
+}
+
 /* Bảng nhập dính đáy: nền trắng, bo góc trên, nằm ngay trên tab bar. */
 .practice-dock {
   position: relative;

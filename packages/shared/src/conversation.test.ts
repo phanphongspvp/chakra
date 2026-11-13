@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   conversationPageSchema, conversationSchema, conversationSummarySchema, createConversationSchema, saveConversationNoteSchema,
-  practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, topicIds, turnSchema,
+  practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, topicIds, translationResponseSchema, turnSchema,
 } from './index.js';
 
 const turnId = '00000000-0000-4000-8000-000000000015';
@@ -31,6 +31,33 @@ describe('hợp đồng hội thoại', () => {
     expect(turnSchema.safeParse({ turnId, input: 'Hi', status: 'transcribed', answer: null }).success).toBe(true);
     expect(turnSchema.safeParse({ turnId, input: 'Hi', status: 'transcribed', answer: 'x' }).success).toBe(false);
     expect(conversationSchema.safeParse({ id: turnId, createdAt: 'invalid', turns: [] }).success).toBe(false);
+  });
+  it('lượt AI mang bản dịch tiếng Việt đã lưu, lượt chưa dịch đọc thành null', () => {
+    const base = { turnId, input: 'Hello', status: 'replied' as const, answer: 'Hello! How are you?' };
+    expect(turnSchema.parse(base).translation).toBeNull();
+    expect(turnSchema.parse({ ...base, translation: 'Xin chào! Bạn khỏe không?' }).translation)
+      .toBe('Xin chào! Bạn khỏe không?');
+    expect(turnSchema.safeParse({ ...base, translation: '' }).success).toBe(false);
+    expect(turnSchema.safeParse({ ...base, translation: 'x'.repeat(3001) }).success).toBe(false);
+    expect(turnSchema.safeParse({ ...base, translation: 'Bản dịch', extra: true }).success).toBe(false);
+  });
+  it('phản hồi dịch chỉ trả bản dịch đã lưu hoặc trạng thái lỗi an toàn', () => {
+    expect(translationResponseSchema.parse({
+      turnId, status: 'done', translation: 'Xin chào!', retryable: false,
+    }).translation).toBe('Xin chào!');
+    expect(translationResponseSchema.parse({
+      turnId, status: 'failed', reason: 'provider', translation: null, retryable: true,
+    }).retryable).toBe(true);
+    expect(translationResponseSchema.parse({
+      turnId, status: 'unknown', reason: 'timeout', translation: null, retryable: false,
+    }).status).toBe('unknown');
+    // Kết quả chưa xác định không bao giờ được đánh dấu thử lại được.
+    expect(translationResponseSchema.safeParse({
+      turnId, status: 'unknown', reason: 'timeout', translation: null, retryable: true,
+    }).success).toBe(false);
+    expect(translationResponseSchema.safeParse({
+      turnId, status: 'done', translation: '', retryable: false,
+    }).success).toBe(false);
   });
   it('chỉ nhận ba định dạng âm thanh của trình duyệt', () => {
     for (const mime of ['audio/webm', 'audio/ogg', 'audio/mp4']) expect(audioMimeTypeSchema.safeParse(mime).success).toBe(true);

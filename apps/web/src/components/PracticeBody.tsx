@@ -7,6 +7,7 @@ import { PracticeFeedback } from './PracticeFeedback';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
 import type { useSpeechPlayback } from '../hooks/useSpeechPlayback';
+import type { useTurnTranslations } from '../hooks/useTurnTranslations';
 
 type PracticeBodyProps = {
   conversation: Conversation | null;
@@ -24,6 +25,7 @@ type PracticeBodyProps = {
   pendingTurn: { turnId: string; input: string } | null;
   uploadSeconds: number | null;
   speech: ReturnType<typeof useSpeechPlayback>;
+  translations: ReturnType<typeof useTurnTranslations>;
   confirmEnd: boolean;
   onCancelEnd: () => void;
   onConfirmEnd: () => void;
@@ -33,15 +35,16 @@ type PracticeBodyProps = {
   onCheckFeedback: () => void;
   onNoteChange: (note: Conversation['note']) => void;
   onPlay: (turnId: string) => void;
+  onTranslate: (turnId: string) => void;
   onPrepareRetry: (turn: Turn) => void;
 };
 
 /** Vùng hội thoại cuộn: cảnh báo, hộp xác nhận, nhận xét cuối buổi hoặc bản chép lời. */
 export function PracticeBody({
   conversation, message, busy, audioBusy, recording, pending, ending, locked, feedbackError, feedbackView,
-  backToFeedback, sendError, pendingTurn, uploadSeconds, speech, confirmEnd,
+  backToFeedback, sendError, pendingTurn, uploadSeconds, speech, translations, confirmEnd,
   onCancelEnd, onConfirmEnd, onShowTranscript, onShowFeedback, onRetryFeedback, onCheckFeedback, onNoteChange,
-  onPlay, onPrepareRetry,
+  onPlay, onTranslate, onPrepareRetry,
 }: PracticeBodyProps) {
   const { t } = useI18n();
   // Bảng nhập đang ẩn thì cảnh báo thao tác phải nằm trong vùng cuộn để vẫn thấy.
@@ -68,8 +71,9 @@ export function PracticeBody({
           <ConversationTranscript key={conversation.id} turns={conversation.turns} busy={busy} pending={pending}
             audioBusy={audioBusy} recording={recording !== null} speech={speech.speech} speechError={speech.speechError}
             speechMeta={speech.speechMeta} speechProgress={speech.speechProgress} speechLabel={speech.speechLabel}
-            sendError={sendError} pendingTurn={pendingTurn} uploadingSeconds={uploadSeconds} locked={locked}
-            onPlay={onPlay} onPrepareRetry={onPrepareRetry} />
+            translation={translations.translationFor} sendError={sendError} pendingTurn={pendingTurn}
+            uploadingSeconds={uploadSeconds} locked={locked}
+            onPlay={onPlay} onTranslate={onTranslate} onPrepareRetry={onPrepareRetry} />
         </>
       )}
 

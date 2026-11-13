@@ -17,6 +17,7 @@ import { useIsDesktopLayout } from '../hooks/useIsDesktopLayout';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { practiceTimerState, usePracticeTimer } from '../hooks/usePracticeTimer';
 import { useSpeechPlayback } from '../hooks/useSpeechPlayback';
+import { useTurnTranslations } from '../hooks/useTurnTranslations';
 import { isOnline } from '../lib/network';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
@@ -162,6 +163,7 @@ export function ConversationPanel({
   const secondsRef = useRef(0);
   const inFlight = useRef(false);
   const speech = useSpeechPlayback(conversation?.id ?? null);
+  const translations = useTurnTranslations(conversation);
   const view = viewState(conversation, ending, feedbackError, showTranscript);
   // Buổi đã kết thúc thì chỉ xem; buổi đang mở hiện đồng hồ theo mốc đã lưu trên server.
   const timerState = practiceTimerState(conversation, view.locked);
@@ -508,11 +510,12 @@ export function ConversationPanel({
     <PracticeBody conversation={conversation} message={messageKey} busy={busy} audioBusy={audioBusy} recording={recording}
       pending={!!pending} ending={ending} locked={view.locked} feedbackError={feedbackError} feedbackView={view.feedbackView}
       backToFeedback={view.backToFeedback} sendError={sendError} pendingTurn={pendingTurn}
-      uploadSeconds={audioBusy ? uploadSeconds : null} speech={speech} confirmEnd={confirmEnd}
+      uploadSeconds={audioBusy ? uploadSeconds : null} speech={speech} translations={translations} confirmEnd={confirmEnd}
       onCancelEnd={() => setConfirmEnd(false)} onConfirmEnd={() => { void finish('end'); }}
       onShowTranscript={() => setShowTranscript(true)} onShowFeedback={() => setShowTranscript(false)}
       onRetryFeedback={() => { void finish('retry'); }} onCheckFeedback={() => { void finish('end'); }}
-      onNoteChange={updateNote} onPlay={(turnId) => { void speech.playSpeech(turnId); }} onPrepareRetry={prepareRetry} />
+      onNoteChange={updateNote} onPlay={(turnId) => { void speech.playSpeech(turnId); }}
+      onTranslate={translations.toggleTranslation} onPrepareRetry={prepareRetry} />
   );
   const dock = (
     <PracticeDock conversation={conversation} locked={view.locked} variant={layout} message={messageKey} input={input}

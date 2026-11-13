@@ -60,6 +60,12 @@ test('mỗi kịch bản mở đúng buổi đầu tiên cho màn Luyện tập'
   assert.equal(pending.feedback?.status, 'pending');
 });
 
+test('fixture bản dịch gắn đúng lượt AI và khớp schema', () => {
+  const detail = parsed(conversationSchema, get(`/api/conversations/${fixtureIds.active}`, 'translation').body, 'bản dịch');
+  assert.equal(detail.turns[0].translation, 'Đó là một khởi đầu nhẹ nhàng cho ngày mới. Bạn làm gì sau bữa sáng?');
+  assert.equal(detail.turns[1].translation, null);
+});
+
 test('trạng thái nhận xét trong danh sách khớp chi tiết buổi', () => {
   const first = parsed(conversationPageSchema, get('/api/conversations?limit=3').body, 'trang đầu');
   const second = parsed(conversationPageSchema, get(`/api/conversations?limit=3&cursor=${first.nextCursor}`).body, 'trang hai');

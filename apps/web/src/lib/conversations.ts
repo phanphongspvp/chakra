@@ -1,6 +1,7 @@
 import {
   conversationEndResponseSchema, conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
-  dailyTopicResponseSchema, practiceProgressSchema, turnSchema, type ConversationDurationMinutes, type ConversationPage, type SendTurn,
+  dailyTopicResponseSchema, practiceProgressSchema, translationResponseSchema, turnSchema,
+  type ConversationDurationMinutes, type ConversationPage, type SendTurn,
 } from '@companion/shared';
 import { apiUrl } from './api';
 
@@ -54,6 +55,11 @@ export const endConversation = async (id: string, signal: AbortSignal) => conver
 
 // Chỉ dùng khi góp ý thất bại an toàn (quota/provider); unknown sẽ bị backend từ chối.
 export const retryConversationFeedback = async (id: string, signal: AbortSignal) => conversationEndResponseSchema.parse(await request(`/${id}/feedback/retry`, signal, { body: {}, timeoutMs: 40000 }));
+
+// Chỉ gọi khi người dùng bấm Dịch; backend trả bản dịch đã lưu nếu có, nên bấm lại không gọi LLM.
+// Chờ LLM tối đa 15 giây ở backend.
+export const translateConversationTurn = async (id: string, turnId: string, signal: AbortSignal) =>
+  translationResponseSchema.parse(await request(`/${id}/turns/${turnId}/translation`, signal, { body: {}, timeoutMs: 30000 }));
 
 // Khung tiến bộ tối giản; lỗi tải không chặn phần còn lại của Lịch sử.
 export async function fetchProgress(signal: AbortSignal) {
