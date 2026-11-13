@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { defaultConversationDurationMinutes, type ConversationDurationMinutes } from '@companion/shared';
 import { AppHeader } from '../components/AppHeader';
 import { AppNotices } from '../components/AppNotices';
 import { AppRail } from '../components/AppRail';
@@ -40,6 +41,8 @@ function AppContent() {
   const [screen, setScreen] = useState<Screen>(() => screenFromPath(window.location.pathname));
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversationNumber, setConversationNumber] = useState<number | null>(null);
+  // Thời lượng chọn ở Trang chủ; buổi mới tạo từ màn Luyện tập dùng lại lựa chọn gần nhất.
+  const [durationMinutes, setDurationMinutes] = useState<ConversationDurationMinutes>(defaultConversationDurationMinutes);
   const mainRef = useRef<HTMLElement | null>(null);
   const shownScreen = useRef<Screen>(screen);
   const topics = useTopicSuggestion(!session.checking && session.session !== null);
@@ -138,9 +141,9 @@ function AppContent() {
     setScreen('practice');
   };
 
-  // Bắt đầu buổi mới với chủ đề đang chọn; lỗi được màn hình Trang chủ báo và cho thử lại.
-  const startPractice = async (topicId: string) => {
-    const created = await createConversation(new AbortController().signal, topicId);
+  // Bắt đầu buổi mới với chủ đề và thời lượng đang chọn; lỗi được màn hình Trang chủ báo và cho thử lại.
+  const startPractice = async (topicId: string, duration: ConversationDurationMinutes) => {
+    const created = await createConversation(new AbortController().signal, topicId, duration);
     setConversationId(created.id);
     setConversationNumber(null);
     setScreen('practice');
@@ -171,8 +174,10 @@ function AppContent() {
               username={session.session.user.username}
               topic={topics.topic}
               topicState={topics.state}
+              durationMinutes={durationMinutes}
               onRotateTopic={topics.rotate}
               onReloadTopic={topics.reload}
+              onDurationChange={setDurationMinutes}
               onStartPractice={startPractice}
               onOpenSession={openPractice}
             />
@@ -183,6 +188,7 @@ function AppContent() {
               initialSessionNumber={conversationNumber}
               // Chưa có gợi ý hôm nay thì chưa cho tạo buổi mới thay vì tự chọn chủ đề khác.
               newSessionTopicId={topics.topic?.id ?? null}
+              newSessionDurationMinutes={durationMinutes}
             />
           )}
           {screen === 'history' && (

@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
-  conversationPageSchema, conversationSchema, saveConversationNoteSchema, practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, turnSchema,
+  conversationPageSchema, conversationSchema, conversationSummarySchema, createConversationSchema, saveConversationNoteSchema,
+  practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, topicIds, turnSchema,
 } from './index.js';
 
 const turnId = '00000000-0000-4000-8000-000000000015';
 describe('hợp đồng hội thoại', () => {
+  it('chọn thời lượng buổi 5/10/15 và mặc định 5 phút', () => {
+    expect(createConversationSchema.parse({ topicId: topicIds[0], durationMinutes: 10 }).durationMinutes).toBe(10);
+    expect(createConversationSchema.parse({ topicId: topicIds[0] }).durationMinutes).toBe(5);
+    expect(createConversationSchema.safeParse({ topicId: topicIds[0], durationMinutes: 7 }).success).toBe(false);
+    expect(createConversationSchema.safeParse({ topicId: topicIds[0], durationMinutes: 15, userId: turnId }).success).toBe(false);
+  });
+  it('buổi cũ thiếu thời lượng vẫn đọc thành 5 phút', () => {
+    const base = { id: turnId, createdAt: '2026-11-04T00:00:00.000Z', topic: null, topicTitle: null, endedAt: null };
+    expect(conversationSummarySchema.parse(base).durationMinutes).toBe(5);
+    expect(conversationSummarySchema.parse({ ...base, durationMinutes: 15 }).durationMinutes).toBe(15);
+    expect(conversationSummarySchema.safeParse({ ...base, durationMinutes: 7 }).success).toBe(false);
+  });
   it('chuẩn hóa nội dung và từ chối giả mạo chủ sở hữu', () => {
     expect(sendTurnSchema.parse({ turnId, input: ' Hello! ' }).input).toBe('Hello!');
     expect(sendTurnSchema.safeParse({ turnId, input: 'Hi', userId: turnId }).success).toBe(false);

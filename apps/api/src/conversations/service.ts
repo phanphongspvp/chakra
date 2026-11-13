@@ -2,7 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   conversationListItemSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
-  dailyTopicResponseSchema, topicById, dailyTopicId, turnSchema, type SendTurn,
+  dailyTopicResponseSchema, defaultConversationDurationMinutes, topicById, dailyTopicId, turnSchema, type SendTurn,
 } from '@companion/shared';
 import { acquireSessionLock, releaseSessionLock } from '../db/session-locks.js';
 import { buildContext } from './context.js';
@@ -29,10 +29,12 @@ export { ConversationError } from './errors.js';
 type TurnRow = { turnId: string; input: string; status: string; answer: string | null };
 const toTurn = (row: TurnRow) => turnSchema.parse({ turnId: row.turnId, input: row.input, status: row.status, answer: row.answer });
 
-type SummaryRow = { id: string; createdAt: Date; topic: string | null; topicTitle: string | null; endedAt: Date | null };
+type SummaryRow = { id: string; createdAt: Date; topic: string | null; topicTitle: string | null; endedAt: Date | null; durationMinutes: number | null };
 const toSummary = (row: SummaryRow) => conversationSummarySchema.parse({
   id: row.id, createdAt: row.createdAt.toISOString(), topic: row.topic, topicTitle: row.topicTitle,
   endedAt: row.endedAt?.toISOString() ?? null,
+  // Buổi cũ trước CHAKRA-118 lưu NULL; đọc thành 5 phút thay vì sửa dữ liệu lịch sử.
+  durationMinutes: row.durationMinutes ?? defaultConversationDurationMinutes,
 });
 
 type ListRow = SummaryRow & { _count: { turns: number }; feedback: { status: string } | null };
@@ -127,7 +129,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
         take: query.limit + 1,
         ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
         select: {
-          id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true,
+          id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true, durationMinutes: true,
           _count: { select: { turns: true } },
           feedback: { select: { status: true } },
         },
@@ -142,12 +144,12 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     });
   }
 
-  async function create(userId: string, topicId: string) {
+  async function create(userId: string, topicId: string, durationMinutes: number) {
     // Danh sách chủ đề là nguồn tiêu đề tại thời điểm tạo; lưu lại để lịch sử không phụ thuộc danh sách sau này.
     const topicTitle = topicById(topicId)?.title ?? null;
     const row = await database.conversation.create({
-      data: { userId, topic: topicId, topicTitle },
-      select: { id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true },
+      data: { userId, topic: topicId, topicTitle, durationMinutes },
+      select: { id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true, durationMinutes: true },
     });
     return toSummary(row);
   }
@@ -162,7 +164,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     const row = await database.conversation.findFirst({
       where: { id: sessionId, userId },
       select: {
-        id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true,
+        id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true, durationMinutes: true,
         feedback: { select: feedbackSelect },
         note: { select: noteSelect },
         turns: {

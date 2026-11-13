@@ -12,7 +12,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
-import { resolveFixture } from './ui-fixtures.mjs';
+import { resolveFixture, fixtureIds } from './ui-fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOST = '127.0.0.1';
@@ -122,6 +122,48 @@ const SCENARIOS = [
       await composer.focus();
       await page.keyboard.type('hello');
       if ((await composer.inputValue()) !== 'hello') failures.push('ô gõ không nhận chữ từ bàn phím');
+      return failures;
+    },
+  },
+  {
+    id: 'duration-select',
+    label: 'Chọn thời lượng buổi',
+    screens: ['home'],
+    expect: { home: '.topic-duration' },
+    assert: async (page) => {
+      const failures = [];
+      const radios = page.locator('.topic-duration input[type="radio"]');
+      if (await radios.count() !== 3) failures.push(`có ${await radios.count()} lựa chọn thời lượng thay vì 3`);
+      if (!(await page.getByRole('radio', { name: '5 phút', exact: true }).isChecked())) failures.push('mặc định không phải 5 phút');
+      await page.getByRole('radio', { name: '10 phút', exact: true }).check();
+      if (!(await page.getByRole('radio', { name: '10 phút', exact: true }).isChecked())) failures.push('không chọn được 10 phút');
+      return failures;
+    },
+  },
+  {
+    id: 'timer-reminder',
+    label: 'Nhắc tới mốc thời lượng',
+    screens: ['practice'],
+    expect: { practice: '.practice-timer-reminder' },
+    init: async (page) => {
+      // Giả lập buổi đã bắt đầu 6 phút trước trong tab này để mốc 5 phút đã qua.
+      await page.addInitScript(({ key, startedAt }) => {
+        window.sessionStorage.setItem(key, startedAt);
+      }, { key: `chakra.practice.started.${fixtureIds.active}`, startedAt: String(Date.now() - 6 * 60 * 1000) });
+    },
+    assert: async (page) => {
+      const failures = [];
+      const clock = await page.locator('.practice-timer').innerText();
+      if (!/Đã luyện 6:0\d \/ 5:00/.test(clock)) failures.push(`đồng hồ hiển thị “${clock}”`);
+      if (!(await page.locator('.practice-timer-reminder').innerText()).includes('Đã tới mốc 5:00')) {
+        failures.push('thiếu lời nhắc tới mốc');
+      }
+      const composer = page.locator('.practice-dock textarea, .practice-dock input').first();
+      if (!(await composer.isEnabled())) failures.push('ô gõ bị khóa khi tới mốc');
+      await page.getByRole('button', { name: 'Tiếp tục' }).click();
+      if (await page.locator('.practice-timer-reminder').count() !== 0) failures.push('băng nhắc vẫn còn sau khi chọn Tiếp tục');
+      const overtime = await page.locator('.practice-timer').innerText();
+      if (!/Vượt mốc 1:0\d/.test(overtime)) failures.push(`không hiện thời gian vượt mốc: “${overtime}”`);
       return failures;
     },
   },
@@ -388,6 +430,7 @@ async function auditScreen(browser, viewport, scenario, screenId) {
   const assets = trackAssets(page);
   await installRoutes(page, scenario.id);
   if (scenario.mic) await installMicStub(page, scenario.mic);
+  if (scenario.init) await scenario.init(page);
   try {
     await openScreen(page, screen, scenario.direct === true);
     if (scenario.prepare) await scenario.prepare(page);

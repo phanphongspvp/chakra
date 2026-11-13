@@ -27,7 +27,8 @@ export function registerConversations(app: FastifyInstance, database: Database, 
     app.post('/conversations', { bodyLimit: 256 }, async (request, reply) => {
       const body = createConversationSchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send({ message: 'Yêu cầu không hợp lệ.' });
-      return reply.code(201).send(await service.create(request.authenticatedSession!.user.id, body.data.topicId));
+      return reply.code(201).send(await service.create(
+        request.authenticatedSession!.user.id, body.data.topicId, body.data.durationMinutes));
     });
     app.get<{ Params: { sessionId: string } }>('/conversations/:sessionId', async (request, reply) => {
       const id = conversationIdSchema.safeParse(request.params.sessionId);

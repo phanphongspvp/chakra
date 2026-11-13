@@ -17,10 +17,10 @@ Các đường dẫn bên dưới là đường dẫn backend. Trình duyệt th
 | Phương thức và đường dẫn | Nội dung yêu cầu | Kết quả |
 | --- | --- | --- |
 | `GET /topics/today` | Không có | 200, `{ date, topicId }` — chủ đề gợi ý ổn định theo người dùng và ngày UTC |
-| `POST /conversations` | `{ topicId }` | 201, `{ id, createdAt, topic, topicTitle, endedAt }` |
-| `GET /conversations?limit=20&cursor=<id>` | `limit` 1–50 (mặc định 20), `cursor` là mã buổi cuối trang trước | 200, `{ items: [{ id, createdAt, topic, topicTitle, endedAt, turnCount, feedbackStatus }], nextCursor, total }` của chính người dùng, mới nhất trước |
+| `POST /conversations` | `{ topicId, durationMinutes? }`, `durationMinutes` chỉ nhận 5/10/15 | 201, `{ id, createdAt, topic, topicTitle, endedAt, durationMinutes }` |
+| `GET /conversations?limit=20&cursor=<id>` | `limit` 1–50 (mặc định 20), `cursor` là mã buổi cuối trang trước | 200, `{ items: [{ id, createdAt, topic, topicTitle, endedAt, durationMinutes, turnCount, feedbackStatus }], nextCursor, total }` của chính người dùng, mới nhất trước |
 | `GET /progress` | Không có | 200, `{ endedSessions, totalTurns, practiceDays, lastPracticedAt }` |
-| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, topic, topicTitle, endedAt, turns, feedback, note }` |
+| `GET /conversations/:sessionId` | UUID trong đường dẫn | 200, `{ id, createdAt, topic, topicTitle, endedAt, durationMinutes, turns, feedback, note }` |
 | `PUT /conversations/:sessionId/note` | `{ content }`, 1–2000 ký tự sau khi cắt khoảng trắng | 200, `{ content, createdAt, updatedAt }` — tạo mới hoặc cập nhật |
 | `DELETE /conversations/:sessionId/note` | `{}` | 204, xóa ghi chú nhưng giữ buổi |
 | `POST /conversations/:sessionId/turns` | `{ turnId, input }` | 200, `{ turnId, input, status, answer }` |
@@ -32,6 +32,8 @@ Các đường dẫn bên dưới là đường dẫn backend. Trình duyệt th
 Mã lỗi: 400 khi dữ liệu không hợp lệ; 401 khi thiếu/hết hạn phiên; 403 khi POST không đáp ứng kiểm tra Origin/Content-Type; 404 cho buổi không tồn tại hoặc không thuộc người dùng; 409 khi dùng lại ID lượt với nội dung khác, khi gửi lượt vào buổi đã kết thúc hoặc khi thử lại góp ý không an toàn; 429 khi vượt hạn mức sử dụng AI (không lưu lượt). Lỗi hệ thống trả thông báo chung, không trả nội dung lỗi PostgreSQL hoặc nhà cung cấp. Các API dùng `Cache-Control: no-store` theo hook xác thực hiện có.
 
 **Chủ đề:** `topicId` phải là một mã trong danh sách tĩnh `packages/shared/src/topics.ts`; mã lạ hoặc thiếu trường trả 400. Buổi học lưu mã ở `topic` và lưu tiêu đề tại thời điểm tạo ở `topicTitle` (cột `conversations.topic_title`), nên lịch sử vẫn hiện đúng tên khi danh sách chủ đề đổi. Buổi cũ có thể có `topic`/`topicTitle` là `null` (dữ liệu trước CHAKRA-35) và vẫn đọc/ghi lượt bình thường. Mỗi lượt gửi thêm chủ đề vào chỉ dẫn hệ thống gửi LLM, cắt tối đa 80 ký tự tiêu đề và 160 ký tự mô tả và tính trong `LLM_MAX_INPUT_TOKENS`; không đổi nhà cung cấp hay hạn mức. Giao diện lấy gợi ý từ `GET /topics/today`, cho đổi sang chủ đề khác trong danh sách tĩnh và gửi mã đã chọn khi tạo buổi.
+
+**Thời lượng buổi:** từ CHAKRA-118, `POST /conversations` nhận `durationMinutes` (5, 10 hoặc 15; thiếu thì 5) và lưu ở cột nullable `conversations.duration_minutes`. Giá trị khác trả 400; buổi cũ có `NULL` vẫn mở bình thường và API đọc thành 5 phút, không cần sửa dữ liệu lịch sử. `durationMinutes` có trong tóm tắt buổi, danh sách và chi tiết. Đây chỉ là mốc mục tiêu: backend không tự kết thúc buổi, không chặn gửi lượt và không có endpoint gia hạn. Đồng hồ phiên nằm hoàn toàn ở trình duyệt (mốc bắt đầu theo tab trong `sessionStorage`), nên tải lại trang vẫn giữ thời gian đã luyện mà không thêm dữ liệu vào server.
 
 ## Kết thúc buổi và góp ý cuối buổi
 

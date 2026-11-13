@@ -8,7 +8,14 @@ export const turnIdSchema = z.uuid();
 export const conversationTopicSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/).nullable();
 // Tiêu đề lưu kèm lúc tạo buổi để lịch sử vẫn hiện đúng nếu danh sách chủ đề đổi tên hoặc bỏ chủ đề.
 export const conversationTopicTitleSchema = z.string().min(1).max(80).nullable();
-export const createConversationSchema = z.object({ topicId: topicIdSchema }).strict();
+// Ba lựa chọn thời lượng của blueprint 2.5; buổi cũ không có giá trị được coi là 5 phút.
+export const conversationDurations = [5, 10, 15] as const;
+export const defaultConversationDurationMinutes = 5;
+export const conversationDurationSchema = z.union([z.literal(5), z.literal(10), z.literal(15)]);
+export const createConversationSchema = z.object({
+  topicId: topicIdSchema,
+  durationMinutes: conversationDurationSchema.default(defaultConversationDurationMinutes),
+}).strict();
 // Body JSON rỗng của các lệnh POST không mang dữ liệu (ví dụ yêu cầu tạo giọng nói).
 export const emptyJsonBodySchema = z.object({}).strict();
 // Ba định dạng MediaRecorder tạo ra trên Chrome/Edge, Firefox và Safari. Backend chỉ nhận đúng các giá trị này.
@@ -25,6 +32,8 @@ export const conversationSummarySchema = z.object({
   topicTitle: conversationTopicTitleSchema,
   // Buổi cũ trước CHAKRA-37 không có trường này; đọc thành null để không phá dữ liệu đã lưu.
   endedAt: z.iso.datetime().nullable().default(null),
+  // Buổi cũ trước CHAKRA-118 không có thời lượng; coi là 5 phút thay vì sửa dữ liệu lịch sử.
+  durationMinutes: conversationDurationSchema.default(defaultConversationDurationMinutes),
 }).strict();
 // Ghi chú học tập do người dùng tự nhập. Mỗi buổi có tối đa một ghi chú;
 // nội dung được cắt khoảng trắng hai đầu trước khi lưu.
@@ -118,6 +127,7 @@ export const conversationEndResponseSchema = z.object({
   feedback: conversationFeedbackSchema,
 }).strict();
 export type Conversation = z.infer<typeof conversationSchema>;
+export type ConversationDurationMinutes = z.infer<typeof conversationDurationSchema>;
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;
 export type ConversationListItem = z.infer<typeof conversationListItemSchema>;
 export type ConversationPage = z.infer<typeof conversationPageSchema>;

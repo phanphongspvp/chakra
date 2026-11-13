@@ -1,6 +1,6 @@
 import {
   conversationEndResponseSchema, conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
-  dailyTopicResponseSchema, practiceProgressSchema, turnSchema, type ConversationPage, type SendTurn,
+  dailyTopicResponseSchema, practiceProgressSchema, turnSchema, type ConversationDurationMinutes, type ConversationPage, type SendTurn,
 } from '@companion/shared';
 import { apiUrl } from './api';
 
@@ -37,7 +37,8 @@ export async function listConversations(signal: AbortSignal, options: ListOption
   const query = params.toString() ? `?${params.toString()}` : '';
   return conversationPageSchema.parse(await request(query, signal));
 }
-export const createConversation = async (signal: AbortSignal, topicId: string) => conversationSummarySchema.parse(await request('', signal, { body: { topicId } }));
+export const createConversation = async (signal: AbortSignal, topicId: string, durationMinutes: ConversationDurationMinutes) =>
+  conversationSummarySchema.parse(await request('', signal, { body: { topicId, durationMinutes } }));
 export const readConversation = async (id: string, signal: AbortSignal) => conversationSchema.parse(await request(`/${id}`, signal));
 export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => turnSchema.parse(await request(`/${id}/turns`, signal, { body, timeoutMs: 20000 }));
 

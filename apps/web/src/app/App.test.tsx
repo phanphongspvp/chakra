@@ -359,7 +359,21 @@ describe('khung ứng dụng', () => {
 
     const post = fetchMock.mock.calls.find(([url, init]) =>
       String(url) === '/api/conversations' && (init as RequestInit | undefined)?.method === 'POST');
-    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: 'travel-plans' });
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: 'travel-plans', durationMinutes: 5 });
+  });
+
+  it('chọn 15 phút rồi bắt đầu thì tạo buổi với thời lượng đã chọn', async () => {
+    const fetchMock = stubApi();
+    render(<App />);
+    expect(await screen.findByText('Ordering coffee')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: '15 phút' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu buổi nói' }));
+    expect(await screen.findByText('Luyện hội thoại')).toBeTruthy();
+
+    const post = fetchMock.mock.calls.find(([url, init]) =>
+      String(url) === '/api/conversations' && (init as RequestInit | undefined)?.method === 'POST');
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: todayTopicId, durationMinutes: 15 });
   });
 
   it('hiện thông báo ngoại tuyến ở mọi màn hình', async () => {

@@ -18,7 +18,7 @@ describe('Trang chủ', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([{ id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: topic.id, topicTitle: topic.title }]))));
     const onStartPractice = vi.fn().mockResolvedValue(undefined);
     const onRotateTopic = vi.fn();
-    render(<HomeScreen username="learner_a" topic={{ ...topic, level: 'B1' }} topicState="ready" onRotateTopic={onRotateTopic}
+    render(<HomeScreen durationMinutes={5} onDurationChange={vi.fn()} username="learner_a" topic={{ ...topic, level: 'B1' }} topicState="ready" onRotateTopic={onRotateTopic}
       onReloadTopic={vi.fn()} onStartPractice={onStartPractice} onOpenSession={vi.fn()} />);
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Chào learner_a');
@@ -34,7 +34,7 @@ describe('Trang chủ', () => {
     expect(onRotateTopic).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu buổi nói' }));
-    await waitFor(() => expect(onStartPractice).toHaveBeenCalledWith(topic.id));
+    await waitFor(() => expect(onStartPractice).toHaveBeenCalledWith(topic.id, 5));
   });
 
   it('hiện số buổi đã luyện và ba buổi gần nhất với nút Mở đúng buổi', async () => {
@@ -44,7 +44,7 @@ describe('Trang chủ', () => {
       { id: '00000000-0000-4000-8000-000000000001', createdAt: '2026-10-19T00:00:00.000Z', topic: null, topicTitle: null },
     ], 12))));
     const onOpenSession = vi.fn();
-    render(<HomeScreen username="learner_a" topic={topic} topicState="ready" onRotateTopic={vi.fn()}
+    render(<HomeScreen durationMinutes={5} onDurationChange={vi.fn()} username="learner_a" topic={topic} topicState="ready" onRotateTopic={vi.fn()}
       onReloadTopic={vi.fn()} onStartPractice={vi.fn()} onOpenSession={onOpenSession} />);
 
     expect(await screen.findByText('12 buổi đã luyện')).toBeTruthy();
@@ -66,13 +66,13 @@ describe('Trang chủ', () => {
   it('hiển thị trạng thái rỗng thật và bắt đầu buổi đầu tiên với chủ đề hôm nay', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([]))));
     const onStartPractice = vi.fn().mockResolvedValue(undefined);
-    render(<HomeScreen username="learner_a" topic={topic} topicState="ready" onRotateTopic={vi.fn()}
+    render(<HomeScreen durationMinutes={5} onDurationChange={vi.fn()} username="learner_a" topic={topic} topicState="ready" onRotateTopic={vi.fn()}
       onReloadTopic={vi.fn()} onStartPractice={onStartPractice} onOpenSession={vi.fn()} />);
 
     expect(await screen.findByRole('heading', { name: 'Bạn chưa có buổi nói nào' })).toBeTruthy();
     expect(screen.getByText('Chọn chủ đề hôm nay và nói câu đầu tiên. Chỉ mất vài phút.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu buổi đầu tiên' }));
-    await waitFor(() => expect(onStartPractice).toHaveBeenCalledWith(topic.id));
+    await waitFor(() => expect(onStartPractice).toHaveBeenCalledWith(topic.id, 5));
   });
 
   it('báo lỗi tải danh sách buổi và cho thử lại', async () => {
@@ -80,7 +80,7 @@ describe('Trang chủ', () => {
       .mockResolvedValueOnce(new Response('{}', { status: 500 }))
       .mockResolvedValueOnce(json(page([])));
     vi.stubGlobal('fetch', fetchMock);
-    render(<HomeScreen username="learner_a" topic={topic} topicState="ready" onRotateTopic={vi.fn()}
+    render(<HomeScreen durationMinutes={5} onDurationChange={vi.fn()} username="learner_a" topic={topic} topicState="ready" onRotateTopic={vi.fn()}
       onReloadTopic={vi.fn()} onStartPractice={vi.fn()} onOpenSession={vi.fn()} />);
 
     expect(await screen.findByText('Không tải được dữ liệu.')).toBeTruthy();
@@ -94,7 +94,7 @@ describe('Trang chủ', () => {
   it('báo lỗi tải chủ đề và cho thử lại, không bắt đầu buổi khi chưa có chủ đề', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([]))));
     const onReloadTopic = vi.fn();
-    render(<HomeScreen username="learner_a" topic={null} topicState="error" onRotateTopic={vi.fn()}
+    render(<HomeScreen durationMinutes={5} onDurationChange={vi.fn()} username="learner_a" topic={null} topicState="error" onRotateTopic={vi.fn()}
       onReloadTopic={onReloadTopic} onStartPractice={vi.fn()} onOpenSession={vi.fn()} />);
 
     expect(await screen.findByText('Không tải được chủ đề hôm nay.')).toBeTruthy();
@@ -107,7 +107,7 @@ describe('Trang chủ', () => {
   it('báo lỗi tạo buổi ngay trong thẻ chủ đề', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([]))));
     const onStartPractice = vi.fn().mockRejectedValue(new Error('request failed'));
-    render(<HomeScreen username="learner_a" topic={topic} topicState="ready" onRotateTopic={vi.fn()}
+    render(<HomeScreen durationMinutes={5} onDurationChange={vi.fn()} username="learner_a" topic={topic} topicState="ready" onRotateTopic={vi.fn()}
       onReloadTopic={vi.fn()} onStartPractice={onStartPractice} onOpenSession={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu buổi nói' }));

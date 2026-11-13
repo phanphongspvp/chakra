@@ -36,23 +36,23 @@ const session = {
 const summaries = {
   active: {
     id: fixtureIds.active, createdAt: '2026-11-12T07:30:00.000Z',
-    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null,
+    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null, durationMinutes: 5,
   },
   ready: {
     id: fixtureIds.ready, createdAt: '2026-11-11T09:00:00.000Z',
-    topic: 'weekend-plans', topicTitle: 'Weekend plans', endedAt: '2026-11-11T09:12:00.000Z',
+    topic: 'weekend-plans', topicTitle: 'Weekend plans', endedAt: '2026-11-11T09:12:00.000Z', durationMinutes: 10,
   },
   pending: {
     id: fixtureIds.pending, createdAt: '2026-11-10T18:00:00.000Z',
-    topic: 'ordering-coffee', topicTitle: 'Ordering coffee', endedAt: '2026-11-10T18:10:00.000Z',
+    topic: 'ordering-coffee', topicTitle: 'Ordering coffee', endedAt: '2026-11-10T18:10:00.000Z', durationMinutes: 5,
   },
   failedTurn: {
     id: fixtureIds.failedTurn, createdAt: '2026-11-09T10:00:00.000Z',
-    topic: 'travel-plans', topicTitle: 'Travel plans', endedAt: null,
+    topic: 'travel-plans', topicTitle: 'Travel plans', endedAt: null, durationMinutes: 15,
   },
   older: {
     id: fixtureIds.older, createdAt: '2026-11-08T09:00:00.000Z',
-    topic: 'hobbies', topicTitle: 'Free-time hobbies', endedAt: '2026-11-08T09:20:00.000Z',
+    topic: 'hobbies', topicTitle: 'Free-time hobbies', endedAt: '2026-11-08T09:20:00.000Z', durationMinutes: 15,
   },
 };
 

@@ -51,6 +51,8 @@ model Conversation {
   endedAt             DateTime?             @map("ended_at") @db.Timestamptz(6)
   topic               String?
   topicTitle          String?               @map("topic_title")
+  // Thời lượng mục tiêu 5/10/15 phút; NULL cho buổi cũ và được coi là 5 phút.
+  durationMinutes     Int?                  @map("duration_minutes")
   user                User                  @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   turns               ConversationTurn[]
   feedback            ConversationFeedback?
