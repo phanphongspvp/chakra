@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { type Conversation, type ConversationListItem, type SendTurn, type Turn } from '@companion/shared';
+import { type Conversation, type ConversationDurationMinutes, type ConversationListItem, type SendTurn, type Turn } from '@companion/shared';
+import { defaultConversationDurationMinutes } from '@companion/shared';
 import {
   ConversationRequestError, createConversation, endConversation, listConversations, readConversation, retryConversationFeedback,
   sendConversationAudio, sendConversationTurn,
@@ -11,8 +12,10 @@ import { PracticeHeader } from '../components/PracticeHeader';
 import { PracticeSessions } from '../components/PracticeSessions';
 import { PracticeSide } from '../components/PracticeSide';
 import { PracticeOfflineBanner } from '../components/PracticeStates';
+import { PracticeTimerArea } from '../components/PracticeTimer';
 import { useIsDesktopLayout } from '../hooks/useIsDesktopLayout';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { practiceTimerState, usePracticeTimer } from '../hooks/usePracticeTimer';
 import { useSpeechPlayback } from '../hooks/useSpeechPlayback';
 import { isOnline } from '../lib/network';
 import { useI18n } from '../i18n/useI18n';
@@ -110,11 +113,16 @@ type ConversationPanelProps = {
   initialSessionNumber?: number | null;
   /** Chủ đề cho buổi tạo mới tại đây; `null` khi chưa có gợi ý hôm nay. */
   newSessionTopicId: string | null;
+  /** Thời lượng đã chọn ở Trang chủ, lưu vào buổi tạo mới tại đây. */
+  newSessionDurationMinutes?: ConversationDurationMinutes;
 };
 
 type SessionOption = ConversationListItem & { number: number };
 
-export function ConversationPanel({ initialConversationId = null, initialSessionNumber = null, newSessionTopicId }: ConversationPanelProps) {
+export function ConversationPanel({
+  initialConversationId = null, initialSessionNumber = null, newSessionTopicId,
+  newSessionDurationMinutes = defaultConversationDurationMinutes,
+}: ConversationPanelProps) {
   const { t } = useI18n();
   const desktop = useIsDesktopLayout();
   const online = useOnlineStatus();
@@ -154,6 +162,10 @@ export function ConversationPanel({ initialConversationId = null, initialSession
   const secondsRef = useRef(0);
   const inFlight = useRef(false);
   const speech = useSpeechPlayback(conversation?.id ?? null);
+  const view = viewState(conversation, ending, feedbackError, showTranscript);
+  // Buổi đã kết thúc thì chỉ xem; buổi đang mở hiện đồng hồ theo mốc đã lưu trên server.
+  const timerState = practiceTimerState(conversation, view.locked);
+  const timer = usePracticeTimer(timerState.sessionId, timerState.duration, timerState.active, timerState.ended);
 
   useEffect(() => {
     const active = new AbortController();
@@ -177,7 +189,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       // Buổi quá cũ có thể nằm ngoài trang đầu; thêm vào bộ chọn để không hiện ô trống.
       const merged = latest && !options.some((item) => item.id === latest.id) ? [...options, {
         id: latest.id, createdAt: latest.createdAt, topic: latest.topic, topicTitle: latest.topicTitle,
-        endedAt: latest.endedAt, turnCount: latest.turns.length,
+        endedAt: latest.endedAt, durationMinutes: latest.durationMinutes, turnCount: latest.turns.length,
         feedbackStatus: latest.feedback?.status ?? null, number: startupNumberValue ?? page.total + 1,
       }] : options;
       setSessions(merged);
@@ -278,7 +290,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       return;
     }
     void operate(async (signal) => {
-      const created = await createConversation(signal, topicId);
+      const created = await createConversation(signal, topicId, newSessionDurationMinutes);
       if (!signal.aborted) {
         setSessions([{ ...created, turnCount: 0, feedbackStatus: null, number: sessionTotal + 1 }, ...sessions]); setSessionTotal((value) => value + 1); setConversation({ ...created, turns: [], feedback: null, note: null }); setInput('');
         setPending(null); setSendError(null); setPendingAudio(null); setAudioError(null); setMicError(null);
@@ -463,8 +475,6 @@ export function ConversationPanel({ initialConversationId = null, initialSession
     setPendingAudio(null); setAudioError('practice.audioDiscarded');
   }
 
-  const view = viewState(conversation, ending, feedbackError, showTranscript);
-
   // Màn nhận xét thay thế bản chép lời (và hộp xác nhận vừa đóng): đưa focus về tiêu đề
   // để bàn phím/trình đọc màn hình biết ngữ cảnh mới thay vì rơi về body.
   useEffect(() => {
@@ -528,6 +538,8 @@ export function ConversationPanel({ initialConversationId = null, initialSession
             onOpenSession={openSession} onLoadMore={loadMoreSessions} />
           <div className="practice-main-column">
             {header}
+            <PracticeTimerArea timer={timer} visible={timerState.active} recording={recording !== null}
+              audioBusy={audioBusy} locked={view.locked} onEnd={() => setConfirmEnd(true)} />
             {body}
             {dock}
           </div>
@@ -536,6 +548,8 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       ) : (
         <>
           {header}
+          <PracticeTimerArea timer={timer} visible={timerState.active} recording={recording !== null}
+            audioBusy={audioBusy} locked={view.locked} onEnd={() => setConfirmEnd(true)} />
           {body}
           {dock}
         </>

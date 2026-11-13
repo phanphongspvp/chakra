@@ -1,3 +1,4 @@
+import type { ConversationDurationMinutes } from '@companion/shared';
 import { ConversationPanel } from './ConversationPanel';
 
 type PracticeScreenProps = {
@@ -6,13 +7,15 @@ type PracticeScreenProps = {
   initialSessionNumber: number | null;
   /** Chủ đề gợi ý hôm nay; `null` khi chưa tải xong hoặc tải lỗi. */
   newSessionTopicId: string | null;
+  /** Thời lượng đã chọn ở Trang chủ, dùng cho nút tạo buổi mới tại màn Luyện tập. */
+  newSessionDurationMinutes: ConversationDurationMinutes;
 };
 
-export function PracticeScreen({ initialConversationId, initialSessionNumber, newSessionTopicId }: PracticeScreenProps) {
+export function PracticeScreen({ initialConversationId, initialSessionNumber, newSessionTopicId, newSessionDurationMinutes }: PracticeScreenProps) {
   return (
     <div className="screen practice-screen">
       <ConversationPanel initialConversationId={initialConversationId} initialSessionNumber={initialSessionNumber}
-        newSessionTopicId={newSessionTopicId} />
+        newSessionTopicId={newSessionTopicId} newSessionDurationMinutes={newSessionDurationMinutes} />
     </div>
   );
 }

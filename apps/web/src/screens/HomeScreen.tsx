@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Topic } from '@companion/shared';
+import type { ConversationDurationMinutes, Topic } from '@companion/shared';
 import { SessionTopic } from '../components/SessionTopic';
 import { TodayTopicCard } from '../components/TodayTopicCard';
 import { useConversationList } from '../hooks/useConversationList';
@@ -9,13 +9,17 @@ type HomeScreenProps = {
   username: string;
   topic: Topic | null;
   topicState: 'loading' | 'ready' | 'error';
+  durationMinutes: ConversationDurationMinutes;
   onRotateTopic: () => void;
   onReloadTopic: () => void;
-  onStartPractice: (topicId: string) => Promise<void>;
+  onDurationChange: (value: ConversationDurationMinutes) => void;
+  onStartPractice: (topicId: string, durationMinutes: ConversationDurationMinutes) => Promise<void>;
   onOpenSession: (id: string, number: number) => void;
 };
 
-export function HomeScreen({ username, topic, topicState, onRotateTopic, onReloadTopic, onStartPractice, onOpenSession }: HomeScreenProps) {
+export function HomeScreen({
+  username, topic, topicState, durationMinutes, onRotateTopic, onReloadTopic, onDurationChange, onStartPractice, onOpenSession,
+}: HomeScreenProps) {
   const { t, formatDay } = useI18n();
   const { items, total, state, reload } = useConversationList({ limit: 3 });
   const [starting, setStarting] = useState(false);
@@ -26,7 +30,7 @@ export function HomeScreen({ username, topic, topicState, onRotateTopic, onReloa
     setStarting(true);
     setStartFailed(false);
     try {
-      await onStartPractice(topic.id);
+      await onStartPractice(topic.id, durationMinutes);
     } catch {
       setStartFailed(true);
     } finally {
@@ -41,6 +45,7 @@ export function HomeScreen({ username, topic, topicState, onRotateTopic, onReloa
           <h1 className="home-title" id="home-title">{t('home.greeting', { name: username })}</h1>
           <p className="home-lede">{t('home.lede')}</p>
           <TodayTopicCard topic={topic} state={topicState} starting={starting} startFailed={startFailed}
+            durationMinutes={durationMinutes} onDurationChange={onDurationChange}
             onStart={() => { void start(); }} onChange={onRotateTopic} onReload={onReloadTopic} />
         </section>
 

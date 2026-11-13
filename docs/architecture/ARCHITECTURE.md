@@ -117,6 +117,12 @@ Màn Luyện tập chỉ hiện **một** trạng thái tại một thời đi�
 
 `PracticeBody`, `PracticeDock`, `PracticeFeedback` và `useSpeechPlayback` tách khỏi `ConversationPanel` để mỗi phần giữ một trách nhiệm; đổi buổi vẫn xóa âm thanh đã tải và giữ bản nháp như trước.
 
+## Thời lượng buổi và đồng hồ phiên — CHAKRA-118
+
+`conversations.duration_minutes` (nullable, 5/10/15) lưu thời lượng mục tiêu của buổi; buổi cũ `NULL` được API đọc thành 5 phút. `POST /conversations` nhận `durationMinutes` (thiếu thì 5) và trả lại trong tóm tắt, danh sách và chi tiết buổi; không có endpoint cập nhật thời lượng. Thẻ chủ đề ở Trang chủ có nhóm radio **Thời lượng buổi** (mặc định 5), lựa chọn do `App` giữ và dùng lại cho nút **Buổi mới** trong màn Luyện tập.
+
+Màn Luyện tập hiện đồng hồ `Đã luyện m:ss / m:ss` ngay dưới đầu màn. Mốc bắt đầu của buổi đang mở được lưu theo tab ở `sessionStorage` (`chakra.practice.started.<mã buổi>`), nên tải lại trang vẫn giữ thời gian đã luyện; mở buổi cũ từ Lịch sử bắt đầu tính từ lúc mở trong tab đó. Khi tới mốc, băng nhắc trong màn (không phải modal) hiện **Tiếp tục** và **Kết thúc**. Đang ghi âm hoặc đang tải bản ghi thì lời nhắc được hoãn tới khi lượt kết thúc; không có thao tác nào bị chặn. **Tiếp tục** ẩn băng và hiện phần `Vượt mốc m:ss`; **Kết thúc** dùng lại hộp xác nhận và luồng kết thúc/góp ý hiện có. Trạng thái đã chọn Tiếp tục chỉ nằm trong phiên hiện tại; tải lại trang có thể hiện lại lời nhắc nhưng không ảnh hưởng dữ liệu buổi. Server không tự kết thúc và không chặn gửi lượt sau mốc, nên đồng hồ chỉ là hiển thị phía trình duyệt và không thêm log dữ liệu người dùng.
+
 ## Lịch sử và Hồ sơ — CHAKRA-94
 
 `HistoryScreen` và `ProfileScreen` chỉ đổi cách trình bày; hợp đồng `GET /progress`, `GET /conversations`, `GET /health`, luồng đăng xuất và chính sách riêng tư không đổi.
