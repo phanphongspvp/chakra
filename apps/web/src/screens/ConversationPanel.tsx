@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { type Conversation, type ConversationDurationMinutes, type ConversationListItem, type SendTurn, type Turn } from '@companion/shared';
-import { defaultConversationDurationMinutes } from '@companion/shared';
+import { type Conversation, type ConversationDurationMinutes, type ConversationListItem, type SendTurn, type Turn, defaultConversationDurationMinutes } from '@companion/shared';
 import {
   ConversationRequestError, createConversation, endConversation, listConversations, readConversation, retryConversationFeedback,
   sendConversationAudio, sendConversationTurn,
@@ -113,12 +112,14 @@ type ConversationPanelProps = {
   newSessionTopicId: string | null;
   /** Thời lượng đã chọn ở Trang chủ, lưu vào buổi tạo mới tại đây. */
   newSessionDurationMinutes?: ConversationDurationMinutes;
+  /** Người đang đăng nhập, dùng để lưu mốc đã chúc trên trình duyệt; bỏ trống thì không chúc. */
+  userId?: string | undefined;
 };
 
 type SessionOption = ConversationListItem & { number: number };
 
 export function ConversationPanel({
-  initialConversationId = null, initialSessionNumber = null, newSessionTopicId,
+  initialConversationId = null, initialSessionNumber = null, newSessionTopicId, userId,
   newSessionDurationMinutes = defaultConversationDurationMinutes,
 }: ConversationPanelProps) {
   const { t } = useI18n();
@@ -518,7 +519,7 @@ export function ConversationPanel({
       onShowTranscript={() => setShowTranscript(true)} onShowFeedback={() => setShowTranscript(false)}
       onRetryFeedback={() => { void finish('retry'); }} onCheckFeedback={() => { void finish('end'); }}
       onNoteChange={updateNote} onPlay={(turnId) => { void speech.playSpeech(turnId); }}
-      onTranslate={translations.toggleTranslation} onPrepareRetry={prepareRetry} />
+      onTranslate={translations.toggleTranslation} onPrepareRetry={prepareRetry} userId={userId} />
   );
   const dock = (
     <PracticeDock conversation={conversation} locked={view.locked} variant={layout} message={messageKey} input={input}

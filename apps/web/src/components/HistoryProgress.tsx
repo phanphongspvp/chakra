@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { PracticeProgress } from '@companion/shared';
-import { SpinnerIcon } from './icons';
+import { milestoneTextKeys, reachedMilestones } from '../lib/milestones';
+import { CheckCircleIcon, SpinnerIcon } from './icons';
 import { fetchProgress } from '../lib/conversations';
 import { useI18n } from '../i18n/useI18n';
 
@@ -48,6 +49,8 @@ export function HistoryProgress() {
     );
   }
 
+  const reached = reachedMilestones(progress);
+
   return (
     <section className="history-metrics" aria-label={t('progress.title')}>
       <dl className="history-metric-grid">
@@ -69,6 +72,22 @@ export function HistoryProgress() {
         </div>
       </dl>
       <p className="history-metric-note">{t('progress.disclaimer')}</p>
+      <section className="history-milestones" aria-labelledby="history-milestones-title">
+        <h2 className="history-milestones-title" id="history-milestones-title">{t('milestone.title')}</h2>
+        {reached.length === 0
+          ? <p className="history-milestones-empty">{t('milestone.none')}</p>
+          : (
+            <ul className="history-milestone-list" aria-labelledby="history-milestones-title">
+              {reached.map((id) => (
+                <li key={id} className="history-milestone">
+                  <CheckCircleIcon className="history-milestone-icon" />
+                  {t(milestoneTextKeys[id].label)}
+                </li>
+              ))}
+            </ul>
+          )}
+        <p className="history-metric-note">{t('milestone.disclaimer')}</p>
+      </section>
     </section>
   );
 }

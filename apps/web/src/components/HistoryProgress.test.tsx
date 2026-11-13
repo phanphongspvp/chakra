@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { HistoryProgress } from './HistoryProgress';
 
@@ -45,5 +45,32 @@ describe('Số liệu luyện tập', () => {
 
     expect(await screen.findByText('Tổng số lượt')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('chỉ liệt kê mốc đã đạt và ghi rõ không phải CEFR', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({
+      endedSessions: 5, totalTurns: 10, practiceDays: 3, lastPracticedAt: '2026-11-08T12:00:00.000Z',
+    })));
+
+    render(<HistoryProgress />);
+
+    const list = await screen.findByRole('list', { name: 'Mốc luyện tập' });
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Buổi đầu tiên',
+      '5 buổi luyện',
+      '3 ngày luyện tập',
+    ]);
+    expect(screen.getByText('Các mốc này đo mức luyện tập, không phải trình độ CEFR hay điểm phát âm.')).toBeTruthy();
+  });
+
+  it('nói rõ chưa đạt mốc nào khi chưa có buổi kết thúc', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({
+      endedSessions: 0, totalTurns: 0, practiceDays: 0, lastPracticedAt: null,
+    })));
+
+    render(<HistoryProgress />);
+
+    expect(await screen.findByText('Chưa đạt mốc nào. Mỗi buổi hoàn thành đều được tính.')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Mốc luyện tập' })).toBeNull();
   });
 });
