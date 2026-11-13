@@ -190,6 +190,8 @@ Mở một buổi từ Lịch sử để xem bản chép lời, góp ý và ghi 
 
 Hợp đồng API mới: `GET /conversations?limit=&cursor=` trả `{ items, nextCursor, total }`; `GET /progress` trả bốn con số tiến bộ; `GET /conversations/:sessionId` trả thêm `note`; `PUT`/`DELETE /conversations/:sessionId/note` tạo/sửa/xóa ghi chú. Chi tiết, quy tắc con trỏ và cách kiểm chứng ở [hướng dẫn hội thoại văn bản](docs/architecture/TEXT-CONVERSATIONS.md).
 
+Các mốc luyện tập nhỏ (CHAKRA-122) cũng chỉ tính từ dữ liệu thật: buổi đầu tiên, 5 buổi, 10 buổi, 3 ngày và 7 ngày luyện tập. Lịch sử liệt kê mốc đã đạt kèm câu ghi rõ không phải CEFR hay điểm phát âm; sau khi kết thúc buổi, màn nhận xét chúc một mốc mới đúng một lần trên mỗi trình duyệt. Không có XP, streak, bảng xếp hạng hay endpoint mới.
+
 ## Ghi âm và chuyển giọng nói thành chữ (CHAKRA-17)
 
 Trong mục **Luyện hội thoại**, bấm **Nhấn để nói**, cho phép trình duyệt dùng micro, nói tiếng Anh, rồi bấm **Dừng và gửi** (hoặc **Hủy**). Backend chép lời, lưu bản chép lời vào đúng lượt rồi tiếp tục gọi LLM để trả lời bằng văn bản. Khi gửi lỗi mạng, nút **Gửi lại bản ghi** dùng đúng lượt cũ nên không tạo lời gọi trùng.

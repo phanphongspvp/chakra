@@ -189,6 +189,7 @@ function AppContent() {
               // Chưa có gợi ý hôm nay thì chưa cho tạo buổi mới thay vì tự chọn chủ đề khác.
               newSessionTopicId={topics.topic?.id ?? null}
               newSessionDurationMinutes={durationMinutes}
+              userId={session.session.user.id}
             />
           )}
           {screen === 'history' && (

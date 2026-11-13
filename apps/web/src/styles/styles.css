@@ -1199,6 +1199,96 @@ select[aria-invalid='true']:focus-visible {
   line-height: 1.5;
 }
 
+/* ---------- Mốc luyện tập ---------- */
+
+.milestone-congrats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-success);
+  border-radius: var(--radius-panel-sm);
+  background: var(--color-sheet);
+  animation: rise-in 240ms ease-out;
+}
+
+.milestone-congrats-icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-success);
+}
+
+.milestone-congrats-copy {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.milestone-congrats-title {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+}
+
+.milestone-congrats-body {
+  margin: var(--space-1) 0 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+}
+
+.milestone-dismiss {
+  flex: none;
+}
+
+.history-milestones {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.history-milestones-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.history-milestones-empty {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-sm);
+}
+
+.history-milestone-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-milestone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-sheet);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.history-milestone-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  color: var(--color-success);
+}
+
 .history-list {
   display: flex;
   flex-direction: column;

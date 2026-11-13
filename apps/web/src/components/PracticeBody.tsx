@@ -2,10 +2,12 @@ import type { Conversation, Turn } from '@companion/shared';
 import type { Recording } from '../lib/audio-recorder';
 import { ConversationTranscript } from './ConversationTranscript';
 import { PracticeAlerts, PracticeIdleState } from './PracticeStates';
+import { MilestoneCongrats } from './MilestoneCongrats';
 import { PracticeEndPanel } from './PracticeEndPanel';
 import { PracticeFeedback } from './PracticeFeedback';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
+import { useMilestoneCelebration } from '../hooks/useMilestoneCelebration';
 import type { useSpeechPlayback } from '../hooks/useSpeechPlayback';
 import type { useTurnTranslations } from '../hooks/useTurnTranslations';
 
@@ -37,6 +39,8 @@ type PracticeBodyProps = {
   onPlay: (turnId: string) => void;
   onTranslate: (turnId: string) => void;
   onPrepareRetry: (turn: Turn) => void;
+  /** Người đang đăng nhập; không có thì bỏ qua lời chúc mốc. */
+  userId?: string | undefined;
 };
 
 /** Vùng hội thoại cuộn: cảnh báo, hộp xác nhận, nhận xét cuối buổi hoặc bản chép lời. */
@@ -44,9 +48,10 @@ export function PracticeBody({
   conversation, message, busy, audioBusy, recording, pending, ending, locked, feedbackError, feedbackView,
   backToFeedback, sendError, pendingTurn, uploadSeconds, speech, translations, confirmEnd,
   onCancelEnd, onConfirmEnd, onShowTranscript, onShowFeedback, onRetryFeedback, onCheckFeedback, onNoteChange,
-  onPlay, onTranslate, onPrepareRetry,
+  onPlay, onTranslate, onPrepareRetry, userId,
 }: PracticeBodyProps) {
   const { t } = useI18n();
+  const celebration = useMilestoneCelebration(userId, conversation?.id ?? null, conversation?.endedAt != null);
   // Bảng nhập đang ẩn thì cảnh báo thao tác phải nằm trong vùng cuộn để vẫn thấy.
   const bodyAlerts = locked || conversation === null;
   return (
@@ -56,9 +61,14 @@ export function PracticeBody({
       <PracticeEndPanel confirmEnd={confirmEnd} onCancel={onCancelEnd} onConfirm={onConfirmEnd} />
 
       {feedbackView && conversation && (
-        <PracticeFeedback conversation={conversation} ending={ending} errorKey={feedbackError}
-          onRetry={onRetryFeedback} onCheck={onCheckFeedback}
-          onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} speech={speech} onPlay={onPlay} />
+        <>
+          {celebration.milestone && (
+            <MilestoneCongrats milestone={celebration.milestone} onDismiss={celebration.dismiss} />
+          )}
+          <PracticeFeedback conversation={conversation} ending={ending} errorKey={feedbackError}
+            onRetry={onRetryFeedback} onCheck={onCheckFeedback}
+            onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} speech={speech} onPlay={onPlay} />
+        </>
       )}
 
       {conversation && !feedbackView && (

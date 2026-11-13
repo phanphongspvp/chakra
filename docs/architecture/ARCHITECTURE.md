@@ -182,6 +182,10 @@ Kết thúc idempotent và dùng khóa buổi: gọi lại trả góp ý đã l�
 
 Bảng `conversation_notes` lưu tối đa một ghi chú cho mỗi buổi, nội dung 1–2000 ký tự sau khi cắt khoảng trắng, xóa theo buổi bằng khóa ngoại cascade. `GET /conversations/:sessionId` trả thêm `note`; `PUT` và `DELETE /conversations/:sessionId/note` tạo/sửa/xóa. Mọi truy vấn kiểm tra chủ sở hữu qua `conversations`; người khác nhận 404 và không đọc/sửa được ghi chú. Không ghi nội dung ghi chú hoặc bản chép lời vào log. Giao diện Lịch sử có khung tiến bộ ghi rõ đây là mức luyện tập, nút tải thêm và trạng thái buổi; màn Luyện tập hiện ghi chú đã lưu để sửa hoặc xóa. Không lưu âm thanh gốc lâu dài.
 
+### Mốc luyện tập nhỏ — CHAKRA-122
+
+Lịch sử liệt kê các mốc đã đạt, tính từ `GET /progress`: buổi đầu tiên, 5 buổi, 10 buổi, 3 ngày và 7 ngày luyện tập; mốc chưa tới ngưỡng không hiện. Sau khi kết thúc buổi, màn nhận xét chúc tối đa một mốc mới. Trạng thái "đã xem" lưu trong `localStorage` theo người dùng (`chakra.milestonesSeen.<userId>`) nên mỗi mốc chỉ hiện một lần trên mỗi trình duyệt, không đồng bộ giữa thiết bị và không phải dữ liệu học tập. Không thêm bảng hay endpoint; không dùng XP, streak, bảng xếp hạng hay kết luận CEFR.
+
 ## Quy tắc phụ thuộc
 
 Đăng nhập riêng của CHAKRA-10 dùng tài khoản do CLI cấp, Argon2id và phiên PostgreSQL; [ADR-003](../decisions/ADR-003-private-login.md) mô tả lựa chọn đã thống nhất và chi tiết chờ review. Backend xác định người dùng từ cookie phiên; `/auth/me` chỉ đọc hồ sơ của người trong phiên. Các tài nguyên học tập sau phải giới hạn truy vấn theo chủ sở hữu đã xác thực.
