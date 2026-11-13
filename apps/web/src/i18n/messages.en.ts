@@ -67,6 +67,14 @@ export const en: Record<TranslationKey, string> = {
   'home.open': 'Open',
   'home.openSession': 'Open session {number}',
 
+  'comeback.title': 'Ease back in',
+  'comeback.body': 'You have been away for a few days. A 2-minute session with a familiar topic is a gentle way to start again.',
+  'comeback.topicLabel': 'Familiar topic:',
+  'comeback.start': 'Start 2 minutes',
+  'comeback.starting': 'Creating session…',
+  'comeback.startError': 'Could not create the comeback session. Please try again.',
+  'comeback.skip': 'Skip for today',
+
   'history.title': 'Speaking history',
   'history.loading': 'Loading history…',
   'history.loadError': 'Could not load your practice history.',

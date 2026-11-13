@@ -65,6 +65,14 @@ export const vi = {
   'home.open': 'Mở',
   'home.openSession': 'Mở buổi {number}',
 
+  'comeback.title': 'Quay lại nhẹ nhàng',
+  'comeback.body': 'Bạn đã nghỉ vài ngày. Một buổi 2 phút với chủ đề quen thuộc để bắt đầu lại nhé.',
+  'comeback.topicLabel': 'Chủ đề quen thuộc:',
+  'comeback.start': 'Bắt đầu 2 phút',
+  'comeback.starting': 'Đang tạo buổi…',
+  'comeback.startError': 'Không tạo được buổi quay lại. Hãy thử lại.',
+  'comeback.skip': 'Bỏ qua hôm nay',
+
   'history.title': 'Lịch sử luyện nói',
   'history.loading': 'Đang tải lịch sử…',
   'history.loadError': 'Không tải được lịch sử luyện tập.',

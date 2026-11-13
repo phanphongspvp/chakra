@@ -138,8 +138,12 @@ const progress = {
   endedSessions: 3,
   totalTurns: 11,
   practiceDays: 4,
-  lastPracticedAt: '2026-11-11T09:12:00.000Z',
+  // Luôn là "vừa luyện" để kịch bản mặc định không tự hiện thẻ quay lại theo ngày thực.
+  lastPracticedAt: new Date(Date.now() - 86_400_000).toISOString(),
 };
+
+// Kịch bản riêng cho thẻ quay lại: lần luyện rất cũ để chắc chắn đã nghỉ đủ ngưỡng.
+const comebackProgress = { ...progress, lastPracticedAt: '2020-01-01T00:00:00.000Z' };
 
 const keyById = Object.fromEntries(Object.entries(summaries).map(([key, value]) => [value.id, key]));
 
@@ -203,7 +207,9 @@ export function resolveFixture(method, rawUrl, scenario = 'default') {
   if (verb === 'GET' && pathname === '/api/topics/today') {
     return json(200, { date: FIXTURE_DATE, topicId: 'morning-routines' });
   }
-  if (verb === 'GET' && pathname === '/api/progress') return json(200, progress);
+  if (verb === 'GET' && pathname === '/api/progress') {
+    return json(200, scenario === 'comeback' ? comebackProgress : progress);
+  }
   if (verb === 'GET' && pathname === '/api/conversations') return listFixture(url, scenario);
 
   const detailMatch = pathname.match(/^\/api\/conversations\/([^/]+)$/);

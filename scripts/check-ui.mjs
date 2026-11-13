@@ -163,6 +163,22 @@ const SCENARIOS = [
     },
   },
   {
+    id: 'comeback',
+    label: 'Quay lại sau thời gian nghỉ',
+    screens: ['home'],
+    expect: { home: '.comeback-card' },
+    assert: async (page) => {
+      const failures = [];
+      const card = page.locator('.comeback-card');
+      const text = await card.innerText();
+      if (!text.includes('Bắt đầu 2 phút')) failures.push('thẻ không mời buổi 2 phút');
+      if (/streak|XP|liên tiếp|điểm/i.test(text)) failures.push('thẻ dùng số liệu tạo áp lực');
+      await page.getByRole('button', { name: 'Bỏ qua hôm nay' }).click();
+      if (await page.locator('.comeback-card').count() !== 0) failures.push('không ẩn được thẻ sau khi bỏ qua');
+      return failures;
+    },
+  },
+  {
     id: 'timer-reminder',
     label: 'Nhắc tới mốc thời lượng',
     screens: ['practice'],
