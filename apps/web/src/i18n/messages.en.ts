@@ -305,6 +305,8 @@ export const en: Record<TranslationKey, string> = {
   'practice.chip': 'Session {number}',
   'practice.endShort': 'End',
   'practice.tapToSpeak': 'Tap to speak',
+  'practice.collapseDock': 'Collapse the reply panel',
+  'practice.expandDock': 'Expand the reply panel',
   'practice.orType': 'Or type your answer in English',
   'practice.sendShort': 'Send',
   'practice.charCount': '{count} / {max}',

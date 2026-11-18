@@ -92,6 +92,8 @@ Design token tập trung ở `apps/web/src/styles/styles.css`, lấy từ `docs/
 
 Đầu màn hiện dòng `Buổi {n} · {ngày} · {trạng thái}`, tiêu đề thật của buổi (ưu tiên `topicTitle` đã lưu), chip chọn buổi 36 mở danh sách buổi đã tải (đóng bằng Escape, trả focus về chip), nút `+` tạo buổi mới và nút tải lại 44, cùng nút **Kết thúc** pill 40. Người học thấy bubble trắng 14; câu AI là chữ Source Serif 4 19/1.6. Mỗi lượt AI đã trả lời có hàng phát: nút tròn 44, waveform và thời lượng `m:ss`. Khi người dùng bấm **Phát**, trình duyệt tải WAV từ backend rồi giải mã bằng Web Audio để lấy biên độ và thời lượng thật; nếu chưa tải hoặc không giải mã được thì hiện thanh tiến trình đơn giản và không hiện thời lượng. Không tạo TTS trước khi người dùng bấm Phát và không đổi hợp đồng STT/TTS.
 
+Từ CHAKRA-143, bảng nhập mobile thu gọn được thành thanh cao khoảng 72px chỉ còn nút mic, chữ **Nhấn để nói** và nút mở rộng; nút thu gọn nằm cạnh hai chip. Lựa chọn lưu bằng `localStorage` khóa `chakra.practice-dock-collapsed` (mặc định mở rộng), focus giữ trên nút thu gọn/mở rộng sau khi đổi trạng thái. Bảng tự mở rộng và ẩn nút thu gọn khi đang ghi âm, đang tải bản ghi, có bản ghi chờ gửi, lỗi micro/âm thanh hoặc có cảnh báo thao tác; desktop không đổi.
+
 Hai chip **Gợi ý** và **Ghi chú** mở popover neo trên bảng nhập nên panel không cao thêm; gợi ý vẫn chỉ là trạng thái cục bộ và ghi chú giữ nguyên API `PUT`/`DELETE`. Ô nhập giới hạn hiển thị 1000 ký tự (nhỏ hơn giới hạn 2000 của `sendTurnSchema`) và giữ nguyên lượt gửi, chống trùng và xử lý lỗi. Bố cục ba cột desktop thuộc issue riêng.
 
 ## Luyện tập trên desktop — CHAKRA-95

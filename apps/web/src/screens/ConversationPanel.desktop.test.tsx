@@ -55,6 +55,18 @@ describe('luyện tập trên desktop', () => {
     expect(screen.getByRole('button', { name: 'Kết thúc' })).toBeTruthy();
   });
 
+  it('không có nút thu gọn bảng nhập trên desktop', async () => {
+    stubDesktop();
+    window.localStorage.setItem('chakra.practice-dock-collapsed', '1');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response(detail({ turns: [] }))));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+
+    expect(await screen.findByLabelText('Câu trả lời của bạn (tiếng Anh)')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Thu gọn bảng nhập' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mở rộng bảng nhập' })).toBeNull();
+  });
+
   it('chọn buổi trong danh sách bên trái và giữ bản nháp đang gõ', async () => {
     stubDesktop();
     const fetchMock = vi.fn()

@@ -79,6 +79,28 @@ const SCENARIOS = [
   { id: 'feedback-pending', label: 'Nhận xét đang tạo', screens: ['practice'], expect: { practice: '.feedback-spinner' } },
   { id: 'turn-failed', label: 'Lượt gửi lỗi', screens: ['practice'], expect: { practice: '.turn-failure' } },
   {
+    id: 'dock-collapse', label: 'Thu gọn bảng nhập', screens: ['practice'], viewports: [320, 390],
+    expect: { practice: '.turn-ai' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Thu gọn bảng nhập' }).click();
+    },
+    assert: async (page) => {
+      const failures = [];
+      const dock = page.locator('.practice-dock');
+      const height = await dock.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+      if (height > 80) failures.push(`bảng thu gọn cao ${height}px, cần khoảng 72px`);
+      if (await page.locator('.practice-dock input, .practice-dock textarea').count() !== 0) failures.push('ô gõ vẫn hiện khi thu gọn');
+      if (await page.getByRole('button', { name: 'Gợi ý' }).count() !== 0) failures.push('chip Gợi ý vẫn hiện khi thu gọn');
+      if (await page.getByRole('button', { name: 'Nhấn để nói' }).count() !== 1) failures.push('thiếu nút mic trong thanh thu gọn');
+      const expand = page.getByRole('button', { name: 'Mở rộng bảng nhập' });
+      if (await expand.getAttribute('aria-expanded') !== 'false') failures.push('nút mở rộng thiếu aria-expanded="false"');
+      await expand.click();
+      if (await page.locator('.practice-dock input, .practice-dock textarea').count() !== 1) failures.push('không mở rộng lại được ô gõ');
+      if (await page.getByRole('button', { name: 'Thu gọn bảng nhập' }).count() !== 1) failures.push('không có lại nút thu gọn');
+      return failures;
+    },
+  },
+  {
     id: 'translation', label: 'Bản dịch tiếng Việt', screens: ['practice'],
     expect: { practice: '.translation-text' },
     prepare: async (page) => {
@@ -609,6 +631,8 @@ async function main() {
     let audits = 0;
     for (const viewport of VIEWPORTS) {
       for (const scenario of SCENARIOS) {
+        // Kịch bản chỉ dành cho mobile khai báo `viewports`; bỏ qua độ rộng còn lại.
+        if (scenario.viewports && !scenario.viewports.includes(viewport.width)) continue;
         for (const screenId of scenario.screens) {
           const result = await auditScreen(browser, viewport, scenario, screenId);
           failures += reportScreen(`${scenario.label} · ${SCREENS[screenId].label}`, viewport, result);
