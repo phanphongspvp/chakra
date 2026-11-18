@@ -60,6 +60,45 @@ describe('hội thoại với AI', () => {
     expect(screen.getByRole('heading', { level: 1 }).closest('.practice-head')).not.toBeNull();
   });
 
+  it('thu gọn bảng nhập còn thanh mic và mở rộng lại được', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByText('Hello! What do you like?');
+
+    const collapse = screen.getByRole('button', { name: 'Thu gọn bảng nhập' });
+    expect(collapse.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
+    fireEvent.click(collapse);
+
+    expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Gợi ý' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Nhấn để nói' })).toBeTruthy();
+    const expand = screen.getByRole('button', { name: 'Mở rộng bảng nhập' });
+    expect(expand.getAttribute('aria-expanded')).toBe('false');
+    expect(expand).toBe(document.activeElement);
+
+    fireEvent.click(expand);
+    expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
+    const collapseAgain = screen.getByRole('button', { name: 'Thu gọn bảng nhập' });
+    expect(collapseAgain.getAttribute('aria-expanded')).toBe('true');
+    expect(collapseAgain).toBe(document.activeElement);
+  });
+
+  it('nhớ trạng thái thu gọn bảng nhập trên thiết bị', async () => {
+    window.localStorage.setItem('chakra.practice-dock-collapsed', '1');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByText('Hello! What do you like?');
+
+    expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mở rộng bảng nhập' }));
+
+    expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
+    expect(window.localStorage.getItem('chakra.practice-dock-collapsed')).toBe('0');
+  });
+
   it('hiện dòng meta Buổi · ngày · trạng thái và tiêu đề thật của buổi', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [] })));

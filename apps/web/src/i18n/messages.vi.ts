@@ -303,6 +303,8 @@ export const vi = {
   'practice.chip': 'Buổi {number}',
   'practice.endShort': 'Kết thúc',
   'practice.tapToSpeak': 'Nhấn để nói',
+  'practice.collapseDock': 'Thu gọn bảng nhập',
+  'practice.expandDock': 'Mở rộng bảng nhập',
   'practice.orType': 'Hoặc gõ câu trả lời bằng tiếng Anh',
   'practice.sendShort': 'Gửi',
   'practice.charCount': '{count} / {max}',
