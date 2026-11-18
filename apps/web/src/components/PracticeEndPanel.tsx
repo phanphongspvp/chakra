@@ -1,20 +1,6 @@
-import { useEffect, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect } from 'react';
 import { useI18n } from '../i18n/useI18n';
-
-function trapDialogFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
-  if (event.key !== 'Tab') return;
-  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
-  const first = buttons[0];
-  const last = buttons.at(-1);
-  if (!first || !last) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
+import { trapDialogFocus } from './dialogFocus';
 
 type PracticeEndPanelProps = {
   confirmEnd: boolean;

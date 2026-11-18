@@ -1955,6 +1955,59 @@ select[aria-invalid='true']:focus-visible {
   font-size: var(--text-caption);
 }
 
+.practice-topic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.topic-change {
+  max-height: min(32rem, 85vh);
+  overflow-y: auto;
+}
+
+.topic-change-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.topic-change-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-chip);
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+
+.topic-change-option input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--color-on-surface);
+}
+
+.topic-change-name {
+  font-weight: 600;
+}
+
+.topic-change-level,
+.topic-change-current {
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.topic-change-current {
+  margin-left: auto;
+}
+
 .practice-auto-difficulty {
   display: inline-flex;
   align-items: center;

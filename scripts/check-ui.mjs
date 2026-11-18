@@ -100,6 +100,26 @@ const SCENARIOS = [
       return failures;
     },
   },
+  {
+    id: 'topic-change', label: 'Đổi chủ đề trong buổi', screens: ['practice'],
+    expect: { practice: '.turn-ai' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Đổi chủ đề' }).click();
+    },
+    assert: async (page) => {
+      const failures = [];
+      const dialog = page.getByRole('dialog', { name: 'Đổi chủ đề buổi luyện' });
+      if (await dialog.count() !== 1) return ['không mở được hộp đổi chủ đề'];
+      if (await dialog.getByText('Đang dùng').count() !== 1) failures.push('thiếu nhãn chủ đề đang dùng');
+      await page.getByRole('radio', { name: /Travel plans/ }).check();
+      await page.getByRole('button', { name: 'Xác nhận đổi' }).click();
+      const title = page.locator('#conversation-title');
+      await title.filter({ hasText: 'Travel plans' }).waitFor({ timeout: 5000 })
+        .catch(() => failures.push('tiêu đề không đổi theo chủ đề mới'));
+      if (await page.getByRole('dialog').count() !== 0) failures.push('hộp đổi chủ đề không đóng sau khi xác nhận');
+      return failures;
+    },
+  },
   { id: 'offline', label: 'Ngoại tuyến', screens: ['practice'], expect: { practice: '.turn-ai' } },
   {
     id: 'uploading',

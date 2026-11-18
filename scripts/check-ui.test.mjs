@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 // `pnpm test` biên dịch @companion/shared trước khi chạy tệp này; fixture phải khớp schema đã xuất bản.
 import {
-  conversationNoteSchema, conversationPageSchema, conversationSchema, dailyTopicResponseSchema,
+  conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema, dailyTopicResponseSchema,
   healthResponseSchema, practiceProgressSchema, sessionResponseSchema,
 } from '../packages/shared/dist/index.js';
 import { fixtureIds, resolveFixture } from './ui-fixtures.mjs';
@@ -110,4 +110,13 @@ test('ghi chú dùng đúng hợp đồng của màn Luyện tập', () => {
   assert.equal(saved.status, 200);
   parsed(conversationNoteSchema, saved.body, 'ghi chú');
   assert.equal(resolveFixture('DELETE', `/api/conversations/${fixtureIds.active}/note`, 'default').status, 204);
+});
+
+test('đổi chủ đề trả tóm tắt buổi hợp lệ cho kịch bản giao diện', () => {
+  const changed = resolveFixture('PATCH', `/api/conversations/${fixtureIds.active}/topic`, 'topic-change');
+  assert.equal(changed.status, 200);
+  const summary = parsed(conversationSummarySchema, changed.body, 'đổi chủ đề');
+  assert.equal(summary.id, fixtureIds.active);
+  assert.equal(summary.topic, 'travel-plans');
+  assert.equal(summary.topicTitle, 'Travel plans');
 });

@@ -45,6 +45,10 @@ export const readConversation = async (id: string, signal: AbortSignal) => conve
 // Đổi độ khó của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
 export const setConversationDifficulty = async (id: string, difficulty: ConversationDifficulty, signal: AbortSignal) =>
   conversationSummarySchema.parse(await request(`/${id}/difficulty`, signal, { method: 'PATCH', body: { difficulty } }));
+
+// Đổi chủ đề của buổi đang mở; câu trả lời và ghi chú đã lưu giữ nguyên, chỉ lượt AI kế tiếp dùng chủ đề mới.
+export const setConversationTopic = async (id: string, topicId: string, signal: AbortSignal) =>
+  conversationSummarySchema.parse(await request(`/${id}/topic`, signal, { method: 'PATCH', body: { topicId } }));
 export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => sendTurnResponseSchema.parse(await request(`/${id}/turns`, signal, { body, timeoutMs: 20000 }));
 
 // Ghi chú học tập: PUT tạo mới hoặc cập nhật, DELETE xóa nhưng giữ buổi.

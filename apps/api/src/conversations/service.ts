@@ -16,6 +16,7 @@ import { loadLearnerMemory } from './memory-service.js';
 import { conversationNoteService, noteSelect, noteView } from './note-service.js';
 import { conversationProgressService } from './progress-service.js';
 import { difficultyOf, summarySelect, toListItem, toSummary } from './summary.js';
+import { conversationTopicService } from './topic-service.js';
 import { conversationTranslationService, translatedTurn, turnTranslationSelect } from './translation-service.js';
 import { callProvider } from './reply-call.js';
 import { reserveUsage } from './usage.js';
@@ -102,6 +103,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
   const feedback = conversationFeedbackService(database, log, { provider, config }, withSlot);
   const notes = conversationNoteService(database);
   const difficulties = conversationDifficultyService(database);
+  const topics = conversationTopicService(database);
   const translations = conversationTranslationService(database, log, { provider, config });
   const progress = conversationProgressService(database);
 
@@ -577,5 +579,6 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     end: feedback.end,
     retryFeedback: feedback.retryFeedback,
     setDifficulty: difficulties.set,
+    setTopic: topics.set,
   };
 }
