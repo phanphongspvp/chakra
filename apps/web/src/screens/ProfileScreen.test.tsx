@@ -25,17 +25,26 @@ function makeSession(overrides: Partial<SessionController> = {}): SessionControl
 }
 
 const okHealth = () => new Response(JSON.stringify({ status: 'ok' }));
+const reminderSettings = {
+  enabled: false, hour: 19, timezone: 'Asia/Ho_Chi_Minh', email: 'linh@example.com',
+};
+const okReminders = () => new Response(JSON.stringify(reminderSettings));
+const requestUrl = (input: RequestInfo | URL) => (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+const routedFetch = (health: (url: string) => Promise<Response> | Response) => vi.fn((input: RequestInfo | URL) => {
+  const url = requestUrl(input);
+  return url.includes('/reminders') ? Promise.resolve(okReminders()) : Promise.resolve().then(() => health(url));
+});
 
 describe('Hồ sơ', () => {
   it('hiện tài khoản, nút đăng xuất và nội dung quyền riêng tư đã duyệt', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okHealth()));
+    vi.stubGlobal('fetch', routedFetch(() => okHealth()));
     const session = makeSession();
     render(<ProfileScreen session={session} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'linh.nguyen' })).toBeTruthy();
     expect(screen.getByText('Tài khoản do chủ hệ thống cấp.')).toBeTruthy();
     expect(screen.getByText('Quyền riêng tư')).toBeTruthy();
-    expect(screen.getByText('Chỉ nhập nội dung luyện tập giả cho tới khi điều kiện sao lưu dữ liệu được xác nhận. Không nhập thông tin cá nhân.')).toBeTruthy();
+    expect(screen.getByText(/Email nhắc học do chủ hệ thống cấp/)).toBeTruthy();
     // Mockup còn câu chờ chủ hệ thống; bản phát hành không được hiện placeholder này.
     expect(screen.queryByText(/Nội dung chính thức do chủ hệ thống cung cấp/)).toBeNull();
 
@@ -44,8 +53,9 @@ describe('Hồ sơ', () => {
     fireEvent.click(logout);
     expect(session.logout).toHaveBeenCalledTimes(1);
 
-    // Trạng thái kết nối thật từ /api/health.
+    // Trạng thái kết nối thật từ /api/health và email nhắc học do chủ hệ thống cấp.
     expect(await screen.findByText('Đã kết nối')).toBeTruthy();
+    expect(await screen.findByText('Email: linh@example.com')).toBeTruthy();
   });
 
   it('giữ trạng thái đang xử lý và lỗi đăng xuất', () => {
@@ -58,28 +68,29 @@ describe('Hồ sơ', () => {
   });
 
   it('hiện trạng thái đang kiểm tra rồi cho kiểm tra lại kết nối', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(okHealth())
-      .mockResolvedValueOnce(okHealth());
-    vi.stubGlobal('fetch', fetchMock);
+    let healthCalls = 0;
+    vi.stubGlobal('fetch', routedFetch(() => { healthCalls += 1; return okHealth(); }));
     render(<ProfileScreen session={makeSession()} />);
 
-    expect(screen.getByRole('status').textContent).toBe('Đang kiểm tra…');
+    expect(screen.getAllByRole('status').map((node) => node.textContent)).toContain('Đang kiểm tra…');
     expect(screen.getByRole('button', { name: 'Đang kiểm tra…' })).toHaveProperty('disabled', true);
 
     expect(await screen.findByText('Đã kết nối')).toBeTruthy();
     expect(screen.getByText('Web và API đang liên lạc bình thường.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra lại' }));
 
-    expect(screen.getByRole('status').textContent).toBe('Đang kiểm tra…');
+    expect(screen.getAllByRole('status').map((node) => node.textContent)).toContain('Đang kiểm tra…');
     expect(await screen.findByText('Đã kết nối')).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(healthCalls).toBe(2);
   });
 
   it('hiện API không khả dụng và phục hồi sau khi kiểm tra lại', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(okHealth()));
+    let healthCalls = 0;
+    vi.stubGlobal('fetch', routedFetch(() => {
+      healthCalls += 1;
+      if (healthCalls === 1) throw new TypeError('Failed to fetch');
+      return okHealth();
+    }));
     render(<ProfileScreen session={makeSession()} />);
 
     expect(await screen.findByText('Không khả dụng')).toBeTruthy();

@@ -20,7 +20,8 @@
     "db:migration:create": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate dev --create-only --name",
     "test:integration": "prisma generate && node --env-file-if-exists=../../.env ../../node_modules/vitest/vitest.mjs run .integration.test.ts",
     "account:create": "tsx --env-file-if-exists=../../.env src/auth/account-cli.ts create",
-    "account:disable": "tsx --env-file-if-exists=../../.env src/auth/account-cli.ts disable"
+    "account:disable": "tsx --env-file-if-exists=../../.env src/auth/account-cli.ts disable",
+    "account:email": "tsx --env-file-if-exists=../../.env src/auth/account-cli.ts email"
   },
   "dependencies": {
     "@companion/shared": "workspace:*",

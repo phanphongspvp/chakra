@@ -25,7 +25,8 @@
     "db:migration:create": "pnpm --filter @companion/api db:migration:create",
     "test:integration": "pnpm --filter @companion/shared build && pnpm --filter @companion/api test:integration",
     "account:create": "pnpm --filter @companion/api account:create",
-    "account:disable": "pnpm --filter @companion/api account:disable"
+    "account:disable": "pnpm --filter @companion/api account:disable",
+    "account:email": "pnpm --filter @companion/api account:email"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

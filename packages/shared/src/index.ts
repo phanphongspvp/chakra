@@ -35,3 +35,29 @@ export const userPreferencesSchema = z.object({
 }).strict();
 export const updateUserPreferencesSchema = userPreferencesSchema;
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;
+
+// Nhắc học qua email (CHAKRA-134). Email do chủ hệ thống cấp; người dùng chỉ bật/tắt
+// và chọn giờ nhận trong khung 08:00–20:00, ngoài giờ yên tĩnh 21:00–08:00.
+export const reminderEmailSchema = z.email().max(254).transform((value) => value.trim().toLowerCase());
+export const reminderHourSchema = z.number().int().min(8).max(20);
+export const reminderTimezoneSchema = z.string().trim().min(1).max(64).refine((value) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}, { message: 'Múi giờ không hợp lệ.' });
+
+export const reminderSettingsSchema = z.object({
+  enabled: z.boolean(),
+  hour: reminderHourSchema,
+  timezone: z.string().max(64).nullable(),
+  email: reminderEmailSchema.nullable(),
+}).strict();
+export const updateReminderSettingsSchema = z.object({
+  enabled: z.boolean(),
+  hour: reminderHourSchema.optional(),
+  timezone: reminderTimezoneSchema.optional(),
+}).strict();
+export type ReminderSettings = z.infer<typeof reminderSettingsSchema>;

@@ -15,6 +15,13 @@ model User {
   updatedAt           DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
   // Bật tự điều chỉnh độ khó trong buổi luyện (CHAKRA-131); người học tắt được.
   autoDifficulty      Boolean               @default(true) @map("auto_difficulty")
+  // Nhắc học qua email (CHAKRA-134): mặc định tắt và chỉ gửi sau khi người dùng tự bật.
+  reminderEnabled     Boolean               @default(false) @map("reminder_enabled")
+  reminderHour        Int?                  @map("reminder_hour") @db.SmallInt
+  reminderTimezone    String?               @map("reminder_timezone")
+  reminderConsentAt   DateTime?             @map("reminder_consent_at") @db.Timestamptz(6)
+  reminderUnsubscribeHash String?           @map("reminder_unsubscribe_hash")
+  reminderDeliveries  ReminderDelivery[]
   account             UserAccount?
   conversations       Conversation[]
   llmUsage            LlmUsage[]
@@ -31,6 +38,8 @@ model UserAccount {
   username     String        @unique
   passwordHash String        @map("password_hash")
   active       Boolean       @default(true)
+  // Email do chủ hệ thống cấp, chỉ dùng cho nhắc học (CHAKRA-134); không dùng để đăng nhập.
+  email        String?       @unique
   user         User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   sessions     AuthSession[]
 
@@ -212,4 +221,20 @@ model SessionLock {
 
   @@index([expiresAt])
   @@map("session_locks")
+}
+
+// CHAKRA-134: mỗi người nhận tối đa một email nhắc trong một ngày địa phương.
+// Bản ghi được giữ để chặn gửi trùng; không chứa email, token hay nội dung thư.
+model ReminderDelivery {
+  id                BigInt   @id @default(autoincrement())
+  userId            String   @map("user_id") @db.Uuid
+  localDate         DateTime @map("local_date") @db.Date
+  status            String
+  attemptedAt       DateTime @default(now()) @map("attempted_at") @db.Timestamptz(6)
+  providerMessageId String?  @map("provider_message_id")
+  failureCode       String?  @map("failure_code")
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([userId, localDate], map: "reminder_deliveries_user_id_local_date_key")
+  @@map("reminder_deliveries")
 }

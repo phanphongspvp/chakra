@@ -68,6 +68,12 @@ services:
       TTS_MODEL: ${TTS_MODEL:-gemini-3.8-flash-lite-tts}
       TTS_VOICE: ${TTS_VOICE:-Kore}
       LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-1000}
+      # Email reminders (CHAKRA-134). Keep fake until the owner configures
+      # Resend and DNS; the sender refuses to run fake in production.
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-fake}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      REMINDER_FROM: ${REMINDER_FROM:-AI Speaking Companion <noreply@notify.fanfong.cloud>}
+      PUBLIC_API_URL: https://${API_DOMAIN:?set in .env}/api
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
