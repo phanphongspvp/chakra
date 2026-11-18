@@ -7,7 +7,7 @@
 - **Nhà cung cấp:** Gemini `gemini-3.5-flash-lite` qua REST `generateContent`, gọi bằng `fetch` (không thêm SDK) trong `apps/api/src/conversations/gemini-provider.ts`. Ban đầu dùng 2.5 Flash-Lite; từ CHAKRA-29 chuyển sang 3.5 Flash-Lite vì dòng 2.5 chỉ mở cho project đã dùng trước đó. Giao diện `ConversationProvider` giữ nhà cung cấp tách biệt; thêm adapter OpenAI sau này không cần sửa nghiệp vụ. Bản giả lập vẫn là mặc định (`LLM_PROVIDER=fake`) và là thứ duy nhất CI/kiểm thử dùng.
 - **Khóa:** `GEMINI_API_KEY` chỉ là biến môi trường của backend (`.env` đã bị Git bỏ qua; trên VPS ở `/opt/chakra/.env`). Khóa đi qua header `x-goog-api-key`, không nằm trong URL, thông báo lỗi hay log. Web không nhập mã nhà cung cấp. Backend không khởi động nếu `LLM_PROVIDER=gemini` mà thiếu khóa.
 - **Chỉ dẫn:** trả lời 1–2 câu ngắn (dưới 30 từ) bằng từ thông dụng cho người học A1–A2, hỏi tiếp một câu dễ, không sửa lỗi của người học trong hội thoại.
-- **Ngữ cảnh:** các lượt `replied` của đúng buổi (đã kiểm tra chủ sở hữu), lấy từ mới nhất lùi về tối đa `LLM_CONTEXT_TURNS`, dừng khi vượt `LLM_MAX_INPUT_TOKENS`. Lượt `failed`/`unknown` không đưa vào.
+- **Ngữ cảnh:** các lượt `replied` của đúng buổi (đã kiểm tra chủ sở hữu), lấy từ mới nhất lùi về tối đa `LLM_CONTEXT_TURNS`, dừng khi vượt `LLM_MAX_INPUT_TOKENS`. Lượt `failed`/`unknown` không đưa vào. Từ CHAKRA-132, chỉ dẫn còn có tối đa 150 token bộ nhớ (hồ sơ đếm và tối đa 2 ghi chú cùng chủ đề của chính người dùng, mỗi ghi chú ≤200 ký tự); khối này tự co lại khi đầu vào dài để không vượt ngân sách.
 
 ## Giá trị cấu hình (đã thống nhất, đổi bằng biến môi trường)
 
