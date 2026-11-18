@@ -12,6 +12,7 @@ import { conversationDifficultyService } from './difficulty-service.js';
 import { ConversationError } from './errors.js';
 import { conversationFeedbackService, feedbackSelect, feedbackView } from './feedback-service.js';
 import { createLlm, type Llm } from './llm.js';
+import { loadLearnerMemory } from './memory-service.js';
 import { conversationNoteService, noteSelect, noteView } from './note-service.js';
 import { conversationProgressService } from './progress-service.js';
 import { difficultyOf, summarySelect, toListItem, toSummary } from './summary.js';
@@ -216,7 +217,8 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
         sessionId, current, holdUntil: owned.autoDifficultyHoldUntil, enabled: owned.user.autoDifficulty,
       });
       const recent = history.reverse().flatMap((row) => row.answer === null ? [] : [{ input: row.input, answer: row.answer }]);
-      const context = buildContext(recent, request.input, config, topicById(owned.topic), auto.difficulty);
+      const memory = await loadLearnerMemory(tx, userId, owned.topic);
+      const context = buildContext(recent, request.input, config, topicById(owned.topic), auto.difficulty, memory);
       const reserved = context.inputTokens + config.maxOutputTokens;
       const usageId = await reserveUsage(tx, { userId, sessionId, turnId: request.turnId }, reserved, config);
       if (!usageId) throw new ConversationError(429, 'Đã hết hạn mức sử dụng AI. Hãy thử lại sau.');
