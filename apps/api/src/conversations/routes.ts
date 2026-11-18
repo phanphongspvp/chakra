@@ -1,6 +1,6 @@
 import {
   audioMimeTypes, conversationIdSchema, conversationListQuerySchema, createConversationSchema, emptyJsonBodySchema,
-  saveConversationNoteSchema, sendTurnSchema, turnIdSchema,
+  saveConversationNoteSchema, sendTurnSchema, setConversationDifficultySchema, turnIdSchema,
 } from '@companion/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../db/database.js';
@@ -27,12 +27,20 @@ export function registerConversations(app: FastifyInstance, database: Database, 
     app.post('/conversations', { bodyLimit: 256 }, async (request, reply) => {
       const body = createConversationSchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send({ message: 'Yêu cầu không hợp lệ.' });
-      return reply.code(201).send(await service.create(request.authenticatedSession!.user.id, body.data.topicId));
+      return reply.code(201).send(await service.create(
+        request.authenticatedSession!.user.id, body.data.topicId, body.data.durationMinutes));
     });
     app.get<{ Params: { sessionId: string } }>('/conversations/:sessionId', async (request, reply) => {
       const id = conversationIdSchema.safeParse(request.params.sessionId);
       if (!id.success) return reply.code(400).send({ message: 'Mã buổi không hợp lệ.' });
       return service.read(request.authenticatedSession!.user.id, id.data);
+    });
+    // Đổi mức độ khó của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
+    app.patch<{ Params: { sessionId: string } }>('/conversations/:sessionId/difficulty', { bodyLimit: 256 }, async (request, reply) => {
+      const id = conversationIdSchema.safeParse(request.params.sessionId);
+      const body = setConversationDifficultySchema.safeParse(request.body);
+      if (!id.success || !body.success) return reply.code(400).send({ message: 'Độ khó không hợp lệ.' });
+      return service.setDifficulty(request.authenticatedSession!.user.id, id.data, body.data.difficulty);
     });
     // Một ghi chú cho mỗi buổi: PUT tạo mới hoặc cập nhật, DELETE xóa nhưng giữ buổi.
     app.put<{ Params: { sessionId: string } }>('/conversations/:sessionId/note', { bodyLimit: 16384 }, async (request, reply) => {
@@ -94,6 +102,27 @@ export function registerConversations(app: FastifyInstance, database: Database, 
         return await service.transcribe(request.authenticatedSession!.user.id, sessionId.data, {
           turnId: turnId.data, audio: request.body, mimeType,
         }, controller.signal);
+      } finally {
+        request.raw.off('aborted', abort);
+        reply.raw.off('close', close);
+      }
+    });
+    // Chỉ dịch câu AI đã lưu của đúng người dùng; bản dịch đã có được trả lại nên bấm lại không tốn hạn mức.
+    app.post<{ Params: { sessionId: string; turnId: string } }>('/conversations/:sessionId/turns/:turnId/translation', { bodyLimit: 256 }, async (request, reply) => {
+      const sessionId = conversationIdSchema.safeParse(request.params.sessionId);
+      const turnId = turnIdSchema.safeParse(request.params.turnId);
+      if (!sessionId.success || !turnId.success || !emptyJsonBodySchema.safeParse(request.body).success) {
+        return reply.code(400).send({ message: 'Lượt cần dịch không hợp lệ.' });
+      }
+      // Trình duyệt đóng kết nối trước lúc giữ chỗ thì không phát sinh phí; lời gọi đã bắt đầu vẫn chạy tới hạn
+      // của nó để lưu bản dịch, thay vì bị ngắt và rơi vào trạng thái "chưa xác định".
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      const close = () => { if (!reply.raw.writableFinished) controller.abort(); };
+      request.raw.once('aborted', abort);
+      reply.raw.once('close', close);
+      try {
+        return await service.translation(request.authenticatedSession!.user.id, sessionId.data, turnId.data, controller.signal);
       } finally {
         request.raw.off('aborted', abort);
         reply.raw.off('close', close);

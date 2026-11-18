@@ -12,7 +12,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
-import { resolveFixture } from './ui-fixtures.mjs';
+import { resolveFixture, fixtureIds } from './ui-fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOST = '127.0.0.1';
@@ -78,6 +78,28 @@ const SCENARIOS = [
   { id: 'feedback-ready', label: 'Nhận xét sẵn sàng', screens: ['practice'], expect: { practice: '.feedback-success' } },
   { id: 'feedback-pending', label: 'Nhận xét đang tạo', screens: ['practice'], expect: { practice: '.feedback-spinner' } },
   { id: 'turn-failed', label: 'Lượt gửi lỗi', screens: ['practice'], expect: { practice: '.turn-failure' } },
+  {
+    id: 'translation', label: 'Bản dịch tiếng Việt', screens: ['practice'],
+    expect: { practice: '.translation-text' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Hiện bản dịch' }).first().click();
+    },
+    assert: async (page) => {
+      const failures = [];
+      const text = page.locator('.translation-text').first();
+      if ((await text.getAttribute('lang')) !== 'vi') failures.push('bản dịch thiếu lang="vi"');
+      if (!(await text.innerText()).includes('khởi đầu nhẹ nhàng')) failures.push('sai nội dung bản dịch');
+      if (!(await page.locator('.turn-ai').first().innerText()).includes('calm start')) failures.push('câu tiếng Anh bị mất');
+      await page.getByRole('button', { name: 'Ẩn bản dịch' }).first().click();
+      if (await page.locator('.translation-text').count() !== 0) failures.push('không ẩn được bản dịch');
+      // Bàn phím: nút là phần tử gốc nên Enter mở lại bản dịch, không cần chuột.
+      const show = page.getByRole('button', { name: 'Hiện bản dịch' }).first();
+      await show.focus();
+      await page.keyboard.press('Enter');
+      if (await page.locator('.translation-text').count() !== 1) failures.push('không mở lại được bản dịch bằng bàn phím');
+      return failures;
+    },
+  },
   { id: 'offline', label: 'Ngoại tuyến', screens: ['practice'], expect: { practice: '.turn-ai' } },
   {
     id: 'uploading',
@@ -122,6 +144,64 @@ const SCENARIOS = [
       await composer.focus();
       await page.keyboard.type('hello');
       if ((await composer.inputValue()) !== 'hello') failures.push('ô gõ không nhận chữ từ bàn phím');
+      return failures;
+    },
+  },
+  {
+    id: 'duration-select',
+    label: 'Chọn thời lượng buổi',
+    screens: ['home'],
+    expect: { home: '.topic-duration' },
+    assert: async (page) => {
+      const failures = [];
+      const radios = page.locator('.topic-duration input[type="radio"]');
+      if (await radios.count() !== 3) failures.push(`có ${await radios.count()} lựa chọn thời lượng thay vì 3`);
+      if (!(await page.getByRole('radio', { name: '5 phút', exact: true }).isChecked())) failures.push('mặc định không phải 5 phút');
+      await page.getByRole('radio', { name: '10 phút', exact: true }).check();
+      if (!(await page.getByRole('radio', { name: '10 phút', exact: true }).isChecked())) failures.push('không chọn được 10 phút');
+      return failures;
+    },
+  },
+  {
+    id: 'comeback',
+    label: 'Quay lại sau thời gian nghỉ',
+    screens: ['home'],
+    expect: { home: '.comeback-card' },
+    assert: async (page) => {
+      const failures = [];
+      const card = page.locator('.comeback-card');
+      const text = await card.innerText();
+      if (!text.includes('Bắt đầu 2 phút')) failures.push('thẻ không mời buổi 2 phút');
+      if (/streak|XP|liên tiếp|điểm/i.test(text)) failures.push('thẻ dùng số liệu tạo áp lực');
+      await page.getByRole('button', { name: 'Bỏ qua hôm nay' }).click();
+      if (await page.locator('.comeback-card').count() !== 0) failures.push('không ẩn được thẻ sau khi bỏ qua');
+      return failures;
+    },
+  },
+  {
+    id: 'timer-reminder',
+    label: 'Nhắc tới mốc thời lượng',
+    screens: ['practice'],
+    expect: { practice: '.practice-timer-reminder' },
+    init: async (page) => {
+      // Giả lập buổi đã bắt đầu 6 phút trước trong tab này để mốc 5 phút đã qua.
+      await page.addInitScript(({ key, startedAt }) => {
+        window.sessionStorage.setItem(key, startedAt);
+      }, { key: `chakra.practice.started.${fixtureIds.active}`, startedAt: String(Date.now() - 6 * 60 * 1000) });
+    },
+    assert: async (page) => {
+      const failures = [];
+      const clock = await page.locator('.practice-timer').innerText();
+      if (!/Đã luyện 6:0\d \/ 5:00/.test(clock)) failures.push(`đồng hồ hiển thị “${clock}”`);
+      if (!(await page.locator('.practice-timer-reminder').innerText()).includes('Đã tới mốc 5:00')) {
+        failures.push('thiếu lời nhắc tới mốc');
+      }
+      const composer = page.locator('.practice-dock textarea, .practice-dock input').first();
+      if (!(await composer.isEnabled())) failures.push('ô gõ bị khóa khi tới mốc');
+      await page.getByRole('button', { name: 'Tiếp tục' }).click();
+      if (await page.locator('.practice-timer-reminder').count() !== 0) failures.push('băng nhắc vẫn còn sau khi chọn Tiếp tục');
+      const overtime = await page.locator('.practice-timer').innerText();
+      if (!/Vượt mốc 1:0\d/.test(overtime)) failures.push(`không hiện thời gian vượt mốc: “${overtime}”`);
       return failures;
     },
   },
@@ -388,6 +468,7 @@ async function auditScreen(browser, viewport, scenario, screenId) {
   const assets = trackAssets(page);
   await installRoutes(page, scenario.id);
   if (scenario.mic) await installMicStub(page, scenario.mic);
+  if (scenario.init) await scenario.init(page);
   try {
     await openScreen(page, screen, scenario.direct === true);
     if (scenario.prepare) await scenario.prepare(page);

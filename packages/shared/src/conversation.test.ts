@@ -1,10 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import {
-  conversationPageSchema, conversationSchema, saveConversationNoteSchema, practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, turnSchema,
+  conversationDifficulties, conversationDifficultySchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
+  createConversationSchema, saveConversationNoteSchema,
+  practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, setConversationDifficultySchema, topicIds, translationResponseSchema, turnSchema,
 } from './index.js';
 
 const turnId = '00000000-0000-4000-8000-000000000015';
 describe('hợp đồng hội thoại', () => {
+  it('chọn thời lượng buổi 5/10/15 và mặc định 5 phút', () => {
+    expect(createConversationSchema.parse({ topicId: topicIds[0], durationMinutes: 10 }).durationMinutes).toBe(10);
+    expect(createConversationSchema.parse({ topicId: topicIds[0] }).durationMinutes).toBe(5);
+    // Buổi quay lại sau thời gian nghỉ dùng 2 phút (CHAKRA-121), không có trong bộ chọn thường.
+    expect(createConversationSchema.parse({ topicId: topicIds[0], durationMinutes: 2 }).durationMinutes).toBe(2);
+    expect(createConversationSchema.safeParse({ topicId: topicIds[0], durationMinutes: 7 }).success).toBe(false);
+    expect(createConversationSchema.safeParse({ topicId: topicIds[0], durationMinutes: 15, userId: turnId }).success).toBe(false);
+  });
+  it('buổi cũ thiếu thời lượng vẫn đọc thành 5 phút', () => {
+    const base = { id: turnId, createdAt: '2026-11-04T00:00:00.000Z', topic: null, topicTitle: null, endedAt: null };
+    expect(conversationSummarySchema.parse(base).durationMinutes).toBe(5);
+    expect(conversationSummarySchema.parse({ ...base, durationMinutes: 15 }).durationMinutes).toBe(15);
+    expect(conversationSummarySchema.safeParse({ ...base, durationMinutes: 7 }).success).toBe(false);
+  });
+  it('độ khó có ba mức, mặc định Tiêu chuẩn và từ chối giá trị lạ', () => {
+    const base = { id: turnId, createdAt: '2026-11-04T00:00:00.000Z', topic: null, topicTitle: null, endedAt: null };
+    expect(conversationDifficulties).toEqual(['easier', 'standard', 'harder']);
+    for (const difficulty of conversationDifficulties) {
+      expect(conversationDifficultySchema.safeParse(difficulty).success).toBe(true);
+    }
+    expect(conversationDifficultySchema.safeParse('extreme').success).toBe(false);
+    // Buổi cũ trước CHAKRA-120 không có cột này vẫn đọc được với mức mặc định.
+    expect(conversationSummarySchema.parse(base).difficulty).toBe('standard');
+    expect(conversationSummarySchema.parse({ ...base, difficulty: 'harder' }).difficulty).toBe('harder');
+    expect(setConversationDifficultySchema.parse({ difficulty: 'easier' }).difficulty).toBe('easier');
+    expect(setConversationDifficultySchema.safeParse({ difficulty: 'standard', userId: turnId }).success).toBe(false);
+  });
   it('chuẩn hóa nội dung và từ chối giả mạo chủ sở hữu', () => {
     expect(sendTurnSchema.parse({ turnId, input: ' Hello! ' }).input).toBe('Hello!');
     expect(sendTurnSchema.safeParse({ turnId, input: 'Hi', userId: turnId }).success).toBe(false);
@@ -18,6 +47,33 @@ describe('hợp đồng hội thoại', () => {
     expect(turnSchema.safeParse({ turnId, input: 'Hi', status: 'transcribed', answer: null }).success).toBe(true);
     expect(turnSchema.safeParse({ turnId, input: 'Hi', status: 'transcribed', answer: 'x' }).success).toBe(false);
     expect(conversationSchema.safeParse({ id: turnId, createdAt: 'invalid', turns: [] }).success).toBe(false);
+  });
+  it('lượt AI mang bản dịch tiếng Việt đã lưu, lượt chưa dịch đọc thành null', () => {
+    const base = { turnId, input: 'Hello', status: 'replied' as const, answer: 'Hello! How are you?' };
+    expect(turnSchema.parse(base).translation).toBeNull();
+    expect(turnSchema.parse({ ...base, translation: 'Xin chào! Bạn khỏe không?' }).translation)
+      .toBe('Xin chào! Bạn khỏe không?');
+    expect(turnSchema.safeParse({ ...base, translation: '' }).success).toBe(false);
+    expect(turnSchema.safeParse({ ...base, translation: 'x'.repeat(3001) }).success).toBe(false);
+    expect(turnSchema.safeParse({ ...base, translation: 'Bản dịch', extra: true }).success).toBe(false);
+  });
+  it('phản hồi dịch chỉ trả bản dịch đã lưu hoặc trạng thái lỗi an toàn', () => {
+    expect(translationResponseSchema.parse({
+      turnId, status: 'done', translation: 'Xin chào!', retryable: false,
+    }).translation).toBe('Xin chào!');
+    expect(translationResponseSchema.parse({
+      turnId, status: 'failed', reason: 'provider', translation: null, retryable: true,
+    }).retryable).toBe(true);
+    expect(translationResponseSchema.parse({
+      turnId, status: 'unknown', reason: 'timeout', translation: null, retryable: false,
+    }).status).toBe('unknown');
+    // Kết quả chưa xác định không bao giờ được đánh dấu thử lại được.
+    expect(translationResponseSchema.safeParse({
+      turnId, status: 'unknown', reason: 'timeout', translation: null, retryable: true,
+    }).success).toBe(false);
+    expect(translationResponseSchema.safeParse({
+      turnId, status: 'done', translation: '', retryable: false,
+    }).success).toBe(false);
   });
   it('chỉ nhận ba định dạng âm thanh của trình duyệt', () => {
     for (const mime of ['audio/webm', 'audio/ogg', 'audio/mp4']) expect(audioMimeTypeSchema.safeParse(mime).success).toBe(true);

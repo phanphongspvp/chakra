@@ -1,16 +1,19 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import {
-  conversationListItemSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
+  conversationPageSchema, conversationSchema,
   dailyTopicResponseSchema, topicById, dailyTopicId, turnSchema, type SendTurn,
 } from '@companion/shared';
 import { acquireSessionLock, releaseSessionLock } from '../db/session-locks.js';
 import { buildContext } from './context.js';
+import { conversationDifficultyService } from './difficulty-service.js';
 import { ConversationError } from './errors.js';
 import { conversationFeedbackService, feedbackSelect, feedbackView } from './feedback-service.js';
 import { createLlm, type Llm } from './llm.js';
 import { conversationNoteService, noteSelect, noteView } from './note-service.js';
 import { conversationProgressService } from './progress-service.js';
+import { difficultyOf, summarySelect, toListItem, toSummary } from './summary.js';
+import { conversationTranslationService, translatedTurn, turnTranslationSelect } from './translation-service.js';
 import { ProviderError } from './provider.js';
 import { reserveUsage } from './usage.js';
 import { hasAudioSignature } from '../stt/audio.js';
@@ -28,19 +31,6 @@ export { ConversationError } from './errors.js';
 
 type TurnRow = { turnId: string; input: string; status: string; answer: string | null };
 const toTurn = (row: TurnRow) => turnSchema.parse({ turnId: row.turnId, input: row.input, status: row.status, answer: row.answer });
-
-type SummaryRow = { id: string; createdAt: Date; topic: string | null; topicTitle: string | null; endedAt: Date | null };
-const toSummary = (row: SummaryRow) => conversationSummarySchema.parse({
-  id: row.id, createdAt: row.createdAt.toISOString(), topic: row.topic, topicTitle: row.topicTitle,
-  endedAt: row.endedAt?.toISOString() ?? null,
-});
-
-type ListRow = SummaryRow & { _count: { turns: number }; feedback: { status: string } | null };
-const toListItem = (row: ListRow) => conversationListItemSchema.parse({
-  ...toSummary(row),
-  turnCount: row._count.turns,
-  feedbackStatus: row.feedback?.status ?? null,
-});
 
 type Outcome = { status: 'replied'; answer: string; used: number } | { status: 'failed'; used: number } | { status: 'unknown' };
 
@@ -110,6 +100,8 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
   const waitingSends: (() => void)[] = [];
   const feedback = conversationFeedbackService(database, log, { provider, config }, withSlot);
   const notes = conversationNoteService(database);
+  const difficulties = conversationDifficultyService(database);
+  const translations = conversationTranslationService(database, log, { provider, config });
   const progress = conversationProgressService(database);
 
   async function list(userId: string, query: { limit: number; cursor?: string | undefined }) {
@@ -127,7 +119,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
         take: query.limit + 1,
         ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
         select: {
-          id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true,
+          ...summarySelect,
           _count: { select: { turns: true } },
           feedback: { select: { status: true } },
         },
@@ -142,12 +134,12 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     });
   }
 
-  async function create(userId: string, topicId: string) {
+  async function create(userId: string, topicId: string, durationMinutes: number) {
     // Danh sách chủ đề là nguồn tiêu đề tại thời điểm tạo; lưu lại để lịch sử không phụ thuộc danh sách sau này.
     const topicTitle = topicById(topicId)?.title ?? null;
     const row = await database.conversation.create({
-      data: { userId, topic: topicId, topicTitle },
-      select: { id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true },
+      data: { userId, topic: topicId, topicTitle, durationMinutes },
+      select: summarySelect,
     });
     return toSummary(row);
   }
@@ -162,12 +154,12 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     const row = await database.conversation.findFirst({
       where: { id: sessionId, userId },
       select: {
-        id: true, createdAt: true, topic: true, topicTitle: true, endedAt: true,
+        ...summarySelect,
         feedback: { select: feedbackSelect },
         note: { select: noteSelect },
         turns: {
           orderBy: { position: 'asc' },
-          select: { turnId: true, input: true, status: true, answer: true },
+          select: { turnId: true, input: true, status: true, answer: true, ...turnTranslationSelect },
         },
       },
     });
@@ -175,7 +167,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     const summary = toSummary(row);
     return conversationSchema.parse({
       ...summary,
-      turns: row.turns,
+      turns: row.turns.map(translatedTurn),
       feedback: row.feedback ? feedbackView(row.feedback) : null,
       note: row.note ? noteView(row.note) : null,
     });
@@ -214,7 +206,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
 
   async function sendLocked(userId: string, sessionId: string, request: SendTurn) {
     const prepared = await database.$transaction(async (tx) => {
-      const owned = await tx.conversation.findFirst({ where: { id: sessionId, userId }, select: { topic: true, endedAt: true } });
+      const owned = await tx.conversation.findFirst({ where: { id: sessionId, userId }, select: { topic: true, endedAt: true, difficulty: true } });
       if (!owned) throw new ConversationError(404);
       if (owned.endedAt) throw new ConversationError(409, 'Buổi đã kết thúc. Hãy tạo buổi mới để luyện tiếp.');
       const existing = await tx.conversationTurn.findUnique({
@@ -242,7 +234,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
         select: { input: true, answer: true },
       });
       const recent = history.reverse().flatMap((row) => row.answer === null ? [] : [{ input: row.input, answer: row.answer }]);
-      const context = buildContext(recent, request.input, config, topicById(owned.topic));
+      const context = buildContext(recent, request.input, config, topicById(owned.topic), difficultyOf(owned.difficulty));
       const reserved = context.inputTokens + config.maxOutputTokens;
       const usageId = await reserveUsage(tx, { userId, sessionId, turnId: request.turnId }, reserved, config);
       if (!usageId) throw new ConversationError(429, 'Đã hết hạn mức sử dụng AI. Hãy thử lại sau.');
@@ -584,11 +576,12 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
   }
 
   return {
-    list, create, read, topicToday, send, transcribe, speech, feedbackSpeech,
+    list, create, read, topicToday, send, transcribe, speech, feedbackSpeech, translation: translations.translation,
     progress: progress.get,
     saveNote: notes.save,
     deleteNote: notes.remove,
     end: feedback.end,
     retryFeedback: feedback.retryFeedback,
+    setDifficulty: difficulties.set,
   };
 }

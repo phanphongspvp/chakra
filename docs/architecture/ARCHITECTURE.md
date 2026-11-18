@@ -117,6 +117,24 @@ Màn Luyện tập chỉ hiện **một** trạng thái tại một thời đi�
 
 `PracticeBody`, `PracticeDock`, `PracticeFeedback` và `useSpeechPlayback` tách khỏi `ConversationPanel` để mỗi phần giữ một trách nhiệm; đổi buổi vẫn xóa âm thanh đã tải và giữ bản nháp như trước.
 
+## Thời lượng buổi và đồng hồ phiên — CHAKRA-118
+
+`conversations.duration_minutes` (nullable, 2/5/10/15) lưu thời lượng mục tiêu của buổi; buổi cũ `NULL` được API đọc thành 5 phút. `POST /conversations` nhận `durationMinutes` (thiếu thì 5) và trả lại trong tóm tắt, danh sách và chi tiết buổi; không có endpoint cập nhật thời lượng. Thẻ chủ đề ở Trang chủ có nhóm radio **Thời lượng buổi** (mặc định 5) và vẫn chỉ 5/10/15; lựa chọn do `App` giữ và dùng lại cho nút **Buổi mới** trong màn Luyện tập. Giá trị 2 phút chỉ dành cho thẻ quay lại ở mục dưới.
+
+## Buổi quay lại sau thời gian nghỉ — CHAKRA-121
+
+Trang chủ đọc `GET /progress` và chỉ hiện thẻ **Quay lại nhẹ nhàng** khi `lastPracticedAt` cách hôm nay ít nhất 3 ngày theo ngày UTC, cùng quy ước với phần tiến bộ. Chưa có lần luyện nào, mới luyện trong vòng chưa đủ 3 ngày, hoặc đã bỏ qua trong ngày thì không hiện. Chủ đề ưu tiên chủ đề của buổi gần nhất trong ba buổi Trang chủ đã tải; buổi đó không có chủ đề thì dùng chủ đề hôm nay. Bấm bắt đầu dùng đúng `POST /conversations` với `durationMinutes: 2` rồi mở màn Luyện tập; không thêm endpoint hay cơ chế AI mới, và buổi quay lại được lưu/hiện như mọi buổi khác. Lựa chọn **Bỏ qua hôm nay** chỉ lưu ngày UTC trong `localStorage` (`chakra.comebackSkippedOn`), không phải dữ liệu học tập và không đồng bộ giữa thiết bị. Thẻ không hiện streak, số ngày nghỉ hay điểm số.
+
+## Độ khó thủ công — CHAKRA-120
+
+`conversations.difficulty` (nullable, `easier`/`standard`/`harder`) lưu mức độ khó người học tự chọn; buổi cũ `NULL` được API đọc thành `standard`. `PATCH /conversations/:sessionId/difficulty` kiểm tra chủ sở hữu, idempotent, chỉ nhận buổi chưa kết thúc và chỉ cập nhật một cột: không tạo lượt, không sửa bản chép lời, không gọi LLM/TTS, không đổi hạn mức. Mức đã chọn được thêm vào chỉ dẫn hệ thống của lượt AI kế tiếp (`standard` giữ nguyên chỉ dẫn cũ), nên hợp đồng đã sẵn sàng cho phần tự điều chỉnh ở M4 mà không phải đổi API. Đầu màn Luyện tập hiện ba nút **Dễ hơn/Tiêu chuẩn/Khó hơn** với `aria-pressed`, khóa khi đang lưu và ẩn khi buổi đã kết thúc. Chi tiết ở [TEXT-CONVERSATIONS](TEXT-CONVERSATIONS.md).
+
+Màn Luyện tập hiện đồng hồ `Đã luyện m:ss / m:ss` ngay dưới đầu màn. Mốc bắt đầu của buổi đang mở được lưu theo tab ở `sessionStorage` (`chakra.practice.started.<mã buổi>`), nên tải lại trang vẫn giữ thời gian đã luyện; mở buổi cũ từ Lịch sử bắt đầu tính từ lúc mở trong tab đó. Khi tới mốc, băng nhắc trong màn (không phải modal) hiện **Tiếp tục** và **Kết thúc**. Đang ghi âm hoặc đang tải bản ghi thì lời nhắc được hoãn tới khi lượt kết thúc; không có thao tác nào bị chặn. **Tiếp tục** ẩn băng và hiện phần `Vượt mốc m:ss`; **Kết thúc** dùng lại hộp xác nhận và luồng kết thúc/góp ý hiện có. Trạng thái đã chọn Tiếp tục chỉ nằm trong phiên hiện tại; tải lại trang có thể hiện lại lời nhắc nhưng không ảnh hưởng dữ liệu buổi. Server không tự kết thúc và không chặn gửi lượt sau mốc, nên đồng hồ chỉ là hiển thị phía trình duyệt và không thêm log dữ liệu người dùng.
+
+## Dịch câu AI sang tiếng Việt — CHAKRA-119
+
+Blueprint 2.4 có thêm nút **Dịch** cho từng câu trả lời của AI. `POST /conversations/:sessionId/turns/:turnId/translation` kiểm tra chủ sở hữu và chỉ đọc câu AI đã lưu trước khi gọi LLM; bản dịch nằm ở bảng `conversation_translations` theo khóa `(session_id, turn_id)` và được trả trong `translation` của mỗi lượt ở `GET /conversations/:sessionId`, nên mở lại buổi không gọi LLM lần nữa. Hạn mức và token dùng chung `llm_usage` với hội thoại: giữ chỗ trước khi gọi, chốt sau; lỗi bị từ chối rõ ràng được thử lại, còn timeout/phản hồi không dùng được là `unknown` và không tự gọi lại. Dịch không tạo lượt, không sửa bản chép lời, không đổi góp ý và không dịch câu của người học. Giao diện chỉ gọi khi người học bấm, có trạng thái đang dịch/lỗi/hết hạn mức và nút ẩn/hiện; bản dịch dùng `lang="vi"` và không đi qua từ điển giao diện.
+
 ## Lịch sử và Hồ sơ — CHAKRA-94
 
 `HistoryScreen` và `ProfileScreen` chỉ đổi cách trình bày; hợp đồng `GET /progress`, `GET /conversations`, `GET /health`, luồng đăng xuất và chính sách riêng tư không đổi.
@@ -129,7 +147,7 @@ Màn Luyện tập chỉ hiện **một** trạng thái tại một thời đi�
 
 `pnpm check:ui` là cổng kiểm tra giao diện sau khi build, chạy `vite preview` ở cổng 4173 và điều khiển Chromium bằng Playwright. Lệnh không kết nối API, PostgreSQL hay nhà cung cấp AI; mọi phản hồi đến từ `scripts/ui-fixtures.mjs`.
 
-- **Phạm vi:** 5 màn hình Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ; điều hướng bằng tab bar/rail thật, thêm kịch bản mở trực tiếp URL của từng màn hình sau đăng nhập. Mỗi độ rộng 320/390/1280 quét thêm trạng thái rỗng, lỗi tải, ngoại tuyến, nhận xét sẵn sàng/đang tạo, lượt gửi lỗi, đang tải bản ghi và mic bị chặn, tổng 57 lượt.
+- **Phạm vi:** 5 màn hình Đăng nhập, Trang chủ, Luyện tập, Lịch sử, Hồ sơ; điều hướng bằng tab bar/rail thật, thêm kịch bản mở trực tiếp URL của từng màn hình sau đăng nhập. Mỗi độ rộng 320/390/1280 quét thêm trạng thái rỗng, lỗi tải, ngoại tuyến, nhận xét sẵn sàng/đang tạo, lượt gửi lỗi, đang tải bản ghi, mic bị chặn, bản dịch tiếng Việt, chọn thời lượng, thẻ quay lại và nhắc tới mốc, tổng 69 lượt.
 - **Fixture:** người dùng giả, chủ đề cố định, danh sách có `nextCursor`/`total`, chi tiết buổi có lượt `replied`/`failed`/`transcribed`, tiến bộ, ghi chú và các trạng thái nhận xét. Fixture được kiểm tra bằng chính schema trong `@companion/shared` qua `scripts/check-ui.test.mjs`, nên lệch hợp đồng làm `pnpm test` thất bại trước khi mở trình duyệt. Không dùng tài khoản, bản chép lời hay âm thanh thật.
 - **Phép đo:** axe-core WCAG 2.0/2.1/2.2 A/AA với impact critical/serious, tràn ngang, chữ chức năng dưới 11px, request tới `fonts.googleapis.com`/`fonts.gstatic.com`, font/ảnh trả mã lỗi hoặc tải thất bại. Mỗi màn hình được chờ animation ngắn kết thúc trước khi đo để tương phản không bị đọc giữa lúc mờ dần.
 - **CI:** job `Rendered UI checks` chạy sau khi cài Chromium, timeout 20 phút. Từ CHAKRA-108 job ở giai đoạn 2: không còn `continue-on-error`, P0 làm job đỏ và `Deploy production` gọi lại workflow này chỉ chạy khi job đạt.
@@ -163,6 +181,10 @@ Kết thúc idempotent và dùng khóa buổi: gọi lại trả góp ý đã l�
 `GET /conversations` trả một trang `{ items, nextCursor, total }` thay vì toàn bộ lịch sử. Mỗi mục có chủ đề, thời điểm bắt đầu, `endedAt`, `turnCount` và `feedbackStatus`; phân trang bằng con trỏ là mã buổi cuối trang (mặc định 20, tối đa 50). Con trỏ phải thuộc người đang đăng nhập. `GET /progress` tính từ dữ liệu đã lưu: số buổi đã kết thúc, tổng số lượt, số ngày UTC có ít nhất một lượt và buổi gần nhất có lượt; không suy ra CEFR hay chấm điểm.
 
 Bảng `conversation_notes` lưu tối đa một ghi chú cho mỗi buổi, nội dung 1–2000 ký tự sau khi cắt khoảng trắng, xóa theo buổi bằng khóa ngoại cascade. `GET /conversations/:sessionId` trả thêm `note`; `PUT` và `DELETE /conversations/:sessionId/note` tạo/sửa/xóa. Mọi truy vấn kiểm tra chủ sở hữu qua `conversations`; người khác nhận 404 và không đọc/sửa được ghi chú. Không ghi nội dung ghi chú hoặc bản chép lời vào log. Giao diện Lịch sử có khung tiến bộ ghi rõ đây là mức luyện tập, nút tải thêm và trạng thái buổi; màn Luyện tập hiện ghi chú đã lưu để sửa hoặc xóa. Không lưu âm thanh gốc lâu dài.
+
+### Mốc luyện tập nhỏ — CHAKRA-122
+
+Lịch sử liệt kê các mốc đã đạt, tính từ `GET /progress`: buổi đầu tiên, 5 buổi, 10 buổi, 3 ngày và 7 ngày luyện tập; mốc chưa tới ngưỡng không hiện. Sau khi kết thúc buổi, màn nhận xét chúc tối đa một mốc mới. Trạng thái "đã xem" lưu trong `localStorage` theo người dùng (`chakra.milestonesSeen.<userId>`) nên mỗi mốc chỉ hiện một lần trên mỗi trình duyệt, không đồng bộ giữa thiết bị và không phải dữ liệu học tập. Không thêm bảng hay endpoint; không dùng XP, streak, bảng xếp hạng hay kết luận CEFR.
 
 ## Quy tắc phụ thuộc
 

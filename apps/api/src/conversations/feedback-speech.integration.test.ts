@@ -87,7 +87,7 @@ describe('phát âm câu ví dụ của nhận xét trên PostgreSQL thật', ()
     app = buildApp({ logger: { stream, serializers: { req: (request) => ({ method: request.method }) },
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } },
     database, authConfig({ APP_ORIGIN: origin }),
-    { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, tts: speech });
+    { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 500 } }, tts: speech });
     await app.ready();
   };
 

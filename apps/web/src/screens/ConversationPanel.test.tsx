@@ -28,9 +28,9 @@ describe('hội thoại với AI', () => {
       await waitFor(() => expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLTextAreaElement).value).toBe(''));
     }
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Bạn: Hello!AI: Tell me more.',
-      'Bạn: I like music.AI: Tell me more.',
-      'Bạn: I play guitar.AI: Tell me more.',
+      'Bạn: Hello!AI: Tell me more.Dịch',
+      'Bạn: I like music.AI: Tell me more.Dịch',
+      'Bạn: I play guitar.AI: Tell me more.Dịch',
     ]);
     const requests = fetchMock.mock.calls.slice(2).map(([, init]) => JSON.parse(init.body as string));
     expect(new Set(requests.map((request) => request.turnId)).size).toBe(3);
@@ -338,6 +338,49 @@ describe('hội thoại với AI', () => {
     fireEvent.click(back);
     expect(screen.getByText('Nhận xét đã sẵn sàng')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Nhận xét buổi nói' }));
+  });
+
+  it('chúc mừng mốc đầu tiên sau khi kết thúc buổi và đóng được', async () => {
+    const endedAt = '2026-11-08T10:00:00.000Z';
+    const feedback = {
+      status: 'done', reason: null, retryable: false,
+      priority: 'Nói rõ hơn', explanation: 'Giải thích.', example: 'Please.',
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
+      .mockResolvedValueOnce(response({ id, endedAt, feedback }))
+      .mockResolvedValueOnce(response({
+        endedSessions: 1, totalTurns: 1, practiceDays: 1, lastPracticedAt: endedAt,
+      }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel userId="learner-a" newSessionTopicId={topicId} />);
+    await screen.findByText('Hello! What do you like?');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kết thúc buổi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận kết thúc' }));
+
+    expect(await screen.findByText('Bạn vừa đạt mốc: Buổi đầu tiên')).toBeTruthy();
+    expect(fetchMock.mock.calls[3]![0]).toBe('/api/progress');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng lời chúc mừng' }));
+    expect(screen.queryByText(/Bạn vừa đạt mốc/)).toBeNull();
+    expect(window.localStorage.getItem('chakra.milestonesSeen.learner-a')).toContain('first-session');
+  });
+
+  it('mở lại buổi đã kết thúc thì không hiện lời chúc mốc', async () => {
+    const endedAt = '2026-11-08T10:00:00.000Z';
+    const feedback = {
+      status: 'done', reason: null, retryable: false,
+      priority: 'Nói rõ hơn', explanation: 'Giải thích.', example: 'Please.',
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback, turns: [turn] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel userId="learner-a" newSessionTopicId={topicId} />);
+
+    expect(await screen.findByText('Nhận xét đã sẵn sàng')).toBeTruthy();
+    expect(screen.queryByText(/Bạn vừa đạt mốc/)).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => url === '/api/progress')).toBe(false);
   });
 
   it('mở ghi chú của buổi từ màn nhận xét', async () => {

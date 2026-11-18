@@ -7,6 +7,7 @@ describe('cấu hình LLM', () => {
     const config = llmConfig({});
     expect(config).toMatchObject({
       provider: 'fake', model: 'gemini-3.5-flash-lite', timeoutMs: 15000, maxInputTokens: 1500, maxOutputTokens: 150,
+      translationMaxOutputTokens: 900,
       contextTurns: 6, userDailyRequests: 40, globalDailyRequests: 200, userDailyTokens: 66000, globalDailyTokens: 330000,
     });
     expect(createLlm({}).provider).toBe(fakeConversationProvider);
@@ -14,8 +15,9 @@ describe('cấu hình LLM', () => {
 
   it('đọc giá trị từ biến môi trường và từ chối giá trị sai', () => {
     expect(llmConfig({ LLM_TIMEOUT_MS: '5000', LLM_USER_DAILY_REQUESTS: '3' })).toMatchObject({ timeoutMs: 5000, userDailyRequests: 3 });
+    expect(llmConfig({ LLM_TRANSLATION_MAX_OUTPUT_TOKENS: '1200' }).translationMaxOutputTokens).toBe(1200);
     for (const env of [{ LLM_PROVIDER: 'openai' }, { LLM_TIMEOUT_MS: 'abc' }, { LLM_MAX_INPUT_TOKENS: '100' },
-      { LLM_CONTEXT_TURNS: '-1' }, { LLM_MODEL: 'a/../b' }]) {
+      { LLM_CONTEXT_TURNS: '-1' }, { LLM_MODEL: 'a/../b' }, { LLM_TRANSLATION_MAX_OUTPUT_TOKENS: '2001' }]) {
       expect(() => llmConfig(env)).toThrow();
     }
   });

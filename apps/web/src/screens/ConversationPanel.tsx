@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { type Conversation, type ConversationListItem, type SendTurn, type Turn } from '@companion/shared';
+import { type Conversation, type ConversationDurationMinutes, type ConversationListItem, type SendTurn, type Turn, defaultConversationDurationMinutes } from '@companion/shared';
 import {
   ConversationRequestError, createConversation, endConversation, listConversations, readConversation, retryConversationFeedback,
   sendConversationAudio, sendConversationTurn,
@@ -11,9 +11,13 @@ import { PracticeHeader } from '../components/PracticeHeader';
 import { PracticeSessions } from '../components/PracticeSessions';
 import { PracticeSide } from '../components/PracticeSide';
 import { PracticeOfflineBanner } from '../components/PracticeStates';
+import { PracticeTimerArea } from '../components/PracticeTimer';
 import { useIsDesktopLayout } from '../hooks/useIsDesktopLayout';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useConversationDifficulty } from '../hooks/useConversationDifficulty';
+import { practiceTimerState, usePracticeTimer } from '../hooks/usePracticeTimer';
 import { useSpeechPlayback } from '../hooks/useSpeechPlayback';
+import { useTurnTranslations } from '../hooks/useTurnTranslations';
 import { isOnline } from '../lib/network';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
@@ -88,10 +92,6 @@ function sessionsLocked(busy: boolean, pending: boolean, recording: boolean, aud
   return busy || pending || recording || audioBusy || ending;
 }
 
-function openConversationId(conversation: Conversation | null) {
-  return conversation?.id ?? null;
-}
-
 function practiceStatus(locked: boolean, online: boolean, busy: boolean, audioBusy: boolean, hasConversation: boolean,
   topicReady: boolean, sendFailed: boolean, t: ReturnType<typeof useI18n>['t']) {
   if (locked) return t('practice.statusEnded');
@@ -110,11 +110,18 @@ type ConversationPanelProps = {
   initialSessionNumber?: number | null;
   /** Chủ đề cho buổi tạo mới tại đây; `null` khi chưa có gợi ý hôm nay. */
   newSessionTopicId: string | null;
+  /** Thời lượng đã chọn ở Trang chủ, lưu vào buổi tạo mới tại đây. */
+  newSessionDurationMinutes?: ConversationDurationMinutes;
+  /** Người đang đăng nhập, dùng để lưu mốc đã chúc trên trình duyệt; bỏ trống thì không chúc. */
+  userId?: string | undefined;
 };
 
 type SessionOption = ConversationListItem & { number: number };
 
-export function ConversationPanel({ initialConversationId = null, initialSessionNumber = null, newSessionTopicId }: ConversationPanelProps) {
+export function ConversationPanel({
+  initialConversationId = null, initialSessionNumber = null, newSessionTopicId, userId,
+  newSessionDurationMinutes = defaultConversationDurationMinutes,
+}: ConversationPanelProps) {
   const { t } = useI18n();
   const desktop = useIsDesktopLayout();
   const online = useOnlineStatus();
@@ -154,6 +161,15 @@ export function ConversationPanel({ initialConversationId = null, initialSession
   const secondsRef = useRef(0);
   const inFlight = useRef(false);
   const speech = useSpeechPlayback(conversation?.id ?? null);
+  const translations = useTurnTranslations(conversation);
+  const difficulty = useConversationDifficulty({
+    conversation, signal: controller.current?.signal ?? null,
+    setConversation, setSessions, setPending, setInput, setMessageKey,
+  });
+  const view = viewState(conversation, ending, feedbackError, showTranscript);
+  // Buổi đã kết thúc thì chỉ xem; buổi đang mở hiện đồng hồ theo mốc đã lưu trên server.
+  const timerState = practiceTimerState(conversation, view.locked);
+  const timer = usePracticeTimer(timerState.sessionId, timerState.duration, timerState.active, timerState.ended);
 
   useEffect(() => {
     const active = new AbortController();
@@ -177,7 +193,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       // Buổi quá cũ có thể nằm ngoài trang đầu; thêm vào bộ chọn để không hiện ô trống.
       const merged = latest && !options.some((item) => item.id === latest.id) ? [...options, {
         id: latest.id, createdAt: latest.createdAt, topic: latest.topic, topicTitle: latest.topicTitle,
-        endedAt: latest.endedAt, turnCount: latest.turns.length,
+        endedAt: latest.endedAt, durationMinutes: latest.durationMinutes, difficulty: latest.difficulty, turnCount: latest.turns.length,
         feedbackStatus: latest.feedback?.status ?? null, number: startupNumberValue ?? page.total + 1,
       }] : options;
       setSessions(merged);
@@ -278,7 +294,7 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       return;
     }
     void operate(async (signal) => {
-      const created = await createConversation(signal, topicId);
+      const created = await createConversation(signal, topicId, newSessionDurationMinutes);
       if (!signal.aborted) {
         setSessions([{ ...created, turnCount: 0, feedbackStatus: null, number: sessionTotal + 1 }, ...sessions]); setSessionTotal((value) => value + 1); setConversation({ ...created, turns: [], feedback: null, note: null }); setInput('');
         setPending(null); setSendError(null); setPendingAudio(null); setAudioError(null); setMicError(null);
@@ -463,8 +479,6 @@ export function ConversationPanel({ initialConversationId = null, initialSession
     setPendingAudio(null); setAudioError('practice.audioDiscarded');
   }
 
-  const view = viewState(conversation, ending, feedbackError, showTranscript);
-
   // Màn nhận xét thay thế bản chép lời (và hộp xác nhận vừa đóng): đưa focus về tiêu đề
   // để bàn phím/trình đọc màn hình biết ngữ cảnh mới thay vì rơi về body.
   useEffect(() => {
@@ -492,17 +506,20 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       mode={view.feedbackView ? 'feedback' : 'practice'} variant={layout}
       audioBusy={audioBusy} pending={!!pending} recording={!!recording} ended={view.locked} ending={ending}
       topicReady={newSessionTopicId !== null}
+      difficulty={difficulty.value} difficultySaving={difficulty.saving}
+      onChangeDifficulty={difficulty.change}
       onCreate={createNew} onReload={reload} onOpenSession={openSession} onEnd={() => setConfirmEnd(true)} />
   );
   const body = (
     <PracticeBody conversation={conversation} message={messageKey} busy={busy} audioBusy={audioBusy} recording={recording}
       pending={!!pending} ending={ending} locked={view.locked} feedbackError={feedbackError} feedbackView={view.feedbackView}
       backToFeedback={view.backToFeedback} sendError={sendError} pendingTurn={pendingTurn}
-      uploadSeconds={audioBusy ? uploadSeconds : null} speech={speech} confirmEnd={confirmEnd}
+      uploadSeconds={audioBusy ? uploadSeconds : null} speech={speech} translations={translations} confirmEnd={confirmEnd}
       onCancelEnd={() => setConfirmEnd(false)} onConfirmEnd={() => { void finish('end'); }}
       onShowTranscript={() => setShowTranscript(true)} onShowFeedback={() => setShowTranscript(false)}
       onRetryFeedback={() => { void finish('retry'); }} onCheckFeedback={() => { void finish('end'); }}
-      onNoteChange={updateNote} onPlay={(turnId) => { void speech.playSpeech(turnId); }} onPrepareRetry={prepareRetry} />
+      onNoteChange={updateNote} onPlay={(turnId) => { void speech.playSpeech(turnId); }}
+      onTranslate={translations.toggleTranslation} onPrepareRetry={prepareRetry} userId={userId} />
   );
   const dock = (
     <PracticeDock conversation={conversation} locked={view.locked} variant={layout} message={messageKey} input={input}
@@ -523,11 +540,13 @@ export function ConversationPanel({ initialConversationId = null, initialSession
 
       {desktop ? (
         <div className="practice-layout">
-          <PracticeSessions sessions={sessions} currentId={openConversationId(conversation)} disabled={sessionsAreDisabled}
+          <PracticeSessions sessions={sessions} currentConversation={conversation} disabled={sessionsAreDisabled}
             nextCursor={sessionCursor} loadingMore={loadingMoreSessions} loadMoreError={sessionListError}
             onOpenSession={openSession} onLoadMore={loadMoreSessions} />
           <div className="practice-main-column">
             {header}
+            <PracticeTimerArea timer={timer} visible={timerState.active} recording={recording !== null}
+              audioBusy={audioBusy} locked={view.locked} onEnd={() => setConfirmEnd(true)} />
             {body}
             {dock}
           </div>
@@ -536,6 +555,8 @@ export function ConversationPanel({ initialConversationId = null, initialSession
       ) : (
         <>
           {header}
+          <PracticeTimerArea timer={timer} visible={timerState.active} recording={recording !== null}
+            audioBusy={audioBusy} locked={view.locked} onEnd={() => setConfirmEnd(true)} />
           {body}
           {dock}
         </>

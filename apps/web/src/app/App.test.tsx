@@ -18,6 +18,7 @@ function stubApi(options: {
   topics?: boolean;
   conversations?: ConversationFixture[];
   detail?: unknown;
+  progress?: unknown;
 } = {}) {
   const conversations = options.conversations ?? [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -30,7 +31,8 @@ function stubApi(options: {
     }
     if (url === '/api/conversations' || url.startsWith('/api/conversations?')) {
       if (init?.method === 'POST') {
-        return json({ id: createdConversationId, createdAt: '2026-11-04T00:00:00.000Z', topic: JSON.parse(String(init.body)).topicId, topicTitle: 'Travel plans' }, 201);
+        const body = JSON.parse(String(init.body));
+        return json({ id: createdConversationId, createdAt: '2026-11-04T00:00:00.000Z', topic: body.topicId, topicTitle: 'Travel plans', durationMinutes: body.durationMinutes ?? 5 }, 201);
       }
       return json({ items: conversations, total: conversations.length, nextCursor: null });
     }
@@ -38,7 +40,7 @@ function stubApi(options: {
       return json(options.detail ?? { id: conversationId, createdAt: '2026-10-21T00:00:00.000Z', topic: todayTopicId, topicTitle: 'Ordering coffee', turns: [] });
     }
     if (url === '/api/health') return json({ status: 'ok' });
-    if (url === '/api/progress') return json({ endedSessions: 0, totalTurns: 0, practiceDays: 0, lastPracticedAt: null });
+    if (url === '/api/progress') return json(options.progress ?? { endedSessions: 0, totalTurns: 0, practiceDays: 0, lastPracticedAt: null });
     throw new Error(`Unexpected request: ${url}`);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -359,7 +361,47 @@ describe('khung ứng dụng', () => {
 
     const post = fetchMock.mock.calls.find(([url, init]) =>
       String(url) === '/api/conversations' && (init as RequestInit | undefined)?.method === 'POST');
-    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: 'travel-plans' });
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: 'travel-plans', durationMinutes: 5 });
+  });
+
+  it('chọn 15 phút rồi bắt đầu thì tạo buổi với thời lượng đã chọn', async () => {
+    const fetchMock = stubApi();
+    render(<App />);
+    expect(await screen.findByText('Ordering coffee')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: '15 phút' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu buổi nói' }));
+    expect(await screen.findByText('Luyện hội thoại')).toBeTruthy();
+
+    const post = fetchMock.mock.calls.find(([url, init]) =>
+      String(url) === '/api/conversations' && (init as RequestInit | undefined)?.method === 'POST');
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: todayTopicId, durationMinutes: 15 });
+  });
+
+  it('bắt đầu buổi quay lại 2 phút với chủ đề buổi gần nhất và mở màn Luyện tập', async () => {
+    const fetchMock = stubApi({
+      conversations: [{
+        id: conversationId, createdAt: '2026-11-09T08:00:00.000Z', topic: 'weekend-plans', topicTitle: 'Weekend plans',
+      }],
+      progress: {
+        endedSessions: 1, totalTurns: 2, practiceDays: 1,
+        lastPracticedAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+      },
+      detail: {
+        id: createdConversationId, createdAt: '2026-11-13T08:00:00.000Z', topic: 'weekend-plans',
+        topicTitle: 'Weekend plans', durationMinutes: 2, turns: [],
+      },
+    });
+    render(<App />);
+    await screen.findByText('Chào learner_a');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu 2 phút' }));
+    expect(await screen.findByText('Luyện hội thoại')).toBeTruthy();
+    await waitFor(() => expect(window.location.pathname).toBe('/practice'));
+
+    const post = fetchMock.mock.calls.find(([url, init]) =>
+      String(url) === '/api/conversations' && (init as RequestInit | undefined)?.method === 'POST');
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ topicId: 'weekend-plans', durationMinutes: 2 });
   });
 
   it('hiện thông báo ngoại tuyến ở mọi màn hình', async () => {

@@ -36,23 +36,23 @@ const session = {
 const summaries = {
   active: {
     id: fixtureIds.active, createdAt: '2026-11-12T07:30:00.000Z',
-    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null,
+    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null, durationMinutes: 5,
   },
   ready: {
     id: fixtureIds.ready, createdAt: '2026-11-11T09:00:00.000Z',
-    topic: 'weekend-plans', topicTitle: 'Weekend plans', endedAt: '2026-11-11T09:12:00.000Z',
+    topic: 'weekend-plans', topicTitle: 'Weekend plans', endedAt: '2026-11-11T09:12:00.000Z', durationMinutes: 10,
   },
   pending: {
     id: fixtureIds.pending, createdAt: '2026-11-10T18:00:00.000Z',
-    topic: 'ordering-coffee', topicTitle: 'Ordering coffee', endedAt: '2026-11-10T18:10:00.000Z',
+    topic: 'ordering-coffee', topicTitle: 'Ordering coffee', endedAt: '2026-11-10T18:10:00.000Z', durationMinutes: 5,
   },
   failedTurn: {
     id: fixtureIds.failedTurn, createdAt: '2026-11-09T10:00:00.000Z',
-    topic: 'travel-plans', topicTitle: 'Travel plans', endedAt: null,
+    topic: 'travel-plans', topicTitle: 'Travel plans', endedAt: null, durationMinutes: 15,
   },
   older: {
     id: fixtureIds.older, createdAt: '2026-11-08T09:00:00.000Z',
-    topic: 'hobbies', topicTitle: 'Free-time hobbies', endedAt: '2026-11-08T09:20:00.000Z',
+    topic: 'hobbies', topicTitle: 'Free-time hobbies', endedAt: '2026-11-08T09:20:00.000Z', durationMinutes: 15,
   },
 };
 
@@ -68,6 +68,8 @@ const turns = {
   repliedHabit: {
     turnId: turnIds[0], input: 'I usually wake up at six thirty.', status: 'replied',
     answer: 'That sounds like a calm start to the day. What do you do after breakfast?',
+    // Bản dịch đã lưu (CHAKRA-119); fixture khác không có bản dịch nên đọc thành null.
+    translation: 'Đó là một khởi đầu nhẹ nhàng cho ngày mới. Bạn làm gì sau bữa sáng?',
   },
   repliedWeekend: {
     turnId: turnIds[1], input: 'This weekend I am going to visit my parents.', status: 'replied',
@@ -125,6 +127,7 @@ const listOrders = {
   'feedback-ready': ['ready', 'active', 'pending', 'failedTurn', 'older'],
   'feedback-pending': ['pending', 'ready', 'active', 'failedTurn', 'older'],
   'turn-failed': ['failedTurn', 'active', 'ready', 'pending', 'older'],
+  translation: ['active', 'ready', 'pending', 'failedTurn', 'older'],
   uploading: ['active', 'ready', 'pending', 'failedTurn', 'older'],
   'mic-denied': ['active', 'ready', 'pending', 'failedTurn', 'older'],
   empty: [],
@@ -135,8 +138,12 @@ const progress = {
   endedSessions: 3,
   totalTurns: 11,
   practiceDays: 4,
-  lastPracticedAt: '2026-11-11T09:12:00.000Z',
+  // Luôn là "vừa luyện" để kịch bản mặc định không tự hiện thẻ quay lại theo ngày thực.
+  lastPracticedAt: new Date(Date.now() - 86_400_000).toISOString(),
 };
+
+// Kịch bản riêng cho thẻ quay lại: lần luyện rất cũ để chắc chắn đã nghỉ đủ ngưỡng.
+const comebackProgress = { ...progress, lastPracticedAt: '2020-01-01T00:00:00.000Z' };
 
 const keyById = Object.fromEntries(Object.entries(summaries).map(([key, value]) => [value.id, key]));
 
@@ -200,7 +207,9 @@ export function resolveFixture(method, rawUrl, scenario = 'default') {
   if (verb === 'GET' && pathname === '/api/topics/today') {
     return json(200, { date: FIXTURE_DATE, topicId: 'morning-routines' });
   }
-  if (verb === 'GET' && pathname === '/api/progress') return json(200, progress);
+  if (verb === 'GET' && pathname === '/api/progress') {
+    return json(200, scenario === 'comeback' ? comebackProgress : progress);
+  }
   if (verb === 'GET' && pathname === '/api/conversations') return listFixture(url, scenario);
 
   const detailMatch = pathname.match(/^\/api\/conversations\/([^/]+)$/);

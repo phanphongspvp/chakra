@@ -92,7 +92,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     app = buildApp({ logger: { stream, serializers: { req: (request) => ({ method: request.method }) },
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] } },
     await openDatabase(isolated.href), authConfig({ APP_ORIGIN: origin }),
-    { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
+    { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
     await app.ready();
   };
 
@@ -329,7 +329,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     const id = await create();
     const { turnId } = await record(id);
     const service = conversationService(database, app.log,
-      { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
+      { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
     await expect(service.speech(userA, id, turnId, undefined)).resolves.toMatchObject({ cached: false });
     const other = await provisionAccount(database, 'speech_user_c', 'fake-speech-testing-password-456');
     await expect(service.speech(other, id, randomUUID())).rejects.toMatchObject({ statusCode: 404 });
@@ -403,7 +403,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
       return toneWav(0.2);
     });
     const service = conversationService(database, app.log,
-      { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
+      { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
     await expect(service.speech(userA, id, turnId, controller.signal)).resolves.toMatchObject({ cached: false });
     const usage = await sql.query<{ status: string }>('SELECT status FROM tts_usage WHERE session_id = $1 AND turn_id = $2', [id, turnId]);
     expect(usage.rows[0]!.status).toBe('done');
@@ -413,7 +413,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     const id = await create();
     const { turnId } = await record(id);
     const service = conversationService(database, app.log,
-      { llm: { provider: { reply }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
+      { llm: { provider: { reply, translate: fakeConversationProvider.translate }, config: { ...llmConfig({}), timeoutMs: 500 } }, stt, tts: speech });
     await expect(service.speech(userA, id, turnId, AbortSignal.abort())).rejects.toMatchObject({ statusCode: 503 });
     expect(synthesize).not.toHaveBeenCalled();
   });

@@ -8,7 +8,23 @@ export const turnIdSchema = z.uuid();
 export const conversationTopicSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/).nullable();
 // Tiêu đề lưu kèm lúc tạo buổi để lịch sử vẫn hiện đúng nếu danh sách chủ đề đổi tên hoặc bỏ chủ đề.
 export const conversationTopicTitleSchema = z.string().min(1).max(80).nullable();
-export const createConversationSchema = z.object({ topicId: topicIdSchema }).strict();
+// Ba lựa chọn thời lượng của bộ chọn thường; buổi cũ không có giá trị được coi là 5 phút.
+export const conversationDurations = [5, 10, 15] as const;
+export const defaultConversationDurationMinutes = 5;
+// Buổi quay lại nhẹ sau thời gian nghỉ dùng 2 phút (blueprint 3.1, CHAKRA-121);
+// không đưa vào bộ chọn thường để người học không vô tình chọn buổi quá ngắn.
+export const comebackConversationDurationMinutes = 2;
+export const conversationDurationSchema = z.union([z.literal(2), z.literal(5), z.literal(10), z.literal(15)]);
+export const createConversationSchema = z.object({
+  topicId: topicIdSchema,
+  durationMinutes: conversationDurationSchema.default(defaultConversationDurationMinutes),
+}).strict();
+// Ba mức độ khó của buổi luyện (blueprint 3.3). Buổi cũ trước CHAKRA-120 không có giá trị
+// được coi là "standard"; không suy ra CEFR và không chấm điểm.
+export const conversationDifficulties = ['easier', 'standard', 'harder'] as const;
+export const defaultConversationDifficulty = 'standard';
+export const conversationDifficultySchema = z.enum(conversationDifficulties);
+export const setConversationDifficultySchema = z.object({ difficulty: conversationDifficultySchema }).strict();
 // Body JSON rỗng của các lệnh POST không mang dữ liệu (ví dụ yêu cầu tạo giọng nói).
 export const emptyJsonBodySchema = z.object({}).strict();
 // Ba định dạng MediaRecorder tạo ra trên Chrome/Edge, Firefox và Safari. Backend chỉ nhận đúng các giá trị này.
@@ -25,6 +41,10 @@ export const conversationSummarySchema = z.object({
   topicTitle: conversationTopicTitleSchema,
   // Buổi cũ trước CHAKRA-37 không có trường này; đọc thành null để không phá dữ liệu đã lưu.
   endedAt: z.iso.datetime().nullable().default(null),
+  // Buổi cũ trước CHAKRA-118 không có thời lượng; coi là 5 phút thay vì sửa dữ liệu lịch sử.
+  durationMinutes: conversationDurationSchema.default(defaultConversationDurationMinutes),
+  // Buổi cũ trước CHAKRA-120 không có độ khó; coi là "standard" thay vì sửa dữ liệu lịch sử.
+  difficulty: conversationDifficultySchema.default(defaultConversationDifficulty),
 }).strict();
 // Ghi chú học tập do người dùng tự nhập. Mỗi buổi có tối đa một ghi chú;
 // nội dung được cắt khoảng trắng hai đầu trước khi lưu.
@@ -59,13 +79,33 @@ export const practiceProgressSchema = z.object({
   practiceDays: z.number().int().nonnegative(),
   lastPracticedAt: z.iso.datetime().nullable(),
 }).strict();
+// Bản dịch tiếng Việt của câu AI (CHAKRA-119) do người học yêu cầu; lượt chưa dịch đọc thành null.
+// Dài hơn câu tiếng Anh (tối đa 2000) vì tiếng Việt thường chiếm nhiều ký tự hơn.
+export const turnTranslationSchema = z.string().trim().min(1).max(3000).nullable().default(null);
+const turnResponseSchema = sendTurnSchema.extend({ translation: turnTranslationSchema }).strict();
 export const turnSchema = z.discriminatedUnion('status', [
-  sendTurnSchema.extend({ status: z.literal('replied'), answer: z.string().min(1).max(2000) }).strict(),
-  sendTurnSchema.extend({ status: z.literal('failed'), answer: z.null() }).strict(),
+  turnResponseSchema.extend({ status: z.literal('replied'), answer: z.string().min(1).max(2000) }).strict(),
+  turnResponseSchema.extend({ status: z.literal('failed'), answer: z.null() }).strict(),
   // Không rõ nhà cung cấp đã xử lý/tính phí chưa; gửi lại cùng ID không gọi lại.
-  sendTurnSchema.extend({ status: z.literal('unknown'), answer: z.null() }).strict(),
+  turnResponseSchema.extend({ status: z.literal('unknown'), answer: z.null() }).strict(),
   // Đã chép lời nhưng chưa có câu trả lời LLM (ví dụ tiến trình dừng giữa chừng); bản chép lời nằm trong input.
-  sendTurnSchema.extend({ status: z.literal('transcribed'), answer: z.null() }).strict(),
+  turnResponseSchema.extend({ status: z.literal('transcribed'), answer: z.null() }).strict(),
+]);
+// Phản hồi tạo bản dịch: chỉ trả bản dịch đã lưu của đúng lượt, không trả câu gốc.
+// Chỉ lỗi bị từ chối rõ ràng mới thử lại được; timeout/phản hồi không dùng được là "chưa xác định".
+export const translationResponseSchema = z.discriminatedUnion('status', [
+  z.object({
+    turnId: turnIdSchema, status: z.literal('done'),
+    translation: z.string().trim().min(1).max(3000), retryable: z.literal(false),
+  }).strict(),
+  z.object({
+    turnId: turnIdSchema, status: z.literal('failed'),
+    reason: z.literal('provider'), translation: z.null(), retryable: z.literal(true),
+  }).strict(),
+  z.object({
+    turnId: turnIdSchema, status: z.literal('unknown'),
+    reason: z.enum(['timeout', 'invalid', 'error']), translation: z.null(), retryable: z.literal(false),
+  }).strict(),
 ]);
 // Nội dung LLM trả về: một điểm sửa, giải thích ngắn và một câu ví dụ. Không có điểm số hay CEFR.
 export const feedbackContentSchema = z.object({
@@ -118,6 +158,8 @@ export const conversationEndResponseSchema = z.object({
   feedback: conversationFeedbackSchema,
 }).strict();
 export type Conversation = z.infer<typeof conversationSchema>;
+export type ConversationDurationMinutes = z.infer<typeof conversationDurationSchema>;
+export type ConversationDifficulty = z.infer<typeof conversationDifficultySchema>;
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;
 export type ConversationListItem = z.infer<typeof conversationListItemSchema>;
 export type ConversationPage = z.infer<typeof conversationPageSchema>;
@@ -125,6 +167,7 @@ export type ConversationNote = z.infer<typeof conversationNoteSchema>;
 export type PracticeProgress = z.infer<typeof practiceProgressSchema>;
 export type ConversationFeedback = z.infer<typeof conversationFeedbackSchema>;
 export type FeedbackContent = z.infer<typeof feedbackContentSchema>;
+export type TranslationResponse = z.infer<typeof translationResponseSchema>;
 export type ConversationEndResponse = z.infer<typeof conversationEndResponseSchema>;
 export type Turn = z.infer<typeof turnSchema>;
 export type SendTurn = z.infer<typeof sendTurnSchema>;

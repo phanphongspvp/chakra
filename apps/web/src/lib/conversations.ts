@@ -1,6 +1,7 @@
 import {
   conversationEndResponseSchema, conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
-  dailyTopicResponseSchema, practiceProgressSchema, turnSchema, type ConversationPage, type SendTurn,
+  dailyTopicResponseSchema, practiceProgressSchema, translationResponseSchema, turnSchema,
+  type ConversationDifficulty, type ConversationDurationMinutes, type ConversationPage, type SendTurn,
 } from '@companion/shared';
 import { apiUrl } from './api';
 
@@ -9,7 +10,7 @@ export class ConversationRequestError extends Error {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: object;
   timeoutMs?: number;
 };
@@ -37,8 +38,13 @@ export async function listConversations(signal: AbortSignal, options: ListOption
   const query = params.toString() ? `?${params.toString()}` : '';
   return conversationPageSchema.parse(await request(query, signal));
 }
-export const createConversation = async (signal: AbortSignal, topicId: string) => conversationSummarySchema.parse(await request('', signal, { body: { topicId } }));
+export const createConversation = async (signal: AbortSignal, topicId: string, durationMinutes: ConversationDurationMinutes) =>
+  conversationSummarySchema.parse(await request('', signal, { body: { topicId, durationMinutes } }));
 export const readConversation = async (id: string, signal: AbortSignal) => conversationSchema.parse(await request(`/${id}`, signal));
+
+// Đổi độ khó của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
+export const setConversationDifficulty = async (id: string, difficulty: ConversationDifficulty, signal: AbortSignal) =>
+  conversationSummarySchema.parse(await request(`/${id}/difficulty`, signal, { method: 'PATCH', body: { difficulty } }));
 export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => turnSchema.parse(await request(`/${id}/turns`, signal, { body, timeoutMs: 20000 }));
 
 // Ghi chú học tập: PUT tạo mới hoặc cập nhật, DELETE xóa nhưng giữ buổi.
@@ -53,6 +59,11 @@ export const endConversation = async (id: string, signal: AbortSignal) => conver
 
 // Chỉ dùng khi góp ý thất bại an toàn (quota/provider); unknown sẽ bị backend từ chối.
 export const retryConversationFeedback = async (id: string, signal: AbortSignal) => conversationEndResponseSchema.parse(await request(`/${id}/feedback/retry`, signal, { body: {}, timeoutMs: 40000 }));
+
+// Chỉ gọi khi người dùng bấm Dịch; backend trả bản dịch đã lưu nếu có, nên bấm lại không gọi LLM.
+// Chờ LLM tối đa 15 giây ở backend.
+export const translateConversationTurn = async (id: string, turnId: string, signal: AbortSignal) =>
+  translationResponseSchema.parse(await request(`/${id}/turns/${turnId}/translation`, signal, { body: {}, timeoutMs: 30000 }));
 
 // Khung tiến bộ tối giản; lỗi tải không chặn phần còn lại của Lịch sử.
 export async function fetchProgress(signal: AbortSignal) {

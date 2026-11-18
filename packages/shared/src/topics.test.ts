@@ -57,7 +57,7 @@ describe('chọn chủ đề theo ngày', () => {
 
 describe('chủ đề trong hợp đồng buổi học', () => {
   it('tạo buổi phải chọn chủ đề trong danh sách và không nhận trường lạ', () => {
-    expect(createConversationSchema.parse({ topicId: topicIds[0] })).toEqual({ topicId: topicIds[0] });
+    expect(createConversationSchema.parse({ topicId: topicIds[0] })).toEqual({ topicId: topicIds[0], durationMinutes: 5 });
     expect(createConversationSchema.safeParse({}).success).toBe(false);
     expect(createConversationSchema.safeParse({ topicId: 'missing' }).success).toBe(false);
     expect(createConversationSchema.safeParse({ topicId: topicIds[0], userId: 'x' }).success).toBe(false);

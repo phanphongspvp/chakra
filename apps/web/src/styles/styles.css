@@ -796,6 +796,42 @@ select[aria-invalid='true']:focus-visible {
   background: var(--color-sheet);
 }
 
+/* Lời mời quay lại sau thời gian nghỉ: nhẹ, không phải cảnh báo hay điểm số. */
+.comeback-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-5);
+  border: var(--border-hairline);
+  border-radius: var(--radius-panel);
+  background: var(--color-wash);
+}
+
+.comeback-title {
+  font-size: var(--text-headline-sm);
+}
+
+.comeback-body {
+  margin: var(--space-1) 0 0;
+  color: var(--color-on-surface);
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.comeback-topic {
+  margin: var(--space-2) 0 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+}
+
+.comeback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .topic-card-head {
   display: flex;
   align-items: baseline;
@@ -835,6 +871,51 @@ select[aria-invalid='true']:focus-visible {
   color: var(--color-on-surface);
   font-size: var(--text-body);
   line-height: 1.5;
+}
+
+.topic-duration {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.topic-duration legend {
+  padding: 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.topic-duration-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.topic-duration-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.topic-duration-option:has(input:checked) {
+  border-color: var(--color-on-surface);
+  box-shadow: inset 0 0 0 1px var(--color-on-surface);
+}
+
+.topic-duration-option input {
+  accent-color: var(--color-on-surface);
+}
+
+.topic-duration-option span {
+  font-size: var(--text-label);
 }
 
 .topic-actions {
@@ -1116,6 +1197,96 @@ select[aria-invalid='true']:focus-visible {
   color: var(--color-on-surface-variant);
   font-size: var(--text-body-sm);
   line-height: 1.5;
+}
+
+/* ---------- Mốc luyện tập ---------- */
+
+.milestone-congrats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-success);
+  border-radius: var(--radius-panel-sm);
+  background: var(--color-sheet);
+  animation: rise-in 240ms ease-out;
+}
+
+.milestone-congrats-icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-success);
+}
+
+.milestone-congrats-copy {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.milestone-congrats-title {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+}
+
+.milestone-congrats-body {
+  margin: var(--space-1) 0 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+}
+
+.milestone-dismiss {
+  flex: none;
+}
+
+.history-milestones {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.history-milestones-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.history-milestones-empty {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-sm);
+}
+
+.history-milestone-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-milestone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-sheet);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.history-milestone-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  color: var(--color-success);
 }
 
 .history-list {
@@ -1586,6 +1757,49 @@ select[aria-invalid='true']:focus-visible {
   min-height: 0;
 }
 
+.practice-timer-area {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--margin) var(--space-2);
+  min-width: 0;
+}
+
+.practice-timer {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-timer-overtime {
+  color: var(--color-accent-voice);
+  font-weight: 600;
+}
+
+/* Băng nhắc không chặn thao tác: chỉ chiếm chỗ trong cột luyện, không phủ lên bảng nhập. */
+.practice-timer-reminder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-hairline);
+  border-radius: var(--radius-panel-sm);
+  background: var(--color-sheet);
+}
+
+.practice-timer-reminder-copy {
+  margin: 0;
+  font-size: var(--text-label);
+}
+
+.practice-timer-reminder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .practice-head {
   display: flex;
   flex: none;
@@ -1688,6 +1902,57 @@ select[aria-invalid='true']:focus-visible {
 .practice-controls .button {
   flex: none;
   padding-inline: var(--space-4);
+}
+
+.practice-difficulty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.practice-difficulty-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.practice-difficulty-option {
+  min-height: var(--control-chip);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
+  font-size: var(--text-label);
+  font-weight: 600;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.practice-difficulty-option:hover:enabled {
+  background: var(--color-wash);
+}
+
+.practice-difficulty-option[aria-pressed='true'] {
+  border-color: var(--color-on-surface);
+  background: var(--color-on-surface);
+  color: var(--color-on-primary);
+}
+
+.practice-difficulty-option[aria-pressed='true']:hover:enabled {
+  background: color-mix(in srgb, var(--color-on-surface) 85%, var(--color-sheet));
+}
+
+.practice-difficulty-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.practice-difficulty-note {
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
 }
 
 .session-picker {
@@ -2162,6 +2427,55 @@ select[aria-invalid='true']:focus-visible {
   line-height: 1.5;
 }
 
+/* Bản dịch tiếng Việt của câu AI (CHAKRA-119): nút nhỏ dưới hàng phát, bản dịch là đoạn riêng. */
+.translation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 34rem;
+}
+
+.translation-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-chip);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--color-on-surface-variant);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.translation-toggle svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.translation-toggle:hover:enabled {
+  color: var(--color-on-surface);
+}
+
+.translation-toggle:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.translation-text {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-line);
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-body-sm);
+  line-height: 1.6;
+}
+
 /* Bảng nhập dính đáy: nền trắng, bo góc trên, nằm ngay trên tab bar. */
 .practice-dock {
   position: relative;
@@ -2576,6 +2890,10 @@ select[aria-invalid='true']:focus-visible {
   }
 
   .practice-head-desktop {
+    padding: 0;
+  }
+
+  .practice-timer-area {
     padding: 0;
   }
 

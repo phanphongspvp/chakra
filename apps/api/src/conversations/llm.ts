@@ -22,6 +22,8 @@ export function llmConfig(env: NodeJS.ProcessEnv = process.env) {
     // Tối thiểu 900 để một lượt dài nhất (2000 ký tự) cộng chỉ dẫn luôn vừa ngân sách.
     maxInputTokens: integer(env, 'LLM_MAX_INPUT_TOKENS', 1500, 900, 8000),
     maxOutputTokens: integer(env, 'LLM_MAX_OUTPUT_TOKENS', 150, 16, 1000),
+    // Bản dịch dài hơn câu trả lời hội thoại; cắt non sẽ làm bản dịch thiếu ý nên có ngân sách riêng (CHAKRA-119).
+    translationMaxOutputTokens: integer(env, 'LLM_TRANSLATION_MAX_OUTPUT_TOKENS', 900, 16, 2000),
     contextTurns: integer(env, 'LLM_CONTEXT_TURNS', 6, 0, 20),
     userDailyRequests: integer(env, 'LLM_USER_DAILY_REQUESTS', 40, 1, 100000),
     globalDailyRequests: integer(env, 'LLM_GLOBAL_DAILY_REQUESTS', 200, 1, 1000000),

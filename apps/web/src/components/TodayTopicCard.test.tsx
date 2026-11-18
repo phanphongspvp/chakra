@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Topic } from '@companion/shared';
+import type { ConversationDurationMinutes, Topic } from '@companion/shared';
 import { TodayTopicCard } from './TodayTopicCard';
 
 const topic: Topic = {
@@ -12,10 +13,30 @@ const topic: Topic = {
 
 function renderCard(overrides: Partial<Parameters<typeof TodayTopicCard>[0]> = {}) {
   return render(<TodayTopicCard topic={topic} state="ready" starting={false} startFailed={false}
+    durationMinutes={5} onDurationChange={vi.fn()}
     onStart={vi.fn()} onChange={vi.fn()} onReload={vi.fn()} {...overrides} />);
 }
 
+/** Bọc thẻ trong state thật để kiểm tra lựa chọn thời lượng trước khi bắt đầu. */
+function StatefulCard({ onStart, initial }: { onStart: (duration: ConversationDurationMinutes) => void; initial?: ConversationDurationMinutes }) {
+  const [duration, setDuration] = useState<ConversationDurationMinutes>(initial ?? 5);
+  return <TodayTopicCard topic={topic} state="ready" starting={false} startFailed={false}
+    durationMinutes={duration} onDurationChange={setDuration}
+    onStart={onStart} onChange={vi.fn()} onReload={vi.fn()} />;
+}
+
 describe('thẻ chủ đề hôm nay', () => {
+  it('mặc định 5 phút và chuyển lựa chọn 10 phút sang nút bắt đầu', () => {
+    const onStart = vi.fn();
+    render(<StatefulCard onStart={onStart} />);
+
+    expect(screen.getByRole('radio', { name: '5 phút' })).toHaveProperty('checked', true);
+    fireEvent.click(screen.getByRole('radio', { name: '10 phút' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu buổi nói' }));
+
+    expect(onStart).toHaveBeenCalledWith(10);
+  });
+
   it('hiện nhãn, trình độ thật và hai nút bắt đầu, đổi chủ đề', () => {
     renderCard({ topic: { ...topic, level: 'A1' } });
 

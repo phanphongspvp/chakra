@@ -19,6 +19,7 @@ model User {
   sttUsage            SttUsage[]
   ttsUsage            TtsUsage[]
   feedbackSpeechUsage FeedbackSpeechUsage[]
+  translations        ConversationTranslation[]
 
   @@map("users")
 }
@@ -51,6 +52,10 @@ model Conversation {
   endedAt             DateTime?             @map("ended_at") @db.Timestamptz(6)
   topic               String?
   topicTitle          String?               @map("topic_title")
+  // Thời lượng mục tiêu 5/10/15 phút, thêm 2 phút cho buổi quay lại sau thời gian nghỉ (CHAKRA-121); NULL cho buổi cũ và được coi là 5 phút.
+  durationMinutes     Int?                  @map("duration_minutes")
+  // Mức độ khó người học tự chọn (easier/standard/harder); NULL cho buổi cũ và được coi là standard.
+  difficulty          String?
   user                User                  @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   turns               ConversationTurn[]
   feedback            ConversationFeedback?
@@ -58,6 +63,7 @@ model Conversation {
   sttUsage            SttUsage[]
   ttsUsage            TtsUsage[]
   feedbackSpeechUsage FeedbackSpeechUsage[]
+  translations        ConversationTranslation[]
 
   @@index([userId, createdAt(sort: Desc), id], map: "conversations_owner_idx")
   @@map("conversations")
@@ -98,6 +104,7 @@ model ConversationTurn {
   status       String
   answer       String?
   conversation Conversation @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  translation  ConversationTranslation?
 
   @@id([sessionId, turnId])
   @@map("conversation_turns")
@@ -170,6 +177,26 @@ model FeedbackSpeechUsage {
   @@id([sessionId, requestId])
   @@index([day, userId], map: "feedback_speech_usage_day_user_idx")
   @@map("feedback_speech_usage")
+}
+
+// CHAKRA-119: bản dịch tiếng Việt của câu AI, lưu theo đúng lượt để mở lại buổi không phải gọi LLM.
+// Hạn mức và token dùng chung llm_usage; bảng này giữ trạng thái để chống gọi lặp và không tự thử lại
+// khi kết quả trước chưa xác định. Không lưu câu gốc: câu gốc vẫn nằm trong conversation_turns.
+model ConversationTranslation {
+  sessionId    String       @map("session_id") @db.Uuid
+  turnId       String       @map("turn_id") @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  status       String
+  reason       String?
+  text         String?
+  reservedAt   DateTime     @default(now()) @map("reserved_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  conversation Conversation @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  turn         ConversationTurn @relation(fields: [sessionId, turnId], references: [sessionId, turnId], onDelete: Cascade, onUpdate: NoAction)
+  user         User         @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([sessionId, turnId])
+  @@map("conversation_translations")
 }
 
 // Khóa lease nội bộ thay cho advisory lock session-level. Không có khóa ngoại:

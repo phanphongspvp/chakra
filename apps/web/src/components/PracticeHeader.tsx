@@ -1,4 +1,5 @@
-import { topicById, type Conversation, type ConversationListItem } from '@companion/shared';
+import { topicById, type Conversation, type ConversationDifficulty, type ConversationListItem } from '@companion/shared';
+import { DifficultyControl } from './DifficultyControl';
 import { PlusIcon, RetryIcon } from './icons';
 import { SessionPicker } from './SessionPicker';
 import { useI18n } from '../i18n/useI18n';
@@ -35,12 +36,17 @@ type PracticeHeaderProps = {
   /** Buổi đã kết thúc thì chỉ xem, không gửi thêm. */
   ended: boolean;
   ending: boolean;
+  /** Mức độ khó đang dùng của buổi; chỉ đổi được khi buổi chưa kết thúc. */
+  difficulty: ConversationDifficulty;
+  /** Đang lưu mức mới: khóa cả ba lựa chọn cho tới khi API trả về. */
+  difficultySaving: boolean;
   /** Chưa có chủ đề hôm nay thì không tạo được buổi mới. */
   topicReady: boolean;
   onCreate: () => void;
   onReload: () => void;
   onOpenSession: (id: string) => void;
   onEnd: () => void;
+  onChangeDifficulty: (value: ConversationDifficulty) => void;
 };
 
 type ControlsProps = {
@@ -109,14 +115,29 @@ function MobileControls({
   );
 }
 
+type DifficultyAreaProps = {
+  conversation: Conversation | null;
+  ended: boolean;
+  difficulty: ConversationDifficulty;
+  saving: boolean;
+  busy: boolean;
+  pending: boolean;
+  onChange: (value: ConversationDifficulty) => void;
+};
+
+function DifficultyArea({ conversation, ended, difficulty, saving, busy, pending, onChange }: DifficultyAreaProps) {
+  if (!conversation || ended) return null;
+  return <DifficultyControl value={difficulty} disabled={saving || (busy && !pending)} onChange={onChange} />;
+}
+
 /**
  * Đầu màn luyện tập: dòng meta Buổi · ngày · trạng thái, tiêu đề chủ đề thật của buổi,
  * bộ chọn buổi và các nút tạo buổi, tải lại, kết thúc. Phần này không cuộn cùng hội thoại.
  * Ở chế độ nhận xét, đầu màn chỉ còn meta và tiêu đề màn nhận xét.
  */
 export function PracticeHeader({
-  sessions, conversation, status, mode, variant = 'mobile', busy, audioBusy, pending, recording, ended, ending, topicReady,
-  onCreate, onReload, onOpenSession, onEnd,
+  sessions, conversation, status, mode, variant = 'mobile', busy, audioBusy, pending, recording, ended, ending,
+  difficulty, difficultySaving, topicReady, onCreate, onReload, onOpenSession, onEnd, onChangeDifficulty,
 }: PracticeHeaderProps) {
   const { t, formatDay } = useI18n();
   const anyActionBusy = actionsBusy(busy, pending, recording, audioBusy, ending);
@@ -127,6 +148,10 @@ export function PracticeHeader({
     <h1 id="conversation-title" lang={conversation && !feedback ? 'en' : undefined}
       tabIndex={feedback ? -1 : undefined}>{title}</h1>
   );
+  // Cho đổi ngay cả khi đang gửi lượt: mức mới chỉ áp dụng cho lượt kế tiếp. Vẫn khóa khi
+  // đang tải/lưu hoặc buổi đã kết thúc để tránh ghi đè trạng thái vừa đọc.
+  const difficultyArea = <DifficultyArea conversation={conversation} ended={ended} difficulty={difficulty}
+    saving={difficultySaving} busy={busy} pending={pending} onChange={onChangeDifficulty} />;
   const controls = {
     disabled: anyActionBusy, topicReady, ended, hasConversation: conversation !== null,
     onCreate, onReload, onEnd,
@@ -141,15 +166,19 @@ export function PracticeHeader({
       {feedback && heading}
 
       {!feedback && variant === 'desktop' && (
-        <div className="practice-head-main">
-          {heading}
-          <DesktopControls {...controls} />
-        </div>
+        <>
+          <div className="practice-head-main">
+            {heading}
+            <DesktopControls {...controls} />
+          </div>
+          {difficultyArea}
+        </>
       )}
 
       {!feedback && variant !== 'desktop' && (
         <>
           {heading}
+          {difficultyArea}
           <MobileControls {...controls} sessions={sessions} conversation={conversation} number={number}
             onOpenSession={onOpenSession} />
         </>
