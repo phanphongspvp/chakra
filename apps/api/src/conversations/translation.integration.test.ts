@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { conversationSchema, conversationSummarySchema, translationResponseSchema, topicIds, turnSchema } from '@companion/shared';
+import { conversationSchema, conversationSummarySchema, translationResponseSchema, topicIds, sendTurnResponseSchema } from '@companion/shared';
 import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
@@ -40,7 +40,7 @@ describe('bản dịch câu AI trên PostgreSQL thật', () => {
   const send = async (id: string, input: string) => {
     const response = await app.inject({ method: 'POST', url: `/conversations/${id}/turns`, headers: headers(), payload: { turnId: randomUUID(), input } });
     expect(response.statusCode).toBe(200);
-    const turn = turnSchema.parse(response.json());
+    const turn = sendTurnResponseSchema.parse(response.json());
     if (turn.status !== 'replied') throw new Error(`Lượt phải có câu trả lời, nhận ${turn.status}.`);
     return turn;
   };

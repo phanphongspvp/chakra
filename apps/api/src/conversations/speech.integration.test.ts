@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { conversationSchema, conversationSummarySchema, topicIds, turnSchema } from '@companion/shared';
+import { conversationSchema, conversationSummarySchema, topicIds, sendTurnResponseSchema } from '@companion/shared';
 import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
@@ -68,7 +68,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
       headers: { origin, 'content-type': 'audio/webm', 'x-audio-seconds': '5', cookie: cookieA }, payload: webm(),
     });
     expect(response.statusCode).toBe(200);
-    return { turnId, turn: turnSchema.parse(response.json()) };
+    return { turnId, turn: sendTurnResponseSchema.parse(response.json()) };
   };
   const speak = (id: string, turnId: string, options: { cookie?: string; origin?: string } = {}) => app.inject({
     method: 'POST', url: `/conversations/${id}/turns/${turnId}/speech`,
@@ -213,7 +213,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     const failed = await speak(id, turnId);
     expect(failed.statusCode).toBe(502);
     // Câu trả lời văn bản không bị mất và không tạo lượt mới.
-    expect((await read(id)).turns).toEqual([turn]);
+    expect((await read(id)).turns).toEqual([{ turnId: turn.turnId, input: turn.input, status: turn.status, answer: turn.answer, translation: null }]);
     // Bị từ chối rõ ràng: lần sau được gọi lại.
     expect((await speak(id, turnId)).statusCode).toBe(200);
     expect(synthesize).toHaveBeenCalledTimes(2);
@@ -241,7 +241,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     const again = await speak(id, turnId);
     expect(again.statusCode).toBe(502);
     expect(synthesize).toHaveBeenCalledTimes(1);
-    expect((await read(id)).turns).toEqual([turn]);
+    expect((await read(id)).turns).toEqual([{ turnId: turn.turnId, input: turn.input, status: turn.status, answer: turn.answer, translation: null }]);
     expect(await readdir(speechDir)).toEqual([]);
   });
 
@@ -346,7 +346,7 @@ describe('giọng nói cho câu trả lời trên PostgreSQL thật', () => {
     // Đã xử lý nhưng không dùng được: có thể đã tính phí nên không gọi lại.
     expect((await speak(id, turnId)).statusCode).toBe(502);
     expect(synthesize).toHaveBeenCalledTimes(1);
-    expect((await read(id)).turns).toEqual([turn]);
+    expect((await read(id)).turns).toEqual([{ turnId: turn.turnId, input: turn.input, status: turn.status, answer: turn.answer, translation: null }]);
   });
 
   it('âm thanh không phải WAV là chưa xác định: không gọi lại', async () => {

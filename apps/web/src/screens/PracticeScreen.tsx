@@ -11,13 +11,20 @@ type PracticeScreenProps = {
   newSessionDurationMinutes: ConversationDurationMinutes;
   /** Người đang đăng nhập, dùng cho mốc đã chúc trên trình duyệt. */
   userId: string;
+  /** Tùy chọn tự điều chỉnh độ khó đã lưu của người dùng. */
+  autoDifficulty: boolean;
+  onAutoDifficultyChange: (value: boolean) => void;
 };
 
-export function PracticeScreen({ initialConversationId, initialSessionNumber, newSessionTopicId, newSessionDurationMinutes, userId }: PracticeScreenProps) {
+export function PracticeScreen({
+  initialConversationId, initialSessionNumber, newSessionTopicId, newSessionDurationMinutes, userId,
+  autoDifficulty, onAutoDifficultyChange,
+}: PracticeScreenProps) {
   return (
     <div className="screen practice-screen">
       <ConversationPanel initialConversationId={initialConversationId} initialSessionNumber={initialSessionNumber}
-        newSessionTopicId={newSessionTopicId} newSessionDurationMinutes={newSessionDurationMinutes} userId={userId} />
+        newSessionTopicId={newSessionTopicId} newSessionDurationMinutes={newSessionDurationMinutes} userId={userId}
+        autoDifficulty={autoDifficulty} onAutoDifficultyChange={onAutoDifficultyChange} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { conversationPageSchema, conversationSchema, conversationSummarySchema, topicIds, turnSchema } from '@companion/shared';
+import { conversationPageSchema, conversationSchema, conversationSummarySchema, topicIds, sendTurnResponseSchema } from '@companion/shared';
 import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
@@ -9,7 +9,7 @@ import { tokenHash } from '../auth/service.js';
 import { databaseUrl, openDatabase, type Database } from '../db/database.js';
 import { createAdminPool, migratePrisma } from '../test-database.js';
 import { llmConfig } from './llm.js';
-import { fakeConversationProvider } from './provider.js';
+import { fakeConversationProvider, ProviderError } from './provider.js';
 
 const base = new URL(databaseUrl(process.env.TEST_DATABASE_URL));
 if (!base.pathname.endsWith('_test')) throw new Error('TEST_DATABASE_URL phải có hậu tố _test.');
@@ -54,14 +54,20 @@ describe('độ khó buổi luyện trên PostgreSQL thật', () => {
     expect(response.statusCode).toBe(200);
     return conversationSummarySchema.parse(response.json());
   };
-  const send = async (id: string, input: string) => {
+  const send = async (id: string, input: string, turnId = randomUUID()) => {
     const response = await app.inject({
-      method: 'POST', url: `/conversations/${id}/turns`, headers: headers(), payload: { turnId: randomUUID(), input },
+      method: 'POST', url: `/conversations/${id}/turns`, headers: headers(), payload: { turnId, input },
     });
     expect(response.statusCode).toBe(200);
-    const turn = turnSchema.parse(response.json());
+    const turn = sendTurnResponseSchema.parse(response.json());
     if (turn.status !== 'replied') throw new Error(`Lượt phải có câu trả lời, nhận ${turn.status}.`);
     return turn;
+  };
+  const setAutoDifficulty = async (autoDifficulty: boolean) => {
+    const response = await app.inject({
+      method: 'PATCH', url: '/preferences', headers: headers(), payload: { autoDifficulty },
+    });
+    expect(response.statusCode).toBe(200);
   };
   const count = async (table: string) => {
     const result = await sql.query(`SELECT count(*)::int AS total FROM ${table}`);
@@ -93,6 +99,7 @@ describe('độ khó buổi luyện trên PostgreSQL thật', () => {
   beforeEach(async () => {
     await sql.query('DELETE FROM conversations');
     await sql.query('DELETE FROM llm_usage');
+    await sql.query('UPDATE users SET auto_difficulty = true');
     reply.mockReset().mockImplementation(fakeConversationProvider.reply);
     translate.mockReset().mockImplementation(fakeConversationProvider.translate);
     await openApp();
@@ -201,5 +208,96 @@ describe('độ khó buổi luyện trên PostgreSQL thật', () => {
     const detail = await read(id);
     expect(detail.turns.slice(0, 2).map((turn) => turn.answer)).toEqual([first.answer, second.answer]);
     expect(detail.difficulty).toBe('harder');
+  });
+
+  const long = 'I usually practice English with my friends after work because it is fun and useful for my job';
+
+  it('tự giảm độ khó sau ba lượt ngắn và chỉ lượt AI kế tiếp dùng mức mới', async () => {
+    const id = (await create()).id;
+    const hello = await send(id, 'Hello');
+    const yes = await send(id, 'Yes');
+    await send(id, 'No');
+    const usageBefore = await count('llm_usage');
+
+    const adjusted = await send(id, 'Ok');
+    expect(adjusted).toMatchObject({ status: 'replied', difficulty: 'easier', autoAdjustedFrom: 'standard' });
+    expect(reply.mock.calls.at(-1)![2]).toContain('Make it easier');
+    // Không gọi thêm LLM/TTS và không tăng hạn mức.
+    expect(reply).toHaveBeenCalledTimes(4);
+    expect(await count('llm_usage')).toBe(usageBefore + 1);
+    expect(await count('tts_usage')).toBe(0);
+
+    const detail = await read(id);
+    expect(detail.difficulty).toBe('easier');
+    expect(detail.turns.map((turn) => turn.input)).toEqual(['Hello', 'Yes', 'No', 'Ok']);
+    expect(detail.turns.slice(0, 2).map((turn) => turn.answer)).toEqual([hello.answer, yes.answer]);
+    const hold = await sql.query('SELECT auto_difficulty_hold_until FROM conversations WHERE id = $1', [id]);
+    expect(hold.rows[0]).toEqual({ auto_difficulty_hold_until: 7 });
+  });
+
+  it('tự tăng độ khó sau bốn lượt dài', async () => {
+    const id = (await create()).id;
+    for (let index = 0; index < 4; index++) await send(id, long);
+
+    const adjusted = await send(id, long);
+    expect(adjusted).toMatchObject({ difficulty: 'harder', autoAdjustedFrom: 'standard' });
+    expect(reply.mock.calls.at(-1)![2]).toContain('Make it a little harder');
+    expect((await read(id)).difficulty).toBe('harder');
+  });
+
+  it('tắt tự điều chỉnh thì giữ nguyên mức và không đặt khoảng tạm dừng', async () => {
+    const id = (await create()).id;
+    await setAutoDifficulty(false);
+    for (let index = 0; index < 4; index++) await send(id, long);
+
+    const last = await send(id, long);
+    expect(last).toMatchObject({ difficulty: 'standard', autoAdjustedFrom: null });
+    expect(reply.mock.calls.at(-1)![2]).not.toContain('Make it a little harder');
+    expect((await read(id)).difficulty).toBe('standard');
+    const hold = await sql.query('SELECT auto_difficulty_hold_until FROM conversations WHERE id = $1', [id]);
+    expect(hold.rows[0]).toEqual({ auto_difficulty_hold_until: null });
+  });
+
+  it('chọn thủ công tạm dừng tự điều chỉnh ba lượt', async () => {
+    const id = (await create()).id;
+    for (let index = 0; index < 3; index++) await send(id, long);
+
+    await setDifficulty(id, 'standard');
+    for (let index = 0; index < 3; index++) {
+      const held = await send(id, long);
+      expect(held).toMatchObject({ difficulty: 'standard', autoAdjustedFrom: null });
+    }
+
+    const released = await send(id, long);
+    expect(released).toMatchObject({ difficulty: 'harder', autoAdjustedFrom: 'standard' });
+  });
+
+  it('lượt lỗi được tính là tín hiệu quá khó', async () => {
+    const id = (await create()).id;
+    await send(id, 'Hello');
+    await send(id, 'Yes');
+    reply.mockRejectedValueOnce(new ProviderError('rejected'));
+    const failure = await app.inject({
+      method: 'POST', url: `/conversations/${id}/turns`, headers: headers(), payload: { turnId: randomUUID(), input: 'No' },
+    });
+    expect(failure.statusCode).toBe(200);
+    expect(sendTurnResponseSchema.parse(failure.json())).toMatchObject({ status: 'failed', autoAdjustedFrom: null });
+
+    const adjusted = await send(id, 'Ok');
+    expect(adjusted).toMatchObject({ difficulty: 'easier', autoAdjustedFrom: 'standard' });
+    expect(reply.mock.calls.at(-1)![2]).toContain('Make it easier');
+  });
+
+  it('gửi lặp cùng lượt không tự đổi lại và không gọi AI lần hai', async () => {
+    const id = (await create()).id;
+    await send(id, 'Hello');
+    await send(id, 'Yes');
+    await send(id, 'No');
+    const turnId = randomUUID();
+
+    expect((await send(id, 'Ok', turnId)).difficulty).toBe('easier');
+    const again = await send(id, 'Ok', turnId);
+    expect(again).toMatchObject({ turnId, difficulty: 'easier', autoAdjustedFrom: null });
+    expect(reply).toHaveBeenCalledTimes(4);
   });
 });

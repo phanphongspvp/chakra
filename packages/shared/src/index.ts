@@ -21,7 +21,17 @@ export const sessionResponseSchema = z.object({
     id: userIdSchema,
     username: usernameSchema,
     createdAt: z.iso.datetime(),
+    // Tùy chọn tự điều chỉnh độ khó (CHAKRA-131); mặc định bật cho phiên bản cũ.
+    autoDifficulty: z.boolean().default(true),
   }).strict(),
   expiresAt: z.iso.datetime(),
 }).strict();
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
+
+// Tùy chọn cấp người dùng (CHAKRA-131). `autoDifficulty` bật thì buổi luyện được tự
+// điều chỉnh độ khó; mặc định bật và người học tắt được bất cứ lúc nào.
+export const userPreferencesSchema = z.object({
+  autoDifficulty: z.boolean(),
+}).strict();
+export const updateUserPreferencesSchema = userPreferencesSchema;
+export type UserPreferences = z.infer<typeof userPreferencesSchema>;

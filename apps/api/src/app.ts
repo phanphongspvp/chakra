@@ -6,6 +6,7 @@ import { authConfig, type AuthConfig } from './auth/config.js';
 import { registerAuth } from './auth/routes.js';
 import { registerConversations } from './conversations/routes.js';
 import type { ConversationDeps } from './conversations/service.js';
+import { registerPreferences } from './preferences/routes.js';
 
 // Phụ thuộc nhà cung cấp nằm trong một đối tượng để thêm lớp mới (ví dụ TTS) không phải sửa mọi nơi gọi.
 export function buildApp(options: FastifyServerOptions = {}, database?: Database, config: AuthConfig = authConfig(), deps: ConversationDeps = {}) {
@@ -23,6 +24,7 @@ export function buildApp(options: FastifyServerOptions = {}, database?: Database
       maxAge: 600,
     });
     registerAuth(app, database, config);
+    registerPreferences(app, database);
     registerConversations(app, database, deps);
   }
 
