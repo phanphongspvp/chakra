@@ -89,12 +89,16 @@ Lệnh `read` chờ nhập mật khẩu và Enter mà không hiển thị ký t�
 
 Vô hiệu hóa tài khoản bằng `pnpm account:disable learner_a`. Dữ liệu người dùng được giữ lại; mọi phiên của tài khoản bị từ chối ở yêu cầu kế tiếp. Hiện chưa có lệnh khôi phục/đổi mật khẩu hay tự phục vụ qua email; không sửa trực tiếp hash để bỏ qua quy trình.
 
+Gán email nhắc học bằng `pnpm account:email learner_a learner@example.com`. Email do chủ hệ thống nhập, chỉ dùng cho nhắc học; người dùng không tự đổi hay xác minh email, và email không dùng để đăng nhập hay khôi phục mật khẩu.
+
 | API backend | Quyền và hành vi |
 | --- | --- |
 | `GET /health` | Công khai, kiểm tra API |
 | `POST /auth/login` | Công khai; JSON `{username, password}`, Origin đúng APP_ORIGIN; 5 lần/phút/IP; trả hồ sơ hiện tại và thời điểm phiên hết hạn |
 | `GET /auth/me` | Phiên hợp lệ; chỉ trả `user.id`, `user.username`, `user.createdAt` của chính mình và `expiresAt` |
 | `POST /auth/logout` | Phiên hợp lệ, Origin đúng và JSON `{}`; xóa phiên trên máy chủ, xóa cookie, HTTP 204 |
+| `GET/PATCH /reminders` | Phiên hợp lệ; PATCH cần Origin đúng và JSON; đọc/ghi tùy chọn nhắc email của chính mình |
+| `GET/POST /reminders/unsubscribe` | Công khai bằng token trong email; GET chỉ hiện xác nhận, POST mới tắt nhắc |
 
 Trên web thêm tiền tố `/api`. Mọi API còn lại mặc định yêu cầu đăng nhập; không có API đọc/danh sách/cập nhật người dùng khác. Không nhận `userId` từ client làm quyền truy cập. API trả 401 khi phiên thiếu/giả/hết hạn/thu hồi; lỗi đăng nhập không phân biệt tài khoản không tồn tại, sai mật khẩu hoặc bị vô hiệu hóa. API trả 403 khi POST thiếu/sai Origin; giới hạn thử trả 429 và `Retry-After`.
 
@@ -279,6 +283,14 @@ Kiểm thử i18n nằm ở `apps/web/src/i18n/i18n.test.tsx`, gồm mặc đị
 ## PWA cài được trên điện thoại (CHAKRA-39)
 
 Bản production có manifest, biểu tượng và service worker nên có thể **Thêm vào Màn hình chính** trên Chrome (Android) và Safari (iOS). Khi ngoại tuyến, ứng dụng mở khung giao diện từ cache và hiện băng thông báo; nút gửi/ghi âm bị khóa. AI, ghi âm và dữ liệu học tập vẫn cần mạng; service worker không cache `/api`, cookie, bản chép lời hay âm thanh. Bản mới được tải sẵn nhưng chỉ kích hoạt khi người dùng bấm **Tải lại**. Hướng dẫn cài, kiểm tra và giới hạn ở [runbook PWA](docs/runbooks/pwa-install.md).
+
+## Nhắc học qua email (CHAKRA-134)
+
+Nhắc học mặc định **tắt**. Chủ hệ thống gán email bằng `pnpm account:email`, sau đó người học tự bật trong **Hồ sơ** và chọn giờ nhận 08:00–20:00. Mỗi người nhận tối đa một email trong ngày địa phương, chỉ khi ngày đó chưa có buổi luyện; giờ yên tĩnh 21:00–08:00 và không gửi bù khi lỡ giờ. Email dùng câu chung, không chứa bản chép lời, ghi chú, chủ đề hay tiến bộ. Link hủy trong email dùng được khi không đăng nhập; nút hủy một-chạm hỗ trợ `List-Unsubscribe` và chỉ tắt đúng tài khoản.
+
+`GET/PATCH /reminders` trả `{ enabled, hour, timezone, email }` cho người đang đăng nhập; bật khi thiếu email trả 409 `email_missing`. Bộ gửi nằm ở `apps/api/src/reminders/`, chạy cron VPS mỗi 15 phút và dùng bảng `reminder_deliveries` để chống gửi trùng. Lỗi nhà cung cấp được ghi `failed` và không tự thử lại, nên có thể mất một lần nhắc nhưng không gửi hai lần.
+
+Phát triển dùng `EMAIL_PROVIDER=fake`, không gọi mạng. Production cần tài khoản Resend, xác thực tên miền con `notify.fanfong.cloud` (SPF/DKIM/DMARC), `RESEND_API_KEY` trong tệp cấu hình production và cron; các bước, giới hạn và cách kiểm tra ở [runbook email](docs/runbooks/email-reminders.md) và [ADR-012](docs/decisions/ADR-012-email-reminders.md). Chưa cấu hình Resend thì chưa gửi thật.
 
 ## Triển khai production (CHAKRA-12, CHAKRA-25, CHAKRA-59)
 
@@ -520,6 +532,7 @@ Repo đã hoàn thành **MVP theo blueprint 4.1–4.4** (mốc M1–M3) và đan
 **Chưa kiểm chứng hoặc còn giới hạn:**
 
 - STT/TTS/PWA mới kiểm chứng trên máy tính và trình duyệt mô phỏng điện thoại; chưa thử micro/giọng thật, Safari `audio/mp4` hoặc cài trên điện thoại thật.
+- Nhắc học qua email đã có mã và kiểm thử; chưa cấu hình Resend/DNS, chưa gửi email thật và chưa kiểm chứng vào inbox, DKIM/DMARC hoặc one-click trên Gmail/Outlook.
 - Supabase Free chưa có backup/PITR và chưa diễn tập khôi phục; chỉ dùng dữ liệu cá nhân với rủi ro đã chấp nhận.
 - Chưa có bằng chứng trong repo rằng monitor UptimeRobot và cảnh báo Telegram đã bật trên production; cần xác nhận trên VPS.
 - `pnpm check:ui` quét 5 màn hình và các trạng thái chính bằng fixture; vẫn phải kiểm tra tay focus, reduced motion, zoom 200%, i18n và chất lượng âm thanh thật.

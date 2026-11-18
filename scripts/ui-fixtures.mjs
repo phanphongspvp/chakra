@@ -177,7 +177,7 @@ function conversationDetail(id) {
  * `error` làm các endpoint dữ liệu màn hình trả 500; health và phiên vẫn hoạt động.
  * `uploading` trả `null` cho request tải bản ghi: không phản hồi để giữ trạng thái đang tải.
  */
-export function resolveFixture(method, rawUrl, scenario = 'default') {
+export function resolveFixture(method, rawUrl, scenario = 'default', body = null) {
   const url = new URL(rawUrl, 'http://fixture.local');
   const pathname = url.pathname;
   const verb = method.toUpperCase();
@@ -185,6 +185,25 @@ export function resolveFixture(method, rawUrl, scenario = 'default') {
   if (pathname === '/api/health') return json(200, { status: 'ok' });
   if (pathname === '/api/auth/me') {
     return scenario === 'login' ? json(401, { error: 'unauthenticated' }) : json(200, session);
+  }
+
+  if (pathname === '/api/reminders') {
+    const email = scenario === 'reminder-no-email' ? null : 'ban_hoc@example.com';
+    if (verb === 'GET') {
+      return json(200, {
+        enabled: scenario === 'reminder-enabled', hour: 19, timezone: 'Asia/Ho_Chi_Minh', email,
+      });
+    }
+    if (verb === 'PATCH') {
+      const input = body && typeof body === 'object' ? body : {};
+      return json(200, {
+        enabled: typeof input.enabled === 'boolean' ? input.enabled : false,
+        hour: typeof input.hour === 'number' ? input.hour : 19,
+        timezone: typeof input.timezone === 'string' ? input.timezone : 'Asia/Ho_Chi_Minh',
+        email,
+      });
+    }
+    return notFound();
   }
 
   const noteMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/note$/);

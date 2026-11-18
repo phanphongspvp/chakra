@@ -225,6 +225,39 @@ const SCENARIOS = [
       return failures;
     },
   },
+  {
+    id: 'reminder-settings',
+    label: 'Nhắc học qua email',
+    screens: ['profile'],
+    expect: { profile: '.reminder-settings' },
+    assert: async (page) => {
+      const failures = [];
+      const toggle = page.getByRole('checkbox', { name: 'Bật nhắc qua email' });
+      if (await toggle.isChecked()) failures.push('mặc định không tắt');
+      if (await page.getByLabel('Giờ nhận').inputValue() !== '19') failures.push('giờ mặc định không phải 19');
+      if (await page.getByLabel('Giờ nhận').locator('option').count() !== 13) failures.push('không đủ 13 lựa chọn giờ');
+      await toggle.click();
+      await page.locator('.reminder-toggle input:checked').waitFor({ timeout: 3000 }).catch(() => undefined);
+      if (!(await toggle.isChecked())) failures.push('không bật được nhắc học');
+      return failures;
+    },
+  },
+  {
+    id: 'reminder-no-email',
+    label: 'Chưa có email nhắc học',
+    screens: ['profile'],
+    expect: { profile: '.reminder-no-email' },
+    assert: async (page) => {
+      const failures = [];
+      if (!(await page.locator('.reminder-no-email').innerText()).includes('Chưa có email nhắc học')) {
+        failures.push('thiếu hướng dẫn liên hệ chủ hệ thống');
+      }
+      if (await page.getByRole('checkbox', { name: 'Bật nhắc qua email' }).count() !== 0) {
+        failures.push('vẫn hiện công tắc khi tài khoản chưa có email');
+      }
+      return failures;
+    },
+  },
 ];
 
 function run(command, args) {
@@ -314,7 +347,11 @@ async function installRoutes(page, scenario) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname.startsWith('/api/')) {
-      const fixture = resolveFixture(request.method(), request.url(), scenario);
+      let body = null;
+      try { body = request.postDataJSON(); } catch {
+        // Request không có JSON body; fixture chỉ cần body cho PATCH tùy chọn nhắc học.
+      }
+      const fixture = resolveFixture(request.method(), request.url(), scenario, body);
       // `null` = fixture cố ý không phản hồi để giữ trạng thái đang tải.
       if (!fixture) return;
       await route.fulfill({

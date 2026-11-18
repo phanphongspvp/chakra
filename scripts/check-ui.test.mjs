@@ -3,7 +3,7 @@ import { test } from 'node:test';
 // `pnpm test` biên dịch @companion/shared trước khi chạy tệp này; fixture phải khớp schema đã xuất bản.
 import {
   conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema, dailyTopicResponseSchema,
-  healthResponseSchema, practiceProgressSchema, sessionResponseSchema,
+  healthResponseSchema, practiceProgressSchema, reminderSettingsSchema, sessionResponseSchema,
 } from '../packages/shared/dist/index.js';
 import { fixtureIds, resolveFixture } from './ui-fixtures.mjs';
 
@@ -119,4 +119,25 @@ test('đổi chủ đề trả tóm tắt buổi hợp lệ cho kịch bản gia
   assert.equal(summary.id, fixtureIds.active);
   assert.equal(summary.topic, 'travel-plans');
   assert.equal(summary.topicTitle, 'Travel plans');
+});
+
+test('tùy chọn nhắc học khớp schema và mặc định tắt', () => {
+  const settings = parsed(reminderSettingsSchema, get('/api/reminders').body, 'nhắc học');
+  assert.deepEqual(settings, {
+    enabled: false, hour: 19, timezone: 'Asia/Ho_Chi_Minh', email: 'ban_hoc@example.com',
+  });
+
+  const changed = resolveFixture('PATCH', '/api/reminders', 'default', {
+    enabled: true, hour: 20, timezone: 'Asia/Ho_Chi_Minh',
+  });
+  assert.equal(changed.status, 200);
+  const parsedChanged = parsed(reminderSettingsSchema, changed.body, 'bật nhắc học');
+  assert.equal(parsedChanged.enabled, true);
+  assert.equal(parsedChanged.hour, 20);
+
+  const missing = parsed(reminderSettingsSchema, get('/api/reminders', 'reminder-no-email').body, 'chưa có email');
+  assert.equal(missing.email, null);
+  assert.equal(missing.enabled, false);
+
+  assert.equal(resolveFixture('GET', '/api/reminders', 'reminder-enabled').body.enabled, true);
 });

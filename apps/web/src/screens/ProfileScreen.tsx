@@ -2,6 +2,7 @@ import type { SessionController } from '../hooks/useSession';
 import { useApiHealth, type ApiState } from '../hooks/useApiHealth';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
+import { ReminderSettings } from '../components/ReminderSettings';
 
 const statusLabels: Record<ApiState, TranslationKey> = {
   loading: 'api.loading',
@@ -63,6 +64,8 @@ export function ProfileScreen({ session }: ProfileScreenProps) {
       {session.message && <p className="form-alert" role="alert">{session.message}</p>}
 
       <ApiStatus />
+
+      <ReminderSettings />
 
       <section className="profile-section" aria-labelledby="privacy-title">
         <h2 id="privacy-title" className="profile-section-title">{t('profile.privacyTitle')}</h2>
