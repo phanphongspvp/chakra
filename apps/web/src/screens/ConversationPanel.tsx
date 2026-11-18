@@ -14,7 +14,7 @@ import { PracticeOfflineBanner } from '../components/PracticeStates';
 import { PracticeTimerArea } from '../components/PracticeTimer';
 import { useIsDesktopLayout } from '../hooks/useIsDesktopLayout';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { useConversationDifficulty } from '../hooks/useConversationDifficulty';
+import { useConversationSettings } from '../hooks/useConversationSettings';
 import { useAutoDifficultyPreference } from '../hooks/useAutoDifficultyPreference';
 import { useAutoDifficultyNotice } from '../hooks/useAutoDifficultyNotice';
 import { practiceTimerState, usePracticeTimer } from '../hooks/usePracticeTimer';
@@ -157,7 +157,7 @@ export function ConversationPanel({
   const inFlight = useRef(false);
   const speech = useSpeechPlayback(conversation?.id ?? null);
   const translations = useTurnTranslations(conversation);
-  const difficulty = useConversationDifficulty({
+  const { difficulty, topic } = useConversationSettings({
     conversation, signal: controller.current?.signal ?? null,
     setConversation, setSessions, setPending, setInput, setMessageKey,
   });
@@ -506,7 +506,7 @@ export function ConversationPanel({
       difficulty={difficulty.value} difficultySaving={difficulty.saving}
       autoAdjust={autoDifficultyPreference.enabled} autoAdjustSaving={autoDifficultyPreference.saving} onAutoAdjustChange={autoDifficultyPreference.change}
       autoAdjusted={autoNotice.autoAdjusted} onUndoAutoDifficulty={autoNotice.undoAutoAdjust}
-      onChangeDifficulty={difficulty.change}
+      onChangeDifficulty={difficulty.change} topicSaving={topic.saving} onChangeTopic={topic.change}
       onCreate={createNew} onReload={reload} onOpenSession={openSession} onEnd={() => setConfirmEnd(true)} />
   );
   const body = (

@@ -1,5 +1,6 @@
 import { topicById, type Conversation, type ConversationDifficulty, type ConversationListItem } from '@companion/shared';
 import { DifficultyControl, type AutoDifficultyChange } from './DifficultyControl';
+import { TopicChangeControl } from './TopicChangeControl';
 import { PlusIcon, RetryIcon } from './icons';
 import { SessionPicker } from './SessionPicker';
 import { useI18n } from '../i18n/useI18n';
@@ -54,6 +55,9 @@ type PracticeHeaderProps = {
   onOpenSession: (id: string) => void;
   onEnd: () => void;
   onChangeDifficulty: (value: ConversationDifficulty) => void;
+  /** Đang lưu chủ đề mới: khóa nút đổi chủ đề cho tới khi API trả về. */
+  topicSaving: boolean;
+  onChangeTopic: (topicId: string) => void;
 };
 
 type ControlsProps = {
@@ -122,7 +126,7 @@ function MobileControls({
   );
 }
 
-type DifficultyAreaProps = {
+type SettingsAreaProps = {
   conversation: Conversation | null;
   ended: boolean;
   difficulty: ConversationDifficulty;
@@ -135,17 +139,24 @@ type DifficultyAreaProps = {
   onAutoAdjustChange: (value: boolean) => void;
   autoAdjusted: AutoDifficultyChange | null;
   onUndoAutoDifficulty: () => void;
+  topicSaving: boolean;
+  onChangeTopic: (topicId: string) => void;
 };
 
-function DifficultyArea({
+function SettingsArea({
   conversation, ended, difficulty, saving, busy, pending, onChange,
   autoAdjust, autoAdjustSaving, onAutoAdjustChange, autoAdjusted, onUndoAutoDifficulty,
-}: DifficultyAreaProps) {
+  topicSaving, onChangeTopic,
+}: SettingsAreaProps) {
   if (!conversation || ended) return null;
   return (
-    <DifficultyControl value={difficulty} disabled={saving || (busy && !pending)} onChange={onChange}
-      autoAdjust={autoAdjust} autoAdjustSaving={autoAdjustSaving} onAutoAdjustChange={onAutoAdjustChange}
-      autoAdjusted={autoAdjusted} undoing={saving} onUndo={onUndoAutoDifficulty} />
+    <>
+      <DifficultyControl value={difficulty} disabled={saving || (busy && !pending)} onChange={onChange}
+        autoAdjust={autoAdjust} autoAdjustSaving={autoAdjustSaving} onAutoAdjustChange={onAutoAdjustChange}
+        autoAdjusted={autoAdjusted} undoing={saving} onUndo={onUndoAutoDifficulty} />
+      <TopicChangeControl key={conversation.id} currentTopic={conversation.topic} disabled={saving || (busy && !pending)}
+        saving={topicSaving} onChange={onChangeTopic} />
+    </>
   );
 }
 
@@ -157,7 +168,7 @@ function DifficultyArea({
 export function PracticeHeader({
   sessions, conversation, status, mode, variant = 'mobile', busy, audioBusy, pending, recording, ended, ending,
   difficulty, difficultySaving, autoAdjust, autoAdjustSaving, onAutoAdjustChange, autoAdjusted, onUndoAutoDifficulty,
-  topicReady, onCreate, onReload, onOpenSession, onEnd, onChangeDifficulty,
+  topicReady, onCreate, onReload, onOpenSession, onEnd, onChangeDifficulty, topicSaving, onChangeTopic,
 }: PracticeHeaderProps) {
   const { t, formatDay } = useI18n();
   const anyActionBusy = actionsBusy(busy, pending, recording, audioBusy, ending);
@@ -170,10 +181,11 @@ export function PracticeHeader({
   );
   // Cho đổi ngay cả khi đang gửi lượt: mức mới chỉ áp dụng cho lượt kế tiếp. Vẫn khóa khi
   // đang tải/lưu hoặc buổi đã kết thúc để tránh ghi đè trạng thái vừa đọc.
-  const difficultyArea = <DifficultyArea conversation={conversation} ended={ended} difficulty={difficulty}
+  const settingsArea = <SettingsArea conversation={conversation} ended={ended} difficulty={difficulty}
     saving={difficultySaving} busy={busy} pending={pending} onChange={onChangeDifficulty}
     autoAdjust={autoAdjust} autoAdjustSaving={autoAdjustSaving} onAutoAdjustChange={onAutoAdjustChange}
-    autoAdjusted={autoAdjusted} onUndoAutoDifficulty={onUndoAutoDifficulty} />;
+    autoAdjusted={autoAdjusted} onUndoAutoDifficulty={onUndoAutoDifficulty}
+    topicSaving={topicSaving} onChangeTopic={onChangeTopic} />;
   const controls = {
     disabled: anyActionBusy, topicReady, ended, hasConversation: conversation !== null,
     onCreate, onReload, onEnd,
@@ -193,14 +205,14 @@ export function PracticeHeader({
             {heading}
             <DesktopControls {...controls} />
           </div>
-          {difficultyArea}
+          {settingsArea}
         </>
       )}
 
       {!feedback && variant !== 'desktop' && (
         <>
           {heading}
-          {difficultyArea}
+          {settingsArea}
           <MobileControls {...controls} sessions={sessions} conversation={conversation} number={number}
             onOpenSession={onOpenSession} />
         </>

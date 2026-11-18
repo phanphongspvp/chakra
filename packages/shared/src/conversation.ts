@@ -25,6 +25,8 @@ export const conversationDifficulties = ['easier', 'standard', 'harder'] as cons
 export const defaultConversationDifficulty = 'standard';
 export const conversationDifficultySchema = z.enum(conversationDifficulties);
 export const setConversationDifficultySchema = z.object({ difficulty: conversationDifficultySchema }).strict();
+// Đổi chủ đề của buổi đang mở (CHAKRA-133): chỉ nhận mã trong danh sách tĩnh hiện tại.
+export const setConversationTopicSchema = z.object({ topicId: topicIdSchema }).strict();
 // Body JSON rỗng của các lệnh POST không mang dữ liệu (ví dụ yêu cầu tạo giọng nói).
 export const emptyJsonBodySchema = z.object({}).strict();
 // Ba định dạng MediaRecorder tạo ra trên Chrome/Edge, Firefox và Safari. Backend chỉ nhận đúng các giá trị này.

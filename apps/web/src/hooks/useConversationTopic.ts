@@ -1,9 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
-import {
-  defaultConversationDifficulty, type Conversation, type ConversationDifficulty, type ConversationListItem, type SendTurn,
-} from '@companion/shared';
+import type { Conversation, ConversationListItem, SendTurn } from '@companion/shared';
 import type { TranslationKey } from '../i18n/dictionary';
-import { ConversationRequestError, setConversationDifficulty } from '../lib/conversations';
+import { ConversationRequestError, setConversationTopic } from '../lib/conversations';
 import { isOnline } from '../lib/network';
 
 type ConversationSession = ConversationListItem & { number: number };
@@ -19,38 +17,39 @@ type Args = {
 };
 
 /**
- * Đổi độ khó của buổi đang mở (blueprint 3.3). Chỉ cập nhật một cột ở server nên không tạo lượt,
- * không sửa bản chép lời và không gọi LLM/TTS; mức mới áp dụng cho lượt AI kế tiếp.
+ * Đổi chủ đề của buổi đang mở (CHAKRA-133). Chỉ cập nhật hai cột ở server nên không tạo lượt,
+ * không sửa bản chép lời/ghi chú và không gọi LLM/TTS; chủ đề mới áp dụng cho lượt AI kế tiếp.
  */
-export function useConversationDifficulty({
+export function useConversationTopic({
   conversation, signal, setConversation, setSessions, setPending, setInput, setMessageKey,
 }: Args) {
   const [saving, setSaving] = useState(false);
 
-  function change(next: ConversationDifficulty) {
-    if (!conversation || conversation.endedAt || conversation.difficulty === next || saving || !signal) return;
+  function change(next: string) {
+    if (!conversation || conversation.endedAt || conversation.topic === next || saving || !signal) return;
     const sessionId = conversation.id;
     setSaving(true);
     setMessageKey(null);
-    void setConversationDifficulty(sessionId, next, signal).then((saved) => {
+    void setConversationTopic(sessionId, next, signal).then((saved) => {
       if (signal.aborted) return;
-      setConversation((current) => current && current.id === sessionId ? { ...current, difficulty: saved.difficulty } : current);
-      setSessions((current) => current.map((item) => item.id === sessionId ? { ...item, difficulty: saved.difficulty } : item));
+      setConversation((current) => current && current.id === sessionId
+        ? { ...current, topic: saved.topic, topicTitle: saved.topicTitle }
+        : current);
+      setSessions((current) => current.map((item) => item.id === sessionId
+        ? { ...item, topic: saved.topic, topicTitle: saved.topicTitle }
+        : item));
     }).catch((error: unknown) => {
       if (signal.aborted) return;
       if (error instanceof ConversationRequestError && error.status === 401) {
         setConversation(null); setSessions([]); setPending(null); setInput('');
         setMessageKey('auth.sessionExpired');
       } else if (error instanceof ConversationRequestError && error.status === 409) {
-        setMessageKey('practice.difficultyEnded');
+        setMessageKey('practice.topicChangeEnded');
       } else {
-        setMessageKey(isOnline() ? 'practice.difficultySaveFailed' : 'practice.offline');
+        setMessageKey(isOnline() ? 'practice.topicChangeSaveFailed' : 'practice.offline');
       }
     }).finally(() => { setSaving(false); });
   }
 
-  return {
-    saving, change,
-    value: conversation?.difficulty ?? defaultConversationDifficulty,
-  };
+  return { saving, change };
 }

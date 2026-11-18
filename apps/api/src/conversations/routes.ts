@@ -1,6 +1,6 @@
 import {
   audioMimeTypes, conversationIdSchema, conversationListQuerySchema, createConversationSchema, emptyJsonBodySchema,
-  saveConversationNoteSchema, sendTurnSchema, setConversationDifficultySchema, turnIdSchema,
+  saveConversationNoteSchema, sendTurnSchema, setConversationDifficultySchema, setConversationTopicSchema, turnIdSchema,
 } from '@companion/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../db/database.js';
@@ -41,6 +41,13 @@ export function registerConversations(app: FastifyInstance, database: Database, 
       const body = setConversationDifficultySchema.safeParse(request.body);
       if (!id.success || !body.success) return reply.code(400).send({ message: 'Độ khó không hợp lệ.' });
       return service.setDifficulty(request.authenticatedSession!.user.id, id.data, body.data.difficulty);
+    });
+    // Đổi chủ đề của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
+    app.patch<{ Params: { sessionId: string } }>('/conversations/:sessionId/topic', { bodyLimit: 256 }, async (request, reply) => {
+      const id = conversationIdSchema.safeParse(request.params.sessionId);
+      const body = setConversationTopicSchema.safeParse(request.body);
+      if (!id.success || !body.success) return reply.code(400).send({ message: 'Chủ đề không hợp lệ.' });
+      return service.setTopic(request.authenticatedSession!.user.id, id.data, body.data.topicId);
     });
     // Một ghi chú cho mỗi buổi: PUT tạo mới hoặc cập nhật, DELETE xóa nhưng giữ buổi.
     app.put<{ Params: { sessionId: string } }>('/conversations/:sessionId/note', { bodyLimit: 16384 }, async (request, reply) => {

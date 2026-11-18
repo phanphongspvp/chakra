@@ -194,6 +194,12 @@ export function resolveFixture(method, rawUrl, scenario = 'default') {
     return notFound();
   }
 
+  // Kịch bản đổi chủ đề (CHAKRA-133): tổng quát hóa bằng một chủ đề cố định, không đọc body.
+  const topicMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/topic$/);
+  if (verb === 'PATCH' && topicMatch) {
+    return json(200, { ...summaries.active, topic: 'travel-plans', topicTitle: 'Travel plans' });
+  }
+
   if (scenario === 'error' && (errorPaths.has(pathname) || pathname.startsWith('/api/conversations/'))) {
     return serverError();
   }
