@@ -1,5 +1,5 @@
 import { topicById, type Conversation, type ConversationDifficulty, type ConversationListItem } from '@companion/shared';
-import { DifficultyControl } from './DifficultyControl';
+import { DifficultyControl, type AutoDifficultyChange } from './DifficultyControl';
 import { PlusIcon, RetryIcon } from './icons';
 import { SessionPicker } from './SessionPicker';
 import { useI18n } from '../i18n/useI18n';
@@ -40,6 +40,13 @@ type PracticeHeaderProps = {
   difficulty: ConversationDifficulty;
   /** Đang lưu mức mới: khóa cả ba lựa chọn cho tới khi API trả về. */
   difficultySaving: boolean;
+  /** Tùy chọn cấp người dùng cho tự điều chỉnh độ khó. */
+  autoAdjust: boolean;
+  autoAdjustSaving: boolean;
+  onAutoAdjustChange: (value: boolean) => void;
+  /** Lần tự đổi gần nhất để hiện thông báo và nút hoàn tác. */
+  autoAdjusted: AutoDifficultyChange | null;
+  onUndoAutoDifficulty: () => void;
   /** Chưa có chủ đề hôm nay thì không tạo được buổi mới. */
   topicReady: boolean;
   onCreate: () => void;
@@ -123,11 +130,23 @@ type DifficultyAreaProps = {
   busy: boolean;
   pending: boolean;
   onChange: (value: ConversationDifficulty) => void;
+  autoAdjust: boolean;
+  autoAdjustSaving: boolean;
+  onAutoAdjustChange: (value: boolean) => void;
+  autoAdjusted: AutoDifficultyChange | null;
+  onUndoAutoDifficulty: () => void;
 };
 
-function DifficultyArea({ conversation, ended, difficulty, saving, busy, pending, onChange }: DifficultyAreaProps) {
+function DifficultyArea({
+  conversation, ended, difficulty, saving, busy, pending, onChange,
+  autoAdjust, autoAdjustSaving, onAutoAdjustChange, autoAdjusted, onUndoAutoDifficulty,
+}: DifficultyAreaProps) {
   if (!conversation || ended) return null;
-  return <DifficultyControl value={difficulty} disabled={saving || (busy && !pending)} onChange={onChange} />;
+  return (
+    <DifficultyControl value={difficulty} disabled={saving || (busy && !pending)} onChange={onChange}
+      autoAdjust={autoAdjust} autoAdjustSaving={autoAdjustSaving} onAutoAdjustChange={onAutoAdjustChange}
+      autoAdjusted={autoAdjusted} undoing={saving} onUndo={onUndoAutoDifficulty} />
+  );
 }
 
 /**
@@ -137,7 +156,8 @@ function DifficultyArea({ conversation, ended, difficulty, saving, busy, pending
  */
 export function PracticeHeader({
   sessions, conversation, status, mode, variant = 'mobile', busy, audioBusy, pending, recording, ended, ending,
-  difficulty, difficultySaving, topicReady, onCreate, onReload, onOpenSession, onEnd, onChangeDifficulty,
+  difficulty, difficultySaving, autoAdjust, autoAdjustSaving, onAutoAdjustChange, autoAdjusted, onUndoAutoDifficulty,
+  topicReady, onCreate, onReload, onOpenSession, onEnd, onChangeDifficulty,
 }: PracticeHeaderProps) {
   const { t, formatDay } = useI18n();
   const anyActionBusy = actionsBusy(busy, pending, recording, audioBusy, ending);
@@ -151,7 +171,9 @@ export function PracticeHeader({
   // Cho đổi ngay cả khi đang gửi lượt: mức mới chỉ áp dụng cho lượt kế tiếp. Vẫn khóa khi
   // đang tải/lưu hoặc buổi đã kết thúc để tránh ghi đè trạng thái vừa đọc.
   const difficultyArea = <DifficultyArea conversation={conversation} ended={ended} difficulty={difficulty}
-    saving={difficultySaving} busy={busy} pending={pending} onChange={onChangeDifficulty} />;
+    saving={difficultySaving} busy={busy} pending={pending} onChange={onChangeDifficulty}
+    autoAdjust={autoAdjust} autoAdjustSaving={autoAdjustSaving} onAutoAdjustChange={onAutoAdjustChange}
+    autoAdjusted={autoAdjusted} onUndoAutoDifficulty={onUndoAutoDifficulty} />;
   const controls = {
     disabled: anyActionBusy, topicReady, ended, hasConversation: conversation !== null,
     onCreate, onReload, onEnd,

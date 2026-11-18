@@ -13,6 +13,8 @@ export type SessionController = {
   logoutFailed: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Cập nhật tùy chọn đã lưu thành công để các màn hình khác thấy ngay, không gọi API lại. */
+  setAutoDifficulty: (value: boolean) => void;
 };
 
 /**
@@ -141,5 +143,8 @@ export function useSession(): SessionController {
     logoutFailed,
     login,
     logout,
+    setAutoDifficulty(value: boolean) {
+      setSession((current) => current ? { ...current, user: { ...current.user, autoDifficulty: value } } : current);
+    },
   };
 }

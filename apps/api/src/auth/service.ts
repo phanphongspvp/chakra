@@ -19,13 +19,16 @@ export function authService(database: Database) {
           select: {
             userId: true,
             username: true,
-            user: { select: { createdAt: true } },
+            user: { select: { createdAt: true, autoDifficulty: true } },
           },
         },
       },
     });
     return row ? {
-      user: { id: row.account.userId, username: row.account.username, createdAt: row.account.user.createdAt.toISOString() },
+      user: {
+        id: row.account.userId, username: row.account.username,
+        createdAt: row.account.user.createdAt.toISOString(), autoDifficulty: row.account.user.autoDifficulty,
+      },
       expiresAt: row.expiresAt.toISOString(),
     } : null;
   }

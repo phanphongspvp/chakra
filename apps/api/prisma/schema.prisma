@@ -13,6 +13,8 @@ model User {
   id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
+  // Bật tự điều chỉnh độ khó trong buổi luyện (CHAKRA-131); người học tắt được.
+  autoDifficulty      Boolean               @default(true) @map("auto_difficulty")
   account             UserAccount?
   conversations       Conversation[]
   llmUsage            LlmUsage[]
@@ -56,6 +58,8 @@ model Conversation {
   durationMinutes     Int?                  @map("duration_minutes")
   // Mức độ khó người học tự chọn (easier/standard/harder); NULL cho buổi cũ và được coi là standard.
   difficulty          String?
+  // Số lượt đã lưu tối thiểu trước khi được tự đổi độ khó tiếp (CHAKRA-131); NULL là không tạm dừng.
+  autoDifficultyHoldUntil Int?              @map("auto_difficulty_hold_until")
   user                User                  @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   turns               ConversationTurn[]
   feedback            ConversationFeedback?

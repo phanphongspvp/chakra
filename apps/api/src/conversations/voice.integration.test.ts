@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { conversationSchema, conversationSummarySchema, topicIds, turnSchema } from '@companion/shared';
+import { conversationSchema, conversationSummarySchema, topicIds, sendTurnResponseSchema } from '@companion/shared';
 import { buildApp } from '../app.js';
 import { authConfig } from '../auth/config.js';
 import { provisionAccount } from '../auth/accounts.js';
@@ -126,14 +126,14 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     const response = await upload(id);
     expect(response.statusCode).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
-    const turn = turnSchema.parse(response.json());
+    const turn = sendTurnResponseSchema.parse(response.json());
     expect(turn).toMatchObject({ status: 'replied', input: transcript });
     expect(turn.answer).toBeTruthy();
     expect(sttTranscribe).toHaveBeenCalledTimes(1);
     // Nhà cung cấp nhận đường dẫn file tạm, không nhận Buffer trong bộ nhớ.
     expect(sttTranscribe.mock.calls[0]![0]).toMatch(new RegExp(`^${tempDir}/`));
     expect(reply).toHaveBeenCalledTimes(1);
-    expect((await read(id)).turns).toEqual([turn]);
+    expect((await read(id)).turns).toEqual([{ turnId: turn.turnId, input: turn.input, status: turn.status, answer: turn.answer, translation: null }]);
     expect(await readdir(tempDir)).toEqual([]);
     // Nội dung học tập, âm thanh và cookie không được ghi log.
     expect(logs).not.toContain(transcript);
@@ -193,7 +193,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     reply.mockRejectedValueOnce(new ProviderError('rejected'));
     const response = await upload(id, { turnId });
     expect(response.statusCode).toBe(200);
-    expect(turnSchema.parse(response.json())).toMatchObject({ status: 'failed', input: transcript, answer: null });
+    expect(sendTurnResponseSchema.parse(response.json())).toMatchObject({ status: 'failed', input: transcript, answer: null });
     expect(sttTranscribe).toHaveBeenCalledTimes(1);
     expect((await read(id)).turns[0]!.input).toBe(transcript);
 
@@ -318,7 +318,7 @@ describe('lượt ghi âm trên PostgreSQL thật', () => {
     expect((await read(id)).turns[0]!.status).toBe('transcribed');
     const response = await upload(id, { turnId });
     expect(response.statusCode).toBe(200);
-    expect(turnSchema.parse(response.json())).toMatchObject({ status: 'replied', input: transcript });
+    expect(sendTurnResponseSchema.parse(response.json())).toMatchObject({ status: 'replied', input: transcript });
     expect(sttTranscribe).not.toHaveBeenCalled();
     expect(reply).toHaveBeenCalledTimes(1);
   });

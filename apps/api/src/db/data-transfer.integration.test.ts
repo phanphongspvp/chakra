@@ -128,7 +128,8 @@ describe('dữ liệu legacy chép sang database Prisma giữ số dòng, khóa 
     } finally {
       await admin?.end();
     }
-  });
+    // Bộ tích hợp chạy song song tạo/xóa nhiều database; dọn ba database có thể vượt mốc 10 giây mặc định.
+  }, 30000);
 
   it('chép dữ liệu giữ nguyên số dòng, khóa và ràng buộc', async () => {
     for (const table of tables) await copyTable(source, target, table);

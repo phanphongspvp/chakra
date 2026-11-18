@@ -1955,6 +1955,53 @@ select[aria-invalid='true']:focus-visible {
   font-size: var(--text-caption);
 }
 
+.practice-auto-difficulty {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.practice-auto-difficulty input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--color-on-surface);
+}
+
+.practice-auto-difficulty-hint {
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.practice-auto-difficulty-notice {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.practice-auto-difficulty-undo {
+  min-height: 24px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.practice-auto-difficulty-undo:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .session-picker {
   position: relative;
   min-width: 0;

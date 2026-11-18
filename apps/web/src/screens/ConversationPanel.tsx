@@ -15,6 +15,8 @@ import { PracticeTimerArea } from '../components/PracticeTimer';
 import { useIsDesktopLayout } from '../hooks/useIsDesktopLayout';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useConversationDifficulty } from '../hooks/useConversationDifficulty';
+import { useAutoDifficultyPreference } from '../hooks/useAutoDifficultyPreference';
+import { useAutoDifficultyNotice } from '../hooks/useAutoDifficultyNotice';
 import { practiceTimerState, usePracticeTimer } from '../hooks/usePracticeTimer';
 import { useSpeechPlayback } from '../hooks/useSpeechPlayback';
 import { useTurnTranslations } from '../hooks/useTurnTranslations';
@@ -47,16 +49,6 @@ const AUDIO_RESULTS: Record<string, TranslationKey | null> = {
   unknown: 'conversationError.audioUnknown',
   transcribed: 'conversationError.transcribed',
 };
-
-/** Thêm lượt trả về vào đúng buổi đang mở; buổi khác thì giữ nguyên. */
-function withTurn(current: Conversation | null, sessionId: string, result: Turn): Conversation | null {
-  if (!current || current.id !== sessionId) return current;
-  const exists = current.turns.some((item) => item.turnId === result.turnId);
-  return {
-    ...current,
-    turns: exists ? current.turns.map((item) => item.turnId === result.turnId ? result : item) : [...current.turns, result],
-  };
-}
 
 /**
  * Lượt `failed` đã lưu thì gửi lại đúng `turnId` cũ: API trả kết quả đã lưu hoặc gọi lại LLM
@@ -114,13 +106,16 @@ type ConversationPanelProps = {
   newSessionDurationMinutes?: ConversationDurationMinutes;
   /** Người đang đăng nhập, dùng để lưu mốc đã chúc trên trình duyệt; bỏ trống thì không chúc. */
   userId?: string | undefined;
+  /** Tùy chọn tự điều chỉnh độ khó đã lưu; bỏ trống thì bật như mặc định của backend. */
+  autoDifficulty?: boolean;
+  onAutoDifficultyChange?: (value: boolean) => void;
 };
 
 type SessionOption = ConversationListItem & { number: number };
 
 export function ConversationPanel({
   initialConversationId = null, initialSessionNumber = null, newSessionTopicId, userId,
-  newSessionDurationMinutes = defaultConversationDurationMinutes,
+  newSessionDurationMinutes = defaultConversationDurationMinutes, autoDifficulty, onAutoDifficultyChange,
 }: ConversationPanelProps) {
   const { t } = useI18n();
   const desktop = useIsDesktopLayout();
@@ -166,6 +161,8 @@ export function ConversationPanel({
     conversation, signal: controller.current?.signal ?? null,
     setConversation, setSessions, setPending, setInput, setMessageKey,
   });
+  const autoDifficultyPreference = useAutoDifficultyPreference({ initial: autoDifficulty, onSaved: (value) => onAutoDifficultyChange?.(value), setMessageKey });
+  const autoNotice = useAutoDifficultyNotice({ setConversation, setSessions, undo: difficulty.change });
   const view = viewState(conversation, ending, feedbackError, showTranscript);
   // Buổi đã kết thúc thì chỉ xem; buổi đang mở hiện đồng hồ theo mốc đã lưu trên server.
   const timerState = practiceTimerState(conversation, view.locked);
@@ -298,14 +295,14 @@ export function ConversationPanel({
       if (!signal.aborted) {
         setSessions([{ ...created, turnCount: 0, feedbackStatus: null, number: sessionTotal + 1 }, ...sessions]); setSessionTotal((value) => value + 1); setConversation({ ...created, turns: [], feedback: null, note: null }); setInput('');
         setPending(null); setSendError(null); setPendingAudio(null); setAudioError(null); setMicError(null);
-        setShowTranscript(false); setConfirmEnd(false); setFeedbackError(null);
+        setShowTranscript(false); setConfirmEnd(false); setFeedbackError(null); autoNotice.clear();
       }
     });
   }
 
   function reload() {
     setPending(null); setSendError(null); setInput(''); setPendingAudio(null); setAudioError(null); setMicError(null);
-    setConfirmEnd(false); setFeedbackError(null); setAttempt((value) => value + 1);
+    setConfirmEnd(false); setFeedbackError(null); autoNotice.clear(); setAttempt((value) => value + 1);
   }
 
   /** Đọc trang buổi cũ hơn bằng con trỏ; lỗi không xóa danh sách đã tải. */
@@ -348,7 +345,7 @@ export function ConversationPanel({
         setConversation(value); setPending(retry); setSendError(retry ? 'practice.sendFailed' : null);
         if (retry) setInput(retry.input);
         setPendingAudio(null); setAudioError(null); setMicError(null); setShowTranscript(false);
-        setConfirmEnd(false); setFeedbackError(null);
+        setConfirmEnd(false); setFeedbackError(null); autoNotice.clear();
       }
     });
   }
@@ -371,7 +368,7 @@ export function ConversationPanel({
       try {
         const result = await sendConversationTurn(conversation.id, turn, signal);
         if (signal.aborted) return;
-        setConversation((current) => withTurn(current, conversation.id, result));
+        autoNotice.applyTurnResult(conversation.id, result);
         if (result.status === 'replied') { setPending(null); setSendError(null); setInput(''); }
         else if (result.status === 'unknown') {
           // Không gửi lại cùng ID: có thể lần trước đã được xử lý và tính phí. Giữ nội dung để gửi như tin mới.
@@ -444,7 +441,7 @@ export function ConversationPanel({
     try {
       const result = await sendConversationAudio(sessionId, turnId, blob, seconds, upload.signal);
       if (upload.signal.aborted) return;
-      setConversation((current) => withTurn(current, sessionId, result));
+      autoNotice.applyTurnResult(sessionId, result);
       setPendingAudio(null);
       const audioKey = AUDIO_RESULTS[result.status];
       setMessageKey(audioKey === undefined ? 'conversationError.audioNoAnswer' : audioKey);
@@ -507,6 +504,8 @@ export function ConversationPanel({
       audioBusy={audioBusy} pending={!!pending} recording={!!recording} ended={view.locked} ending={ending}
       topicReady={newSessionTopicId !== null}
       difficulty={difficulty.value} difficultySaving={difficulty.saving}
+      autoAdjust={autoDifficultyPreference.enabled} autoAdjustSaving={autoDifficultyPreference.saving} onAutoAdjustChange={autoDifficultyPreference.change}
+      autoAdjusted={autoNotice.autoAdjusted} onUndoAutoDifficulty={autoNotice.undoAutoAdjust}
       onChangeDifficulty={difficulty.change}
       onCreate={createNew} onReload={reload} onOpenSession={openSession} onEnd={() => setConfirmEnd(true)} />
   );

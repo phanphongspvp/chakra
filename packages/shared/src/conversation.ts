@@ -91,6 +91,19 @@ export const turnSchema = z.discriminatedUnion('status', [
   // Đã chép lời nhưng chưa có câu trả lời LLM (ví dụ tiến trình dừng giữa chừng); bản chép lời nằm trong input.
   turnResponseSchema.extend({ status: z.literal('transcribed'), answer: z.null() }).strict(),
 ]);
+// Phản hồi gửi lượt (văn bản hoặc sau khi chép lời) kèm mức độ khó đã dùng cho câu trả lời này
+// và mức cũ nếu hệ thống vừa tự đổi (CHAKRA-131). Lượt lưu trong lịch sử không có hai trường này.
+// Hai trường tùy chọn để web và API lệch phiên bản trong lúc deploy vẫn đọc được phản hồi cũ;
+// khi thiếu, giao diện giữ nguyên mức đang hiển thị và không hiện thông báo tự đổi.
+const sendTurnResponseSchemaBase = turnResponseSchema.extend({
+  difficulty: conversationDifficultySchema.optional(),
+  autoAdjustedFrom: conversationDifficultySchema.nullable().optional(),
+});
+export const sendTurnResponseSchema = z.discriminatedUnion('status', [
+  sendTurnResponseSchemaBase.extend({ status: z.literal('replied'), answer: z.string().min(1).max(2000) }).strict(),
+  sendTurnResponseSchemaBase.extend({ status: z.literal('failed'), answer: z.null() }).strict(),
+  sendTurnResponseSchemaBase.extend({ status: z.literal('unknown'), answer: z.null() }).strict(),
+]);
 // Phản hồi tạo bản dịch: chỉ trả bản dịch đã lưu của đúng lượt, không trả câu gốc.
 // Chỉ lỗi bị từ chối rõ ràng mới thử lại được; timeout/phản hồi không dùng được là "chưa xác định".
 export const translationResponseSchema = z.discriminatedUnion('status', [
@@ -170,4 +183,5 @@ export type FeedbackContent = z.infer<typeof feedbackContentSchema>;
 export type TranslationResponse = z.infer<typeof translationResponseSchema>;
 export type ConversationEndResponse = z.infer<typeof conversationEndResponseSchema>;
 export type Turn = z.infer<typeof turnSchema>;
+export type SendTurnResponse = z.infer<typeof sendTurnResponseSchema>;
 export type SendTurn = z.infer<typeof sendTurnSchema>;
