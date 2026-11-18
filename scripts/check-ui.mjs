@@ -179,6 +179,23 @@ const SCENARIOS = [
       if (!(await page.getByRole('radio', { name: '5 phút', exact: true }).isChecked())) failures.push('mặc định không phải 5 phút');
       await page.getByRole('radio', { name: '10 phút', exact: true }).check();
       if (!(await page.getByRole('radio', { name: '10 phút', exact: true }).isChecked())) failures.push('không chọn được 10 phút');
+      // Radio phải giữ kích thước gốc và nhãn nằm trên một dòng, không bị khung ô nhập kéo giãn.
+      const chip = await page.locator('.topic-duration-option').first().evaluate((label) => {
+        const input = label.querySelector('input');
+        const text = label.querySelector('span');
+        const inputRect = input.getBoundingClientRect();
+        const textRect = text.getBoundingClientRect();
+        return {
+          inputWidth: inputRect.width,
+          inputHeight: inputRect.height,
+          textHeight: textRect.height,
+          lineHeight: Number.parseFloat(getComputedStyle(text).lineHeight),
+        };
+      });
+      if (chip.inputWidth > 24 || chip.inputHeight > 24) {
+        failures.push(`radio bị kéo thành ${Math.round(chip.inputWidth)}x${Math.round(chip.inputHeight)}px thay vì khoảng 16x16px`);
+      }
+      if (chip.textHeight > chip.lineHeight * 1.5) failures.push('nhãn thời lượng bị xuống dòng trong chip');
       return failures;
     },
   },
