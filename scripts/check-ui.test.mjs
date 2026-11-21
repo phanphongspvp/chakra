@@ -112,6 +112,15 @@ test('ghi chú dùng đúng hợp đồng của màn Luyện tập', () => {
   assert.equal(resolveFixture('DELETE', `/api/conversations/${fixtureIds.active}/note`, 'default').status, 204);
 });
 
+test('tạo buổi mới trả tóm tắt rỗng hợp lệ cho kịch bản giao diện', () => {
+  const created = resolveFixture('POST', '/api/conversations', 'new-session', { topicId: 'morning-routines', durationMinutes: 5 });
+  assert.equal(created.status, 201);
+  const summary = parsed(conversationSummarySchema, created.body, 'tạo buổi mới');
+  assert.equal(summary.id, fixtureIds.created);
+  assert.equal(summary.endedAt, null);
+  assert.equal(resolveFixture('POST', `/api/conversations/${fixtureIds.active}/turns`, 'default').status, 404);
+});
+
 test('đổi chủ đề trả tóm tắt buổi hợp lệ cho kịch bản giao diện', () => {
   const changed = resolveFixture('PATCH', `/api/conversations/${fixtureIds.active}/topic`, 'topic-change');
   assert.equal(changed.status, 200);

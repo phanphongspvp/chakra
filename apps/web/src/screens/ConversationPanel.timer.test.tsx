@@ -13,6 +13,9 @@ const start = vi.mocked(startAudioRecording);
 const id = '00000000-0000-4000-8000-000000000015';
 const topicId = 'ordering-coffee';
 const summary = { id, createdAt: '2026-11-13T07:55:00.000Z', topic: topicId, topicTitle: 'Ordering coffee', durationMinutes: 5 };
+const turn = {
+  turnId: '00000000-0000-4000-8000-000000000016', input: 'Hello!', status: 'replied', answer: 'Hi there.',
+};
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const page = (items: unknown[], total = items.length) => ({ items, total, nextCursor: null });
 
@@ -21,8 +24,8 @@ function seedElapsed(minutesAgo = 6) {
   sessionStorage.setItem(`${practiceTimerStoragePrefix}${id}`, String(Date.now() - minutesAgo * 60_000));
 }
 
-async function setup(fetchMock = vi.fn()) {
-  fetchMock.mockResolvedValueOnce(response(page([summary]))).mockResolvedValueOnce(response({ ...summary, turns: [] }));
+async function setup(fetchMock = vi.fn(), turns: unknown[] = [turn]) {
+  fetchMock.mockResolvedValueOnce(response(page([summary]))).mockResolvedValueOnce(response({ ...summary, turns }));
   vi.stubGlobal('fetch', fetchMock);
   render(<ConversationPanel newSessionTopicId={topicId} newSessionDurationMinutes={5} />);
   return fetchMock;
@@ -72,6 +75,16 @@ describe('nhắc mốc thời lượng trong màn luyện tập', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Hủy bản ghi' }));
     expect(await screen.findByText(/Đã tới mốc 5:00/)).toBeTruthy();
+  });
+
+  it('buổi chưa có lượt trả lời thì lời nhắc không mời kết thúc', async () => {
+    seedElapsed();
+    await setup(vi.fn(), []);
+    await screen.findByLabelText('Tin nhắn tiếng Anh');
+
+    const reminder = (await screen.findByText(/Đã tới mốc 5:00/)).closest('.practice-timer-reminder') as HTMLElement;
+    expect(within(reminder).queryByRole('button', { name: 'Kết thúc' })).toBeNull();
+    expect(within(reminder).getByRole('button', { name: 'Tiếp tục' })).toBeTruthy();
   });
 
   it('nút Kết thúc trong lời nhắc dùng đúng luồng xác nhận kết thúc hiện có', async () => {

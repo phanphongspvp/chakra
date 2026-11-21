@@ -31,17 +31,27 @@ type PracticeFeedbackProps = {
   onCheck: () => void;
   onShowTranscript: () => void;
   onNoteChange: (note: Conversation['note']) => void;
+  /** Tạo buổi mới ngay từ màn nhận xét (CHAKRA-144); buổi cũ đã kết thúc nên không cần xác nhận. */
+  onCreate: () => void;
+  /** Đang tạo buổi mới hoặc đang kết thúc: khóa nút để không tạo trùng. */
+  createDisabled: boolean;
   speech: ReturnType<typeof useSpeechPlayback>;
   /** Chỉ phát khi người dùng bấm; không tự phát khi mở màn nhận xét. */
   onPlay: (key: string) => void;
 };
 
-function FeedbackActions({ conversation, onShowTranscript, onNoteChange }: Pick<PracticeFeedbackProps, 'conversation' | 'onShowTranscript' | 'onNoteChange'>) {
+type FeedbackActionsProps = Pick<PracticeFeedbackProps,
+  'conversation' | 'onShowTranscript' | 'onNoteChange' | 'onCreate' | 'createDisabled'>;
+
+function FeedbackActions({ conversation, onCreate, createDisabled, onShowTranscript, onNoteChange }: FeedbackActionsProps) {
   const { t } = useI18n();
   return (
     <div className="feedback-actions">
       <button type="button" className="button button-primary" onClick={onShowTranscript}>
         {t('feedback.reviewTranscript')}
+      </button>
+      <button type="button" className="button button-secondary" disabled={createDisabled} onClick={onCreate}>
+        {t('practice.new')}
       </button>
       <SessionNote variant="page" conversationId={conversation.id} note={conversation.note} onChange={onNoteChange} />
     </div>
@@ -85,9 +95,16 @@ function ReadyFeedback({ feedback, speech, onPlay }: Pick<PracticeFeedbackProps,
 }
 
 /** Nhận xét cuối buổi: đang tạo, thất bại, chưa rõ kết quả hoặc đã sẵn sàng. */
-export function PracticeFeedback({ conversation, ending, errorKey, onRetry, onCheck, onShowTranscript, onNoteChange, speech, onPlay }: PracticeFeedbackProps) {
+export function PracticeFeedback({
+  conversation, ending, errorKey, onRetry, onCheck, onShowTranscript, onNoteChange, onCreate, createDisabled, speech, onPlay,
+}: PracticeFeedbackProps) {
   const { t } = useI18n();
   const feedback = conversation.feedback;
+  // Mọi trạng thái góp ý đều có Buổi mới, Xem lại hội thoại và Ghi chú (CHAKRA-144).
+  const actions = (
+    <FeedbackActions conversation={conversation} onCreate={onCreate} createDisabled={createDisabled}
+      onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} />
+  );
 
   if (errorKey) {
     return (
@@ -99,12 +116,19 @@ export function PracticeFeedback({ conversation, ending, errorKey, onRetry, onCh
             {t('feedback.retry')}
           </button>
         </div>
-        <FeedbackActions conversation={conversation} onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} />
+        {actions}
       </div>
     );
   }
 
-  if (ending || feedback?.status === 'pending') return <PendingFeedback />;
+  if (ending || feedback?.status === 'pending') {
+    return (
+      <div className="feedback-view">
+        <PendingFeedback />
+        {actions}
+      </div>
+    );
+  }
 
   if (!feedback) {
     return (
@@ -112,7 +136,7 @@ export function PracticeFeedback({ conversation, ending, errorKey, onRetry, onCh
         <div className="feedback-state">
           <p className="feedback-state-hint">{t('feedback.missing')}</p>
         </div>
-        <FeedbackActions conversation={conversation} onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} />
+        {actions}
       </div>
     );
   }
@@ -133,6 +157,7 @@ export function PracticeFeedback({ conversation, ending, errorKey, onRetry, onCh
               <button type="button" className="button button-secondary button-compact" onClick={onRetry}>{t('feedback.retry')}</button>
             )}
         </div>
+        {actions}
       </div>
     );
   }
@@ -140,7 +165,7 @@ export function PracticeFeedback({ conversation, ending, errorKey, onRetry, onCh
   return (
     <div className="feedback-view">
       <ReadyFeedback feedback={feedback} speech={speech} onPlay={onPlay} />
-      <FeedbackActions conversation={conversation} onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} />
+      {actions}
     </div>
   );
 }

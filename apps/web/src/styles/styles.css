@@ -1875,6 +1875,11 @@ select[aria-invalid='true']:focus-visible {
   line-height: 1.5;
 }
 
+/* Lời nhắc gửi câu đầu tiên thay cho nút Kết thúc của buổi chưa có lượt (CHAKRA-144). */
+.practice-hint {
+  margin: var(--space-1) 0 0;
+}
+
 .practice-head h1 {
   font-size: var(--text-headline);
   line-height: 1.2;
@@ -2357,13 +2362,14 @@ select[aria-invalid='true']:focus-visible {
   margin-top: var(--space-5);
 }
 
-.feedback-actions .button-primary {
+.feedback-actions > .button,
+.feedback-actions .session-note > .button {
   width: 100%;
 }
 
 .feedback-actions .session-note {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
 }
 
 .feedback-state {
@@ -2405,15 +2411,6 @@ select[aria-invalid='true']:focus-visible {
 
 @keyframes feedback-spin {
   to { transform: rotate(360deg); }
-}
-
-/* Ghi chú trong luồng màn nhận xét, không neo vào bảng nhập. */
-.note-popover-page {
-  position: static;
-  inset: auto;
-  width: 100%;
-  max-height: none;
-  margin-top: var(--space-2);
 }
 
 .conversation-turns {
@@ -2759,6 +2756,17 @@ select[aria-invalid='true']:focus-visible {
   border-radius: var(--radius-panel);
   background: var(--color-sheet);
   box-shadow: var(--shadow-panel);
+}
+
+/* Ghi chú trong luồng màn nhận xét, không neo vào bảng nhập; đặt sau .dock-popover
+   và có độ ưu tiên cao hơn để vị trí tĩnh thắng (CHAKRA-144). */
+.dock-popover.note-popover-page {
+  position: static;
+  inset: auto;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  margin-top: var(--space-2);
 }
 
 .conversation-hints {
