@@ -1,4 +1,4 @@
-import { passwordSchema, usernameSchema } from '@companion/shared';
+import { passwordSchema, reminderEmailSchema, usernameSchema } from '@companion/shared';
 import type { Database } from '../db/database.js';
 import { hashPassword } from './password.js';
 
@@ -17,6 +17,15 @@ export async function disableAccount(database: Database, name: string) {
   const result = await database.userAccount.updateMany({
     where: { username: usernameSchema.parse(name) },
     data: { active: false },
+  });
+  return result.count === 1;
+}
+
+// Chủ hệ thống gán email nhắc học; không có luồng tự đổi/xác minh email (CHAKRA-134).
+export async function setAccountEmail(database: Database, name: string, email: string) {
+  const result = await database.userAccount.updateMany({
+    where: { username: usernameSchema.parse(name) },
+    data: { email: reminderEmailSchema.parse(email) },
   });
   return result.count === 1;
 }

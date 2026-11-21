@@ -15,6 +15,7 @@ export const fixtureIds = {
   pending: '2b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d6e',
   failedTurn: '3c4d5e6f-7081-4c9d-8e1f-2a3b4c5d6e7f',
   older: '4d5e6f70-8192-4d0e-9f2a-3b4c5d6e7f80',
+  created: '5f607182-a3b4-4e2f-9b5c-6d7e8f9012a3',
 };
 
 const turnIds = [
@@ -54,6 +55,11 @@ const summaries = {
     id: fixtureIds.older, createdAt: '2026-11-08T09:00:00.000Z',
     topic: 'hobbies', topicTitle: 'Free-time hobbies', endedAt: '2026-11-08T09:20:00.000Z', durationMinutes: 15,
   },
+  // Buổi do kịch bản tạo buổi mới nhận được; không nằm trong danh sách trang đầu.
+  created: {
+    id: fixtureIds.created, createdAt: '2026-11-12T08:00:00.000Z',
+    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null, durationMinutes: 5,
+  },
 };
 
 const listMeta = {
@@ -62,6 +68,7 @@ const listMeta = {
   pending: { turnCount: 2, feedbackStatus: 'pending' },
   failedTurn: { turnCount: 3, feedbackStatus: null },
   older: { turnCount: 1, feedbackStatus: 'unknown' },
+  created: { turnCount: 0, feedbackStatus: null },
 };
 
 const turns = {
@@ -117,6 +124,7 @@ const details = {
     feedback: { status: 'unknown', reason: 'error', retryable: false, priority: null, explanation: null, example: null },
     note: null,
   },
+  created: { ...summaries.created, turns: [], feedback: null, note: null },
 };
 
 // Thứ tự buổi quyết định buổi nào mở đầu tiên trên màn Luyện tập.
@@ -130,6 +138,8 @@ const listOrders = {
   translation: ['active', 'ready', 'pending', 'failedTurn', 'older'],
   uploading: ['active', 'ready', 'pending', 'failedTurn', 'older'],
   'mic-denied': ['active', 'ready', 'pending', 'failedTurn', 'older'],
+  'feedback-note': ['ready', 'active', 'pending', 'failedTurn', 'older'],
+  'feedback-note-empty': ['pending', 'ready', 'active', 'failedTurn', 'older'],
   empty: [],
   error: ['active', 'ready', 'pending', 'failedTurn', 'older'],
 };
@@ -177,7 +187,7 @@ function conversationDetail(id) {
  * `error` làm các endpoint dữ liệu màn hình trả 500; health và phiên vẫn hoạt động.
  * `uploading` trả `null` cho request tải bản ghi: không phản hồi để giữ trạng thái đang tải.
  */
-export function resolveFixture(method, rawUrl, scenario = 'default') {
+export function resolveFixture(method, rawUrl, scenario = 'default', body = null) {
   const url = new URL(rawUrl, 'http://fixture.local');
   const pathname = url.pathname;
   const verb = method.toUpperCase();
@@ -187,6 +197,25 @@ export function resolveFixture(method, rawUrl, scenario = 'default') {
     return scenario === 'login' ? json(401, { error: 'unauthenticated' }) : json(200, session);
   }
 
+  if (pathname === '/api/reminders') {
+    const email = scenario === 'reminder-no-email' ? null : 'ban_hoc@example.com';
+    if (verb === 'GET') {
+      return json(200, {
+        enabled: scenario === 'reminder-enabled', hour: 19, timezone: 'Asia/Ho_Chi_Minh', email,
+      });
+    }
+    if (verb === 'PATCH') {
+      const input = body && typeof body === 'object' ? body : {};
+      return json(200, {
+        enabled: typeof input.enabled === 'boolean' ? input.enabled : false,
+        hour: typeof input.hour === 'number' ? input.hour : 19,
+        timezone: typeof input.timezone === 'string' ? input.timezone : 'Asia/Ho_Chi_Minh',
+        email,
+      });
+    }
+    return notFound();
+  }
+
   const noteMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/note$/);
   if (noteMatch) {
     if (verb === 'PUT') return json(200, fixtureNote);
@@ -194,9 +223,18 @@ export function resolveFixture(method, rawUrl, scenario = 'default') {
     return notFound();
   }
 
+  // Kịch bản đổi chủ đề (CHAKRA-133): tổng quát hóa bằng một chủ đề cố định, không đọc body.
+  const topicMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/topic$/);
+  if (verb === 'PATCH' && topicMatch) {
+    return json(200, { ...summaries.active, topic: 'travel-plans', topicTitle: 'Travel plans' });
+  }
+
   if (scenario === 'error' && (errorPaths.has(pathname) || pathname.startsWith('/api/conversations/'))) {
     return serverError();
   }
+
+  // Tạo buổi mới (CHAKRA-144): luôn trả cùng một buổi rỗng để đếm đúng số lần POST.
+  if (verb === 'POST' && pathname === '/api/conversations') return json(201, summaries.created);
 
   const audioMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/turns\/([^/]+)\/audio$/);
   if (verb === 'POST' && audioMatch) {

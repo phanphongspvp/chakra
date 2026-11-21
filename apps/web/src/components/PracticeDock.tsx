@@ -1,12 +1,33 @@
-import type { FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { hintsByTopicId, type Conversation } from '@companion/shared';
 import type { Recording, RecordingErrorCode } from '../lib/audio-recorder';
 import { ConversationComposer } from './ConversationComposer';
 import { ConversationHints } from './ConversationHints';
+import { ChevronDownIcon } from './icons';
 import { SessionNote } from './SessionNote';
 import { VoiceRecorder } from './VoiceRecorder';
 import { PracticeAlerts } from './PracticeStates';
+import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
+
+/** Ghi nhớ lựa chọn thu gọn trên thiết bị; trình duyệt chặn lưu trữ thì chỉ giữ trong phiên. */
+const COLLAPSED_STORAGE_KEY = 'chakra.practice-dock-collapsed';
+
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveCollapsed(collapsed: boolean) {
+  try {
+    window.localStorage.setItem(COLLAPSED_STORAGE_KEY, collapsed ? '1' : '0');
+  } catch {
+    // Không lưu được thì trạng thái vẫn đúng trong phiên hiện tại.
+  }
+}
 
 type PracticeDockProps = {
   conversation: Conversation | null;
@@ -41,6 +62,7 @@ type PracticeDockProps = {
 /**
  * Bảng nhập dính đáy của mobile hoặc thẻ nhập trong cột giữa của desktop:
  * cảnh báo thao tác, cụm ghi âm, ô gõ và (chỉ mobile) hai chip gợi ý/ghi chú.
+ * Mobile thu gọn được còn thanh mic; trạng thái nhớ trên thiết bị và tự mở khi đang bận hoặc có lỗi.
  * Tách khỏi panel để phần điều phối trạng thái dễ đọc.
  */
 export function PracticeDock({
@@ -48,16 +70,56 @@ export function PracticeDock({
   recording, seconds, audioBusy, pendingAudio, audioError, micError, onChangeInput, onSubmit, onNoteChange,
   onStart, onStop, onCancel, onResend, onDiscard, onCancelUpload,
 }: PracticeDockProps) {
+  const { t } = useI18n();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const moveFocus = useRef(false);
+
+  // Nút thu gọn/mở rộng bị thay thế khi đổi trạng thái; giữ focus trên nút mới thay vì rơi về body.
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    toggleRef.current?.focus();
+  }, [collapsed]);
+
   if (!conversation || locked) return null;
   const desktop = variant === 'desktop';
+  // Trạng thái đang bận hoặc lỗi phải mở rộng: thu gọn không được che nút dừng, tiến trình hay cảnh báo.
+  const mustExpand = recording !== null || audioBusy || pendingAudio !== null || audioError !== null
+    || micError !== null || message !== null;
+
+  function changeCollapsed(next: boolean) {
+    moveFocus.current = true;
+    saveCollapsed(next);
+    setCollapsed(next);
+  }
+
+  const recorder = (
+    <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
+      audioError={audioError} micError={micError} busy={busy} offline={offline}
+      onStart={onStart} onStop={onStop} onCancel={onCancel} onResend={onResend} onDiscard={onDiscard}
+      onCancelUpload={onCancelUpload} />
+  );
+
+  if (!desktop && collapsed && !mustExpand) {
+    return (
+      <div className="practice-dock practice-dock-collapsed">
+        <div className="dock-collapsed">
+          {recorder}
+          <button ref={toggleRef} type="button" className="dock-toggle dock-toggle-expand"
+            aria-expanded="false" aria-label={t('practice.expandDock')} onClick={() => { changeCollapsed(false); }}>
+            <ChevronDownIcon />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`practice-dock${desktop ? ' practice-dock-desktop' : ''}`}>
       <PracticeAlerts message={message} />
 
-      <VoiceRecorder recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio}
-        audioError={audioError} micError={micError} busy={busy} offline={offline}
-        onStart={onStart} onStop={onStop} onCancel={onCancel} onResend={onResend} onDiscard={onDiscard}
-        onCancelUpload={onCancelUpload} />
+      {recorder}
 
       <ConversationComposer input={input} retry={pending} textDisabled={textDisabled} submitDisabled={submitDisabled}
         offline={offline} multiline={desktop} onChange={onChangeInput} onSubmit={onSubmit} />
@@ -66,6 +128,12 @@ export function PracticeDock({
         <div className="dock-actions">
           <ConversationHints key={conversation.id} hints={hintsByTopicId(conversation.topic)} />
           <SessionNote key={conversation.id} conversationId={conversation.id} note={conversation.note} onChange={onNoteChange} />
+          {!mustExpand && (
+            <button ref={toggleRef} type="button" className="dock-toggle"
+              aria-expanded="true" aria-label={t('practice.collapseDock')} onClick={() => { changeCollapsed(true); }}>
+              <ChevronDownIcon />
+            </button>
+          )}
         </div>
       )}
     </div>

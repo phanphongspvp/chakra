@@ -77,7 +77,76 @@ const SCENARIOS = [
   },
   { id: 'feedback-ready', label: 'Nhận xét sẵn sàng', screens: ['practice'], expect: { practice: '.feedback-success' } },
   { id: 'feedback-pending', label: 'Nhận xét đang tạo', screens: ['practice'], expect: { practice: '.feedback-spinner' } },
+  {
+    id: 'feedback-note', label: 'Ghi chú cuối buổi', screens: ['practice'], expect: { practice: '.feedback-success' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Ghi chú của buổi' }).click();
+    },
+    assert: async (page) => notePopoverFailures(page, 'Ghi chú fixture, không phải dữ liệu người dùng thật.'),
+  },
+  {
+    id: 'feedback-note-empty', label: 'Ghi chú cuối buổi chưa có nội dung', screens: ['practice'],
+    expect: { practice: '.feedback-spinner' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Ghi chú của buổi' }).click();
+    },
+    assert: async (page) => notePopoverFailures(page, 'Chưa có ghi chú cho buổi này.'),
+  },
+  {
+    id: 'new-session', label: 'Tạo buổi mới', screens: ['practice'], expect: { practice: '.turn-ai' },
+    assert: async (page) => {
+      const failures = [];
+      let posts = 0;
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/conversations') posts += 1;
+      });
+      const draft = 'I usually walk to school.';
+      const composer = page.locator('.practice-dock textarea, .practice-dock input').first();
+      await composer.fill(draft);
+      const create = page.getByRole('button', { name: 'Buổi mới' });
+      await create.click();
+      const dialog = page.getByRole('dialog', { name: 'Tạo buổi mới?' });
+      if (await dialog.count() !== 1) return ['không mở hộp xác nhận tạo buổi mới'];
+      const focused = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+      if (focused !== 'Hủy') failures.push(`focus ban đầu trong hộp xác nhận là “${focused}”, cần “Hủy”`);
+      await dialog.getByRole('button', { name: 'Hủy' }).click();
+      if (posts !== 0) failures.push('bấm Hủy mà vẫn gọi POST /conversations');
+      if (await composer.inputValue() !== draft) failures.push('bấm Hủy làm mất bản nháp');
+      await create.click();
+      await page.getByRole('button', { name: 'Xác nhận tạo buổi' }).click();
+      await page.locator('.practice-hint').waitFor({ timeout: 5000 })
+        .catch(() => failures.push('không mở buổi mới sau khi xác nhận'));
+      if (posts !== 1) failures.push(`tạo buổi ${posts} lần thay vì 1`);
+      if (!(await create.isDisabled())) failures.push('nút tạo buổi vẫn bật ngay sau khi tạo');
+      await create.evaluate((element) => { element.click(); element.click(); });
+      await delay(300);
+      if (posts !== 1) failures.push(`bấm nhanh tạo thêm buổi: ${posts} lần`);
+      return failures;
+    },
+  },
   { id: 'turn-failed', label: 'Lượt gửi lỗi', screens: ['practice'], expect: { practice: '.turn-failure' } },
+  {
+    id: 'dock-collapse', label: 'Thu gọn bảng nhập', screens: ['practice'], viewports: [320, 390],
+    expect: { practice: '.turn-ai' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Thu gọn bảng nhập' }).click();
+    },
+    assert: async (page) => {
+      const failures = [];
+      const dock = page.locator('.practice-dock');
+      const height = await dock.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+      if (height > 80) failures.push(`bảng thu gọn cao ${height}px, cần khoảng 72px`);
+      if (await page.locator('.practice-dock input, .practice-dock textarea').count() !== 0) failures.push('ô gõ vẫn hiện khi thu gọn');
+      if (await page.getByRole('button', { name: 'Gợi ý' }).count() !== 0) failures.push('chip Gợi ý vẫn hiện khi thu gọn');
+      if (await page.getByRole('button', { name: 'Nhấn để nói' }).count() !== 1) failures.push('thiếu nút mic trong thanh thu gọn');
+      const expand = page.getByRole('button', { name: 'Mở rộng bảng nhập' });
+      if (await expand.getAttribute('aria-expanded') !== 'false') failures.push('nút mở rộng thiếu aria-expanded="false"');
+      await expand.click();
+      if (await page.locator('.practice-dock input, .practice-dock textarea').count() !== 1) failures.push('không mở rộng lại được ô gõ');
+      if (await page.getByRole('button', { name: 'Thu gọn bảng nhập' }).count() !== 1) failures.push('không có lại nút thu gọn');
+      return failures;
+    },
+  },
   {
     id: 'translation', label: 'Bản dịch tiếng Việt', screens: ['practice'],
     expect: { practice: '.translation-text' },
@@ -97,6 +166,26 @@ const SCENARIOS = [
       await show.focus();
       await page.keyboard.press('Enter');
       if (await page.locator('.translation-text').count() !== 1) failures.push('không mở lại được bản dịch bằng bàn phím');
+      return failures;
+    },
+  },
+  {
+    id: 'topic-change', label: 'Đổi chủ đề trong buổi', screens: ['practice'],
+    expect: { practice: '.turn-ai' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Đổi chủ đề' }).click();
+    },
+    assert: async (page) => {
+      const failures = [];
+      const dialog = page.getByRole('dialog', { name: 'Đổi chủ đề buổi luyện' });
+      if (await dialog.count() !== 1) return ['không mở được hộp đổi chủ đề'];
+      if (await dialog.getByText('Đang dùng').count() !== 1) failures.push('thiếu nhãn chủ đề đang dùng');
+      await page.getByRole('radio', { name: /Travel plans/ }).check();
+      await page.getByRole('button', { name: 'Xác nhận đổi' }).click();
+      const title = page.locator('#conversation-title');
+      await title.filter({ hasText: 'Travel plans' }).waitFor({ timeout: 5000 })
+        .catch(() => failures.push('tiêu đề không đổi theo chủ đề mới'));
+      if (await page.getByRole('dialog').count() !== 0) failures.push('hộp đổi chủ đề không đóng sau khi xác nhận');
       return failures;
     },
   },
@@ -159,6 +248,23 @@ const SCENARIOS = [
       if (!(await page.getByRole('radio', { name: '5 phút', exact: true }).isChecked())) failures.push('mặc định không phải 5 phút');
       await page.getByRole('radio', { name: '10 phút', exact: true }).check();
       if (!(await page.getByRole('radio', { name: '10 phút', exact: true }).isChecked())) failures.push('không chọn được 10 phút');
+      // Radio phải giữ kích thước gốc và nhãn nằm trên một dòng, không bị khung ô nhập kéo giãn.
+      const chip = await page.locator('.topic-duration-option').first().evaluate((label) => {
+        const input = label.querySelector('input');
+        const text = label.querySelector('span');
+        const inputRect = input.getBoundingClientRect();
+        const textRect = text.getBoundingClientRect();
+        return {
+          inputWidth: inputRect.width,
+          inputHeight: inputRect.height,
+          textHeight: textRect.height,
+          lineHeight: Number.parseFloat(getComputedStyle(text).lineHeight),
+        };
+      });
+      if (chip.inputWidth > 24 || chip.inputHeight > 24) {
+        failures.push(`radio bị kéo thành ${Math.round(chip.inputWidth)}x${Math.round(chip.inputHeight)}px thay vì khoảng 16x16px`);
+      }
+      if (chip.textHeight > chip.lineHeight * 1.5) failures.push('nhãn thời lượng bị xuống dòng trong chip');
       return failures;
     },
   },
@@ -205,7 +311,67 @@ const SCENARIOS = [
       return failures;
     },
   },
+  {
+    id: 'reminder-settings',
+    label: 'Nhắc học qua email',
+    screens: ['profile'],
+    expect: { profile: '.reminder-settings' },
+    assert: async (page) => {
+      const failures = [];
+      const toggle = page.getByRole('checkbox', { name: 'Bật nhắc qua email' });
+      if (await toggle.isChecked()) failures.push('mặc định không tắt');
+      if (await page.getByLabel('Giờ nhận').inputValue() !== '19') failures.push('giờ mặc định không phải 19');
+      if (await page.getByLabel('Giờ nhận').locator('option').count() !== 13) failures.push('không đủ 13 lựa chọn giờ');
+      await toggle.click();
+      await page.locator('.reminder-toggle input:checked').waitFor({ timeout: 3000 }).catch(() => undefined);
+      if (!(await toggle.isChecked())) failures.push('không bật được nhắc học');
+      return failures;
+    },
+  },
+  {
+    id: 'reminder-no-email',
+    label: 'Chưa có email nhắc học',
+    screens: ['profile'],
+    expect: { profile: '.reminder-no-email' },
+    assert: async (page) => {
+      const failures = [];
+      if (!(await page.locator('.reminder-no-email').innerText()).includes('Chưa có email nhắc học')) {
+        failures.push('thiếu hướng dẫn liên hệ chủ hệ thống');
+      }
+      if (await page.getByRole('checkbox', { name: 'Bật nhắc qua email' }).count() !== 0) {
+        failures.push('vẫn hiện công tắc khi tài khoản chưa có email');
+      }
+      return failures;
+    },
+  },
 ];
+
+/** Bảng ghi chú cuối buổi phải nằm trong viewport và nút mở phải full-width (CHAKRA-144). */
+async function notePopoverFailures(page, expectedText) {
+  const failures = [];
+  const popover = page.locator('.dock-popover.note-popover-page');
+  if (await popover.count() !== 1) return ['không mở được bảng ghi chú của buổi'];
+  const viewport = page.viewportSize();
+  const box = await popover.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
+  });
+  if (box.top < -1 || box.bottom > viewport.height + 1) {
+    failures.push(`bảng ghi chú ngoài viewport: ${Math.round(box.top)}…${Math.round(box.bottom)} / cao ${viewport.height}`);
+  }
+  if (box.left < -1 || box.right > viewport.width + 1) failures.push('bảng ghi chú tràn ngang');
+  if (!(await popover.innerText()).includes(expectedText)) failures.push('bảng ghi chú thiếu nội dung mong đợi');
+  const width = await page.locator('.feedback-actions').evaluate((element) => element.getBoundingClientRect().width);
+  const trigger = await page.getByRole('button', { name: 'Ghi chú của buổi' }).evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  });
+  if (Math.abs(trigger.width - width) > 1) {
+    failures.push(`nút ghi chú rộng ${Math.round(trigger.width)}px thay vì ${Math.round(width)}px`);
+  }
+  if (trigger.height < 44) failures.push(`nút ghi chú cao ${Math.round(trigger.height)}px, cần 44px`);
+  return failures;
+}
 
 function run(command, args) {
   const result = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', env: process.env });
@@ -294,7 +460,11 @@ async function installRoutes(page, scenario) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname.startsWith('/api/')) {
-      const fixture = resolveFixture(request.method(), request.url(), scenario);
+      let body = null;
+      try { body = request.postDataJSON(); } catch {
+        // Request không có JSON body; fixture chỉ cần body cho PATCH tùy chọn nhắc học.
+      }
+      const fixture = resolveFixture(request.method(), request.url(), scenario, body);
       // `null` = fixture cố ý không phản hồi để giữ trạng thái đang tải.
       if (!fixture) return;
       await route.fulfill({
@@ -535,6 +705,8 @@ async function main() {
     let audits = 0;
     for (const viewport of VIEWPORTS) {
       for (const scenario of SCENARIOS) {
+        // Kịch bản chỉ dành cho mobile khai báo `viewports`; bỏ qua độ rộng còn lại.
+        if (scenario.viewports && !scenario.viewports.includes(viewport.width)) continue;
         for (const screenId of scenario.screens) {
           const result = await auditScreen(browser, viewport, scenario, screenId);
           failures += reportScreen(`${scenario.label} · ${SCREENS[screenId].label}`, viewport, result);

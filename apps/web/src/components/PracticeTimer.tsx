@@ -39,6 +39,8 @@ type PracticeTimerAreaProps = {
   recording: boolean;
   audioBusy: boolean;
   locked: boolean;
+  /** Buổi chưa có lượt trả lời: băng nhắc không mời kết thúc (CHAKRA-144). */
+  canEnd: boolean;
   onEnd: () => void;
 };
 
@@ -46,7 +48,7 @@ type PracticeTimerAreaProps = {
  * Khu vực đồng hồ ngay dưới đầu màn. Khi tới mốc, băng nhắc xuất hiện nhưng không chặn thao tác;
  * đang ghi âm hoặc đang tải bản ghi thì hoãn nhắc tới khi lượt kết thúc.
  */
-export function PracticeTimerArea({ timer, visible, recording, audioBusy, locked, onEnd }: PracticeTimerAreaProps) {
+export function PracticeTimerArea({ timer, visible, recording, audioBusy, locked, canEnd, onEnd }: PracticeTimerAreaProps) {
   if (!visible || locked) return null;
   const deferred = recording || audioBusy;
   const reminder = timer.reached && !timer.continued && !deferred;
@@ -55,7 +57,7 @@ export function PracticeTimerArea({ timer, visible, recording, audioBusy, locked
       <PracticeTimer elapsedSeconds={timer.elapsedSeconds} targetSeconds={timer.targetSeconds}
         overtimeSeconds={timer.overtimeSeconds} continued={timer.continued} />
       {reminder && (
-        <PracticeTimerReminder targetSeconds={timer.targetSeconds}
+        <PracticeTimerReminder targetSeconds={timer.targetSeconds} canEnd={canEnd}
           onContinue={timer.continuePractice} onEnd={onEnd} />
       )}
     </div>
@@ -64,6 +66,7 @@ export function PracticeTimerArea({ timer, visible, recording, audioBusy, locked
 
 type PracticeTimerReminderProps = {
   targetSeconds: number;
+  canEnd: boolean;
   onContinue: () => void;
   onEnd: () => void;
 };
@@ -72,7 +75,7 @@ type PracticeTimerReminderProps = {
  * Băng nhắc khi tới mốc thời lượng: không phải modal, không tự kết thúc buổi.
  * Người học chọn tiếp tục hoặc dùng lại luồng kết thúc hiện có.
  */
-export function PracticeTimerReminder({ targetSeconds, onContinue, onEnd }: PracticeTimerReminderProps) {
+export function PracticeTimerReminder({ targetSeconds, canEnd, onContinue, onEnd }: PracticeTimerReminderProps) {
   const { t } = useI18n();
   return (
     <div className="practice-timer-reminder">
@@ -83,9 +86,11 @@ export function PracticeTimerReminder({ targetSeconds, onContinue, onEnd }: Prac
         <button type="button" className="button button-primary button-compact" onClick={onContinue}>
           {t('practice.timerContinue')}
         </button>
-        <button type="button" className="button button-secondary button-compact" onClick={onEnd}>
-          {t('practice.endShort')}
-        </button>
+        {canEnd && (
+          <button type="button" className="button button-secondary button-compact" onClick={onEnd}>
+            {t('practice.endShort')}
+          </button>
+        )}
       </div>
     </div>
   );

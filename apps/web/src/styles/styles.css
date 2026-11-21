@@ -666,7 +666,8 @@ label {
   font-weight: 500;
 }
 
-input,
+/* Chỉ ô nhập chữ dùng khung field; radio/checkbox giữ giao diện gốc của trình duyệt. */
+input:not([type='checkbox']):not([type='radio']),
 textarea,
 select {
   width: 100%;
@@ -678,6 +679,16 @@ select {
   font-size: var(--text-body);
   font-weight: 400;
   transition: border-color 160ms ease;
+}
+
+/* Radio/checkbox nằm trong nhãn flex: giữ kích thước cố định, không co hay cao theo field. */
+input[type='checkbox'],
+input[type='radio'] {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+  accent-color: var(--color-on-surface);
 }
 
 textarea {
@@ -897,21 +908,18 @@ select[aria-invalid='true']:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--control-chip);
   padding: 0 var(--space-3);
   border: 1px solid var(--color-line);
   border-radius: 999px;
   background: var(--color-surface);
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .topic-duration-option:has(input:checked) {
   border-color: var(--color-on-surface);
   box-shadow: inset 0 0 0 1px var(--color-on-surface);
-}
-
-.topic-duration-option input {
-  accent-color: var(--color-on-surface);
 }
 
 .topic-duration-option span {
@@ -1697,6 +1705,57 @@ select[aria-invalid='true']:focus-visible {
   margin-top: var(--space-3);
 }
 
+.reminder-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-primary);
+  margin-top: var(--space-2);
+  font-size: var(--text-body);
+}
+
+.reminder-toggle input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-on-surface);
+}
+
+.reminder-hour-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.reminder-hour {
+  color: var(--color-on-surface);
+  font-size: var(--text-label);
+}
+
+.reminder-hour-select {
+  min-height: var(--control-compact);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-input);
+  background: var(--color-sheet);
+  color: var(--color-on-surface);
+  font: inherit;
+}
+
+.reminder-hint {
+  margin-top: var(--space-3);
+}
+
+.reminder-saving {
+  margin-top: var(--space-2);
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-label);
+}
+
+.reminder-error {
+  margin-top: var(--space-2);
+}
+
 .profile-privacy-note {
   font-size: var(--text-body-sm);
 }
@@ -1814,6 +1873,11 @@ select[aria-invalid='true']:focus-visible {
   color: var(--color-on-surface-variant);
   font-size: var(--text-caption);
   line-height: 1.5;
+}
+
+/* Lời nhắc gửi câu đầu tiên thay cho nút Kết thúc của buổi chưa có lượt (CHAKRA-144). */
+.practice-hint {
+  margin: var(--space-1) 0 0;
 }
 
 .practice-head h1 {
@@ -1953,6 +2017,106 @@ select[aria-invalid='true']:focus-visible {
 .practice-difficulty-note {
   color: var(--color-on-surface-variant);
   font-size: var(--text-caption);
+}
+
+.practice-topic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.topic-change {
+  max-height: min(32rem, 85vh);
+  overflow-y: auto;
+}
+
+.topic-change-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.topic-change-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-chip);
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+
+.topic-change-option input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--color-on-surface);
+}
+
+.topic-change-name {
+  font-weight: 600;
+}
+
+.topic-change-level,
+.topic-change-current {
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.topic-change-current {
+  margin-left: auto;
+}
+
+.practice-auto-difficulty {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.practice-auto-difficulty input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--color-on-surface);
+}
+
+.practice-auto-difficulty-hint {
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.practice-auto-difficulty-notice {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.practice-auto-difficulty-undo {
+  min-height: 24px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.practice-auto-difficulty-undo:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .session-picker {
@@ -2198,13 +2362,14 @@ select[aria-invalid='true']:focus-visible {
   margin-top: var(--space-5);
 }
 
-.feedback-actions .button-primary {
+.feedback-actions > .button,
+.feedback-actions .session-note > .button {
   width: 100%;
 }
 
 .feedback-actions .session-note {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
 }
 
 .feedback-state {
@@ -2246,15 +2411,6 @@ select[aria-invalid='true']:focus-visible {
 
 @keyframes feedback-spin {
   to { transform: rotate(360deg); }
-}
-
-/* Ghi chú trong luồng màn nhận xét, không neo vào bảng nhập. */
-.note-popover-page {
-  position: static;
-  inset: auto;
-  width: 100%;
-  max-height: none;
-  margin-top: var(--space-2);
 }
 
 .conversation-turns {
@@ -2501,6 +2657,54 @@ select[aria-invalid='true']:focus-visible {
   gap: var(--space-2);
 }
 
+/* Nút thu gọn/mở rộng bảng nhập trên mobile; thanh thu gọn chỉ còn mic và một hàng chữ. */
+.dock-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-on-surface-variant);
+}
+
+.dock-toggle svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.dock-toggle:hover {
+  background: var(--color-wash);
+  color: var(--color-on-surface);
+}
+
+.dock-toggle-expand svg {
+  transform: rotate(180deg);
+}
+
+.dock-actions .dock-toggle {
+  margin-left: auto;
+}
+
+.practice-dock-collapsed {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+.dock-collapsed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dock-collapsed .voice-recorder {
+  flex: 1;
+  min-width: 0;
+}
+
 .dock-chip {
   display: inline-flex;
   align-items: center;
@@ -2552,6 +2756,17 @@ select[aria-invalid='true']:focus-visible {
   border-radius: var(--radius-panel);
   background: var(--color-sheet);
   box-shadow: var(--shadow-panel);
+}
+
+/* Ghi chú trong luồng màn nhận xét, không neo vào bảng nhập; đặt sau .dock-popover
+   và có độ ưu tiên cao hơn để vị trí tĩnh thắng (CHAKRA-144). */
+.dock-popover.note-popover-page {
+  position: static;
+  inset: auto;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  margin-top: var(--space-2);
 }
 
 .conversation-hints {

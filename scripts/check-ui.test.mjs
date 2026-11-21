@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 // `pnpm test` biên dịch @companion/shared trước khi chạy tệp này; fixture phải khớp schema đã xuất bản.
 import {
-  conversationNoteSchema, conversationPageSchema, conversationSchema, dailyTopicResponseSchema,
-  healthResponseSchema, practiceProgressSchema, sessionResponseSchema,
+  conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema, dailyTopicResponseSchema,
+  healthResponseSchema, practiceProgressSchema, reminderSettingsSchema, sessionResponseSchema,
 } from '../packages/shared/dist/index.js';
 import { fixtureIds, resolveFixture } from './ui-fixtures.mjs';
 
@@ -110,4 +110,43 @@ test('ghi chú dùng đúng hợp đồng của màn Luyện tập', () => {
   assert.equal(saved.status, 200);
   parsed(conversationNoteSchema, saved.body, 'ghi chú');
   assert.equal(resolveFixture('DELETE', `/api/conversations/${fixtureIds.active}/note`, 'default').status, 204);
+});
+
+test('tạo buổi mới trả tóm tắt rỗng hợp lệ cho kịch bản giao diện', () => {
+  const created = resolveFixture('POST', '/api/conversations', 'new-session', { topicId: 'morning-routines', durationMinutes: 5 });
+  assert.equal(created.status, 201);
+  const summary = parsed(conversationSummarySchema, created.body, 'tạo buổi mới');
+  assert.equal(summary.id, fixtureIds.created);
+  assert.equal(summary.endedAt, null);
+  assert.equal(resolveFixture('POST', `/api/conversations/${fixtureIds.active}/turns`, 'default').status, 404);
+});
+
+test('đổi chủ đề trả tóm tắt buổi hợp lệ cho kịch bản giao diện', () => {
+  const changed = resolveFixture('PATCH', `/api/conversations/${fixtureIds.active}/topic`, 'topic-change');
+  assert.equal(changed.status, 200);
+  const summary = parsed(conversationSummarySchema, changed.body, 'đổi chủ đề');
+  assert.equal(summary.id, fixtureIds.active);
+  assert.equal(summary.topic, 'travel-plans');
+  assert.equal(summary.topicTitle, 'Travel plans');
+});
+
+test('tùy chọn nhắc học khớp schema và mặc định tắt', () => {
+  const settings = parsed(reminderSettingsSchema, get('/api/reminders').body, 'nhắc học');
+  assert.deepEqual(settings, {
+    enabled: false, hour: 19, timezone: 'Asia/Ho_Chi_Minh', email: 'ban_hoc@example.com',
+  });
+
+  const changed = resolveFixture('PATCH', '/api/reminders', 'default', {
+    enabled: true, hour: 20, timezone: 'Asia/Ho_Chi_Minh',
+  });
+  assert.equal(changed.status, 200);
+  const parsedChanged = parsed(reminderSettingsSchema, changed.body, 'bật nhắc học');
+  assert.equal(parsedChanged.enabled, true);
+  assert.equal(parsedChanged.hour, 20);
+
+  const missing = parsed(reminderSettingsSchema, get('/api/reminders', 'reminder-no-email').body, 'chưa có email');
+  assert.equal(missing.email, null);
+  assert.equal(missing.enabled, false);
+
+  assert.equal(resolveFixture('GET', '/api/reminders', 'reminder-enabled').body.enabled, true);
 });

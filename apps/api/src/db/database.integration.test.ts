@@ -105,7 +105,7 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
     expect(rows.rows.map((row) => row.table_name)).toEqual(expect.arrayContaining(tableNames));
     const history = await emptySql.query<{ n: number }>('SELECT count(*)::int AS n FROM "_prisma_migrations"');
-    expect(history.rows[0]!.n).toBe(9);
+    expect(history.rows[0]!.n).toBe(11);
   });
 
   it('giữ CHECK constraint, partial index và identity của schema cũ', async () => {
@@ -169,6 +169,8 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
       '20261113050000_conversation_translations',
       '20261113060000_conversation_difficulty',
       '20261113070000_comeback_duration',
+      '20261118090000_auto_difficulty',
+      '20261118100000_reminders',
     ]);
     expect((await upgradeSql.query('SELECT count(*)::int AS n FROM pgmigrations')).rows[0]!.n).toBe(1);
     const next = await upgradeSql.query<{ position: string }>(

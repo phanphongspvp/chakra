@@ -21,13 +21,16 @@ export function registerAuth(app: FastifyInstance, database: Database, config: A
   app.addHook('preValidation', async (request, reply) => {
     // Lượt ghi âm gửi body nhị phân, không phải JSON; route tự kiểm tra MIME và chữ ký file.
     const audioUpload = request.routeOptions.url === '/conversations/:sessionId/turns/:turnId/audio';
+    // Link hủy trong email dùng token, không cần phiên và email client one-click không gửi Origin/JSON.
+    const unsubscribe = request.routeOptions.url === '/reminders/unsubscribe';
     const jsonBody = request.headers['content-type']?.split(';')[0]?.trim() === 'application/json';
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !unsubscribe &&
         (request.headers.origin !== config.origin || (!audioUpload && !jsonBody))) {
       return reply.code(403).send({ message: 'Yêu cầu không được phép.' });
     }
     const publicRoute = (request.method === 'GET' && request.routeOptions.url === '/health') ||
-      (request.method === 'POST' && request.routeOptions.url === '/auth/login');
+      (request.method === 'POST' && request.routeOptions.url === '/auth/login') ||
+      unsubscribe;
     if (publicRoute) return;
     request.authenticatedSession = await service.session(request.cookies[config.cookieName]);
     if (!request.authenticatedSession) {

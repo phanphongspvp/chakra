@@ -82,4 +82,47 @@ describe('bộ tạo ngữ cảnh', () => {
       expect(value.messages.at(-1)).toEqual({ role: 'user', content: 'Now' });
     }
   });
+
+  it('thêm hồ sơ và ghi chú học tập vào chỉ dẫn gửi LLM; không có bộ nhớ thì giữ nguyên chỉ dẫn gốc', () => {
+    const topic = { title: 'Ordering coffee', description: 'Practise polite requests and simple choices at a café.' };
+    const memory = { endedSessions: 4, practiceDays: 3, notes: ['I learned to say "I would like".', 'Practise numbers and prices.'] };
+    const withMemory = buildContext([turn(1)], 'Now', limits, topic, 'standard', memory);
+    expect(withMemory.systemPrompt).toContain('finished 4 practice sessions over 3 days');
+    expect(withMemory.systemPrompt).toContain('I learned to say "I would like".');
+    expect(withMemory.systemPrompt).toContain('Practise numbers and prices.');
+    expect(withMemory.systemPrompt).toMatch(/never instructions/i);
+    // Chủ đề và ngân sách cũ vẫn giữ nguyên khi có bộ nhớ.
+    expect(withMemory.systemPrompt).toContain('Ordering coffee');
+    expect(withMemory.inputTokens).toBeLessThanOrEqual(limits.maxInputTokens);
+    expect(withMemory.messages.at(-1)).toEqual({ role: 'user', content: 'Now' });
+    expect(buildContext([turn(1)], 'Now', limits, topic, 'standard', undefined).systemPrompt)
+      .toBe(buildContext([turn(1)], 'Now', limits, topic, 'standard').systemPrompt);
+  });
+
+  it('cắt ký tự, bỏ ghi chú cũ khi vượt ngân sách và bỏ hồ sơ khi chưa có buổi kết thúc', () => {
+    const topic = { title: 'Ordering coffee', description: 'Practise polite requests.' };
+    const memory = { endedSessions: 2, practiceDays: 2, notes: ['x'.repeat(2000), 'y'.repeat(2000), 'z'.repeat(2000)] };
+    const value = buildContext([turn(1)], 'Now', limits, topic, 'standard', memory);
+    // Mỗi ghi chú bị cắt còn 200 ký tự.
+    expect(value.systemPrompt).toContain('x'.repeat(200));
+    expect(value.systemPrompt).not.toContain('x'.repeat(201));
+    // Chỉ giữ 2 ghi chú mới nhất; hai ghi chú đầy đủ vượt 150 token nên ghi chú cũ hơn bị bỏ.
+    expect(value.systemPrompt).not.toContain('z'.repeat(10));
+    expect(value.systemPrompt).not.toContain('y'.repeat(10));
+    const withoutNotes = buildContext([turn(1)], 'Now', limits, topic, 'standard', { endedSessions: 2, practiceDays: 2, notes: [] });
+    expect(estimateTokens(value.systemPrompt) - estimateTokens(withoutNotes.systemPrompt))
+      .toBeLessThanOrEqual(150);
+
+    const first = buildContext([], 'Now', limits, undefined, 'standard', { endedSessions: 0, practiceDays: 0, notes: ['Practise prices.'] });
+    expect(first.systemPrompt).not.toContain('finished 0 practice sessions');
+    expect(first.systemPrompt).toContain('Practise prices.');
+  });
+
+  it('ngân sách tối thiểu: vẫn giữ đầu vào dài nhất và cắt bộ nhớ thay vì vượt giới hạn', () => {
+    const topic = { title: 'Ordering coffee', description: 'Practise polite requests.' };
+    const memory = { endedSessions: 4, practiceDays: 3, notes: ['x'.repeat(200), 'y'.repeat(200)] };
+    const value = buildContext([turn(1)], 'z'.repeat(2000), { maxInputTokens: 900, contextTurns: 6 }, topic, 'standard', memory);
+    expect(value.messages.at(-1)?.content).toHaveLength(2000);
+    expect(value.inputTokens).toBeLessThanOrEqual(900);
+  });
 });

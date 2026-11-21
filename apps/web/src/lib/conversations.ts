@@ -1,6 +1,6 @@
 import {
   conversationEndResponseSchema, conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
-  dailyTopicResponseSchema, practiceProgressSchema, translationResponseSchema, turnSchema,
+  dailyTopicResponseSchema, practiceProgressSchema, sendTurnResponseSchema, translationResponseSchema,
   type ConversationDifficulty, type ConversationDurationMinutes, type ConversationPage, type SendTurn,
 } from '@companion/shared';
 import { apiUrl } from './api';
@@ -45,7 +45,11 @@ export const readConversation = async (id: string, signal: AbortSignal) => conve
 // Đổi độ khó của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
 export const setConversationDifficulty = async (id: string, difficulty: ConversationDifficulty, signal: AbortSignal) =>
   conversationSummarySchema.parse(await request(`/${id}/difficulty`, signal, { method: 'PATCH', body: { difficulty } }));
-export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => turnSchema.parse(await request(`/${id}/turns`, signal, { body, timeoutMs: 20000 }));
+
+// Đổi chủ đề của buổi đang mở; câu trả lời và ghi chú đã lưu giữ nguyên, chỉ lượt AI kế tiếp dùng chủ đề mới.
+export const setConversationTopic = async (id: string, topicId: string, signal: AbortSignal) =>
+  conversationSummarySchema.parse(await request(`/${id}/topic`, signal, { method: 'PATCH', body: { topicId } }));
+export const sendConversationTurn = async (id: string, body: SendTurn, signal: AbortSignal) => sendTurnResponseSchema.parse(await request(`/${id}/turns`, signal, { body, timeoutMs: 20000 }));
 
 // Ghi chú học tập: PUT tạo mới hoặc cập nhật, DELETE xóa nhưng giữ buổi.
 export const saveConversationNote = async (id: string, content: string, signal: AbortSignal) => conversationNoteSchema.parse(await request(`/${id}/note`, signal, { method: 'PUT', body: { content } }));
@@ -94,7 +98,7 @@ export async function sendConversationAudio(id: string, turnId: string, audio: B
     signal: AbortSignal.any([signal, AbortSignal.timeout(40000)]),
   });
   if (!response.ok) throw new ConversationRequestError(response.status);
-  return turnSchema.parse(await response.json());
+  return sendTurnResponseSchema.parse(await response.json());
 }
 
 // Chỉ đọc câu trả lời đã lưu qua backend; trình duyệt không bao giờ gọi nhà cung cấp TTS.

@@ -30,14 +30,20 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
   let logs = '';
   const reply = vi.fn(fakeConversationProvider.reply);
   const headers = () => ({ origin, 'content-type': 'application/json', cookie: cookieA });
-  const create = async (topicId: string = topicIds[0]) => {
-    const response = await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: { topicId } });
+  const create = async (topicId: string = topicIds[0], cookie = cookieA) => {
+    const response = await app.inject({ method: 'POST', url: '/conversations', headers: { ...headers(), cookie }, payload: { topicId } });
     expect(response.statusCode).toBe(201);
     return conversationSummarySchema.parse(response.json()).id;
   };
   const send = (id: string, turnId = randomUUID(), input = 'Hello!') => app.inject({
     method: 'POST', url: `/conversations/${id}/turns`, headers: headers(), payload: { turnId, input },
   });
+  const saveNote = async (id: string, content: string) => {
+    const response = await app.inject({
+      method: 'PUT', url: `/conversations/${id}/note`, headers: headers(), payload: { content },
+    });
+    expect(response.statusCode).toBe(200);
+  };
   const read = async (id: string) => {
     const response = await app.inject({ url: `/conversations/${id}`, headers: headers() });
     expect(response.statusCode).toBe(200);
@@ -321,6 +327,39 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect((await send(id, randomUUID())).statusCode).toBe(429);
   });
 
+  it('ghi chú của người này không lọt vào ngữ cảnh của người khác', async () => {
+    const idA = await create();
+    const marker = 'chakra132-private-note';
+    await saveNote(idA, `My private note: ${marker}.`);
+    expect((await send(idA, randomUUID(), 'Hello!')).statusCode).toBe(200);
+    expect(reply.mock.calls.at(-1)![2]).toContain(marker);
+
+    const idB = await create(topicIds[0], cookieB);
+    const sentB = await app.inject({
+      method: 'POST', url: `/conversations/${idB}/turns`,
+      headers: { ...headers(), cookie: cookieB }, payload: { turnId: randomUUID(), input: 'Hello!' },
+    });
+    expect(sentB.statusCode).toBe(200);
+    expect(reply).toHaveBeenCalledTimes(2);
+    // Ghi chú của A không được gửi kèm lượt của B.
+    expect(reply.mock.calls.at(-1)![2]).not.toContain(marker);
+  });
+
+  it('chỉ gửi ghi chú cùng chủ đề và không gọi thêm LLM', async () => {
+    const coffee = topicIds[0];
+    const other = topicIds[1]!;
+    await saveNote(await create(coffee), 'Practise coffee sizes and prices.');
+    await saveNote(await create(other), 'Talk about weekend hiking plans.');
+
+    const id = await create(coffee);
+    expect((await send(id, randomUUID(), 'Hello!')).statusCode).toBe(200);
+    // Bộ nhớ chỉ đọc database: mỗi lượt vẫn gọi nhà cung cấp đúng một lần.
+    expect(reply).toHaveBeenCalledTimes(1);
+    const prompt = reply.mock.calls[0]![2];
+    expect(prompt).toContain('Practise coffee sizes and prices.');
+    expect(prompt).not.toContain('weekend hiking plans');
+  });
+
   it('PostgreSQL cưỡng chế trạng thái/kết quả, không chỉ dựa vào validation HTTP', async () => {
     const id = await create();
     await expect(sql.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'replied', NULL)", [id, randomUUID()])).rejects.toMatchObject({ code: '23514' });
@@ -329,13 +368,16 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     await sql.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Hi', 'unknown', NULL)", [id, randomUUID()]);
   });
 
-  it('log không chứa nội dung hội thoại, cookie, token hoặc query riêng tư', async () => {
+  it('log không chứa nội dung hội thoại, ghi chú, cookie, token hoặc query riêng tư', async () => {
     const id = await create();
     const privateText = 'fake-private-conversation-content';
+    const privateNote = 'fake-private-note-content';
+    await saveNote(id, privateNote);
     await send(id, randomUUID(), privateText);
     await app.inject({ url: `/conversations/${id}?private=${privateText}`, headers: headers() });
     expect(logs).toContain('request completed');
     expect(logs).not.toContain(privateText);
+    expect(logs).not.toContain(privateNote);
     expect(logs).not.toContain(cookieA.split('=')[1]);
   });
 });

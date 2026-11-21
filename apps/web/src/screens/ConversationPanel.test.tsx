@@ -60,6 +60,45 @@ describe('hội thoại với AI', () => {
     expect(screen.getByRole('heading', { level: 1 }).closest('.practice-head')).not.toBeNull();
   });
 
+  it('thu gọn bảng nhập còn thanh mic và mở rộng lại được', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByText('Hello! What do you like?');
+
+    const collapse = screen.getByRole('button', { name: 'Thu gọn bảng nhập' });
+    expect(collapse.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
+    fireEvent.click(collapse);
+
+    expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Gợi ý' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Nhấn để nói' })).toBeTruthy();
+    const expand = screen.getByRole('button', { name: 'Mở rộng bảng nhập' });
+    expect(expand.getAttribute('aria-expanded')).toBe('false');
+    expect(expand).toBe(document.activeElement);
+
+    fireEvent.click(expand);
+    expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
+    const collapseAgain = screen.getByRole('button', { name: 'Thu gọn bảng nhập' });
+    expect(collapseAgain.getAttribute('aria-expanded')).toBe('true');
+    expect(collapseAgain).toBe(document.activeElement);
+  });
+
+  it('nhớ trạng thái thu gọn bảng nhập trên thiết bị', async () => {
+    window.localStorage.setItem('chakra.practice-dock-collapsed', '1');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByText('Hello! What do you like?');
+
+    expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mở rộng bảng nhập' }));
+
+    expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
+    expect(window.localStorage.getItem('chakra.practice-dock-collapsed')).toBe('0');
+  });
+
   it('hiện dòng meta Buổi · ngày · trạng thái và tiêu đề thật của buổi', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
       .mockResolvedValueOnce(response({ ...summary, turns: [] })));
@@ -293,6 +332,140 @@ describe('hội thoại với AI', () => {
     await screen.findByText(/Sẵn sàng luyện tập/);
     expect(screen.queryByRole('button', { name: 'Gợi ý' })).toBeNull();
     expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
+  });
+
+  it('buổi chưa có lượt trả lời thì không kết thúc được mà hiện lời nhắc', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+
+    expect(await screen.findByText('Gửi câu trả lời đầu tiên để có thể kết thúc buổi.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Kết thúc buổi' })).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('màn nhận xét buổi rỗng vẫn có Buổi mới và tạo đúng một buổi', async () => {
+    const endedAt = '2026-11-08T10:00:00.000Z';
+    const empty = { status: 'failed', reason: 'empty', retryable: false, priority: null, explanation: null, example: null };
+    const created = {
+      id: '00000000-0000-4000-8000-000000000017', createdAt: '2026-11-18T00:00:00.000Z',
+      topic: topicId, topicTitle: 'Ordering coffee', endedAt: null, durationMinutes: 5,
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback: empty, turns: [turn] }))
+      .mockResolvedValueOnce(response(created));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+
+    expect(await screen.findByText('Chưa có lượt trả lời nào để góp ý. Hãy tạo buổi mới và luyện thêm.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Xem lại hội thoại' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ghi chú của buổi' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi mới' }));
+    expect(await screen.findByText(/Buổi 2 ·/)).toBeTruthy();
+    expect(screen.getByLabelText('Tin nhắn tiếng Anh')).toBeTruthy();
+    const posts = fetchMock.mock.calls.filter(([url, init]) => url === '/api/conversations' && init?.method === 'POST');
+    expect(posts).toHaveLength(1);
+  });
+
+  it('màn nhận xét chưa rõ kết quả vẫn có Buổi mới, xem lại và ghi chú', async () => {
+    const endedAt = '2026-11-08T10:00:00.000Z';
+    const unknown = { status: 'unknown', reason: 'timeout', retryable: false, priority: null, explanation: null, example: null };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback: unknown, turns: [turn] })));
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+
+    expect(await screen.findByText('Chưa rõ kết quả')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Buổi mới' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Xem lại hội thoại' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ghi chú của buổi' })).toBeTruthy();
+  });
+
+  it('bấm + khi có lượt và bản nháp hỏi xác nhận: hủy giữ nháp, xác nhận tạo một buổi', async () => {
+    const created = {
+      id: '00000000-0000-4000-8000-000000000017', createdAt: '2026-11-18T00:00:00.000Z',
+      topic: topicId, topicTitle: 'Ordering coffee', endedAt: null, durationMinutes: 5,
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [turn] }))
+      .mockResolvedValueOnce(response(created));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByText('Hello! What do you like?');
+    fill('Draft for later');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi mới' }));
+    expect(screen.getByRole('dialog', { name: 'Tạo buổi mới?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLTextAreaElement).value).toBe('Draft for later');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi mới' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận tạo buổi' }));
+
+    expect(await screen.findByText(/Buổi 2 ·/)).toBeTruthy();
+    const posts = fetchMock.mock.calls.filter(([url, init]) => url === '/api/conversations' && init?.method === 'POST');
+    expect(posts).toHaveLength(1);
+    // Buổi cũ vẫn mở trong danh sách buổi để quay lại.
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi 2' }));
+    expect(await screen.findByRole('button', { name: /^Buổi 1 ·/ })).toBeTruthy();
+  });
+
+  it('bấm + khi chỉ có bản nháp cũng hỏi xác nhận và hủy không gọi máy chủ', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByLabelText('Tin nhắn tiếng Anh');
+    fill('Draft only');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi mới' }));
+    expect(screen.getByRole('dialog', { name: 'Tạo buổi mới?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect((screen.getByLabelText('Tin nhắn tiếng Anh') as HTMLTextAreaElement).value).toBe('Draft only');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('bấm + liên tiếp sau khi tạo xong chỉ tạo một buổi mới', async () => {
+    const created = {
+      id: '00000000-0000-4000-8000-000000000017', createdAt: '2026-11-18T00:00:00.000Z',
+      topic: topicId, topicTitle: 'Ordering coffee', endedAt: null, durationMinutes: 5,
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, turns: [] }))
+      .mockResolvedValueOnce(response(created));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+    await screen.findByLabelText('Tin nhắn tiếng Anh');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buổi mới' }));
+    await screen.findByText(/Buổi 2 ·/);
+    const create = screen.getByRole('button', { name: 'Buổi mới' });
+    expect(create.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(create);
+    fireEvent.click(create);
+
+    await waitFor(() => expect(screen.getByText(/Buổi 2 ·/)).toBeTruthy());
+    const posts = fetchMock.mock.calls.filter(([url, init]) => url === '/api/conversations' && init?.method === 'POST');
+    expect(posts).toHaveLength(1);
+  });
+
+  it('buổi cũ đã kết thúc rỗng vẫn kiểm tra lại được nhận xét chưa rõ', async () => {
+    const endedAt = '2026-11-08T10:00:00.000Z';
+    const unknown = { status: 'unknown', reason: 'timeout', retryable: false, priority: null, explanation: null, example: null };
+    const fetchMock = vi.fn().mockResolvedValueOnce(response(page([summary])))
+      .mockResolvedValueOnce(response({ ...summary, endedAt, feedback: unknown, turns: [] }))
+      .mockResolvedValueOnce(response({ id, endedAt, feedback: unknown }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ConversationPanel newSessionTopicId={topicId} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải lại để kiểm tra' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(fetchMock.mock.calls[2]![0]).toBe(`/api/conversations/${id}/end`);
   });
 
   it('kết thúc buổi sau xác nhận, mở màn nhận xét riêng với đủ nội dung', async () => {
