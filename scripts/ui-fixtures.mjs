@@ -15,6 +15,7 @@ export const fixtureIds = {
   pending: '2b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d6e',
   failedTurn: '3c4d5e6f-7081-4c9d-8e1f-2a3b4c5d6e7f',
   older: '4d5e6f70-8192-4d0e-9f2a-3b4c5d6e7f80',
+  created: '5f607182-a3b4-4e2f-9b5c-6d7e8f9012a3',
 };
 
 const turnIds = [
@@ -54,6 +55,11 @@ const summaries = {
     id: fixtureIds.older, createdAt: '2026-11-08T09:00:00.000Z',
     topic: 'hobbies', topicTitle: 'Free-time hobbies', endedAt: '2026-11-08T09:20:00.000Z', durationMinutes: 15,
   },
+  // Buổi do kịch bản tạo buổi mới nhận được; không nằm trong danh sách trang đầu.
+  created: {
+    id: fixtureIds.created, createdAt: '2026-11-12T08:00:00.000Z',
+    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null, durationMinutes: 5,
+  },
 };
 
 const listMeta = {
@@ -62,6 +68,7 @@ const listMeta = {
   pending: { turnCount: 2, feedbackStatus: 'pending' },
   failedTurn: { turnCount: 3, feedbackStatus: null },
   older: { turnCount: 1, feedbackStatus: 'unknown' },
+  created: { turnCount: 0, feedbackStatus: null },
 };
 
 const turns = {
@@ -117,6 +124,7 @@ const details = {
     feedback: { status: 'unknown', reason: 'error', retryable: false, priority: null, explanation: null, example: null },
     note: null,
   },
+  created: { ...summaries.created, turns: [], feedback: null, note: null },
 };
 
 // Thứ tự buổi quyết định buổi nào mở đầu tiên trên màn Luyện tập.
@@ -130,6 +138,8 @@ const listOrders = {
   translation: ['active', 'ready', 'pending', 'failedTurn', 'older'],
   uploading: ['active', 'ready', 'pending', 'failedTurn', 'older'],
   'mic-denied': ['active', 'ready', 'pending', 'failedTurn', 'older'],
+  'feedback-note': ['ready', 'active', 'pending', 'failedTurn', 'older'],
+  'feedback-note-empty': ['pending', 'ready', 'active', 'failedTurn', 'older'],
   empty: [],
   error: ['active', 'ready', 'pending', 'failedTurn', 'older'],
 };
@@ -222,6 +232,9 @@ export function resolveFixture(method, rawUrl, scenario = 'default', body = null
   if (scenario === 'error' && (errorPaths.has(pathname) || pathname.startsWith('/api/conversations/'))) {
     return serverError();
   }
+
+  // Tạo buổi mới (CHAKRA-144): luôn trả cùng một buổi rỗng để đếm đúng số lần POST.
+  if (verb === 'POST' && pathname === '/api/conversations') return json(201, summaries.created);
 
   const audioMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/turns\/([^/]+)\/audio$/);
   if (verb === 'POST' && audioMatch) {

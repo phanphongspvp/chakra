@@ -50,6 +50,10 @@ type PracticeHeaderProps = {
   onUndoAutoDifficulty: () => void;
   /** Chưa có chủ đề hôm nay thì không tạo được buổi mới. */
   topicReady: boolean;
+  /** Buổi đã có ít nhất một lượt trả lời: chỉ khi đó mới kết thúc được (CHAKRA-144). */
+  canEnd: boolean;
+  /** Đang tạo buổi mới: khóa nút tạo buổi để không bấm lặp (CHAKRA-144). */
+  creating: boolean;
   onCreate: () => void;
   onReload: () => void;
   onOpenSession: (id: string) => void;
@@ -62,27 +66,29 @@ type PracticeHeaderProps = {
 
 type ControlsProps = {
   disabled: boolean;
+  /** Khóa riêng nút tạo buổi khi đang tạo hoặc vừa tạo xong (CHAKRA-144). */
+  createDisabled: boolean;
   topicReady: boolean;
   ended: boolean;
-  hasConversation: boolean;
+  canEnd: boolean;
   onCreate: () => void;
   onReload: () => void;
   onEnd: () => void;
 };
 
-function DesktopControls({ disabled, topicReady, ended, hasConversation, onCreate, onReload, onEnd }: ControlsProps) {
+function DesktopControls({ disabled, createDisabled, topicReady, ended, canEnd, onCreate, onReload, onEnd }: ControlsProps) {
   const { t } = useI18n();
   return (
     <div className="practice-controls-actions">
       <button type="button" className="button button-secondary button-compact"
-        disabled={disabled || !topicReady} onClick={onCreate}>
+        disabled={disabled || createDisabled || !topicReady} onClick={onCreate}>
         {t('practice.new')}
       </button>
       <button type="button" className="practice-icon-button" aria-label={t('practice.reload')}
         disabled={disabled} onClick={onReload}>
         <RetryIcon />
       </button>
-      {hasConversation && !ended && (
+      {canEnd && !ended && (
         <button type="button" className="button button-secondary button-compact" disabled={disabled} onClick={onEnd}>
           {t('practice.endShort')}
         </button>
@@ -99,7 +105,8 @@ type MobileControlsProps = ControlsProps & {
 };
 
 function MobileControls({
-  sessions, conversation, number, disabled, topicReady, ended, hasConversation, onCreate, onReload, onOpenSession, onEnd,
+  sessions, conversation, number, disabled, createDisabled, topicReady, ended, canEnd, onCreate, onReload,
+  onOpenSession, onEnd,
 }: MobileControlsProps) {
   const { t } = useI18n();
   return (
@@ -108,14 +115,14 @@ function MobileControls({
         disabled={disabled} onOpenSession={onOpenSession} />
       <div className="practice-controls-actions">
         <button type="button" className="practice-icon-button" aria-label={t('practice.new')}
-          disabled={disabled || !topicReady} onClick={onCreate}>
+          disabled={disabled || createDisabled || !topicReady} onClick={onCreate}>
           <PlusIcon />
         </button>
         <button type="button" className="practice-icon-button" aria-label={t('practice.reload')}
           disabled={disabled} onClick={onReload}>
           <RetryIcon />
         </button>
-        {hasConversation && !ended && (
+        {canEnd && !ended && (
           <button type="button" className="button button-secondary button-compact" aria-label={t('practice.end')}
             disabled={disabled} onClick={onEnd}>
             {t('practice.endShort')}
@@ -160,6 +167,13 @@ function SettingsArea({
   );
 }
 
+/** Buổi chưa có lượt trả lời: nhắc gửi câu đầu tiên thay vì hiện nút Kết thúc (CHAKRA-144). */
+function EndHint({ conversation, ended, canEnd }: { conversation: Conversation | null; ended: boolean; canEnd: boolean }) {
+  const { t } = useI18n();
+  if (!conversation || ended || canEnd) return null;
+  return <p className="meta practice-hint">{t('practice.endNeedsTurn')}</p>;
+}
+
 /**
  * Đầu màn luyện tập: dòng meta Buổi · ngày · trạng thái, tiêu đề chủ đề thật của buổi,
  * bộ chọn buổi và các nút tạo buổi, tải lại, kết thúc. Phần này không cuộn cùng hội thoại.
@@ -168,7 +182,8 @@ function SettingsArea({
 export function PracticeHeader({
   sessions, conversation, status, mode, variant = 'mobile', busy, audioBusy, pending, recording, ended, ending,
   difficulty, difficultySaving, autoAdjust, autoAdjustSaving, onAutoAdjustChange, autoAdjusted, onUndoAutoDifficulty,
-  topicReady, onCreate, onReload, onOpenSession, onEnd, onChangeDifficulty, topicSaving, onChangeTopic,
+  topicReady, canEnd, creating, onCreate, onReload, onOpenSession, onEnd, onChangeDifficulty, topicSaving,
+  onChangeTopic,
 }: PracticeHeaderProps) {
   const { t, formatDay } = useI18n();
   const anyActionBusy = actionsBusy(busy, pending, recording, audioBusy, ending);
@@ -187,7 +202,7 @@ export function PracticeHeader({
     autoAdjusted={autoAdjusted} onUndoAutoDifficulty={onUndoAutoDifficulty}
     topicSaving={topicSaving} onChangeTopic={onChangeTopic} />;
   const controls = {
-    disabled: anyActionBusy, topicReady, ended, hasConversation: conversation !== null,
+    disabled: anyActionBusy, createDisabled: anyActionBusy || creating, topicReady, ended, canEnd,
     onCreate, onReload, onEnd,
   };
 
@@ -206,6 +221,7 @@ export function PracticeHeader({
             <DesktopControls {...controls} />
           </div>
           {settingsArea}
+          <EndHint conversation={conversation} ended={ended} canEnd={canEnd} />
         </>
       )}
 
@@ -215,6 +231,7 @@ export function PracticeHeader({
           {settingsArea}
           <MobileControls {...controls} sessions={sessions} conversation={conversation} number={number}
             onOpenSession={onOpenSession} />
+          <EndHint conversation={conversation} ended={ended} canEnd={canEnd} />
         </>
       )}
     </header>

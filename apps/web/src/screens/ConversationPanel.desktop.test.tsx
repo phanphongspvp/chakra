@@ -13,6 +13,9 @@ const cursorId = '00000000-0000-4000-8000-000000000099';
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const page = (items: unknown[], total = items.length, nextCursor: string | null = null) => ({ items, total, nextCursor });
 const detail = (value: object) => ({ ...summary, turns: [], note: null, ...value });
+const turn = {
+  turnId: '00000000-0000-4000-8000-000000000016', input: 'Hello!', status: 'replied', answer: 'Hi there.',
+};
 
 /** jsdom không có matchMedia; giả lập màn hình desktop để render bố cục ba cột. */
 function stubDesktop() {
@@ -32,7 +35,7 @@ describe('luyện tập trên desktop', () => {
   it('dựng ba cột: danh sách buổi, hội thoại và cột gợi ý/ghi chú', async () => {
     stubDesktop();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(page([summary])))
-      .mockResolvedValueOnce(response(detail({ turns: [] }))));
+      .mockResolvedValueOnce(response(detail({ turns: [turn] }))));
     const { container } = render(<ConversationPanel newSessionTopicId={topicId} />);
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Các buổi' })).toBeTruthy();

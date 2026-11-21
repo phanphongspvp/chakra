@@ -20,7 +20,7 @@ const MAX_LENGTH = 2000;
 function NoteTrigger({ page, open, hasNote, onToggle }: { page: boolean; open: boolean; hasNote: boolean; onToggle: () => void }) {
   const { t } = useI18n();
   return (
-    <button type="button" className={page ? 'button button-secondary button-compact' : 'dock-chip'}
+    <button type="button" className={page ? 'button button-secondary' : 'dock-chip'}
       aria-expanded={open} onClick={onToggle}>
       <NoteIcon />
       {page ? t('feedback.openNote') : t('note.chip')}
@@ -146,8 +146,14 @@ export function SessionNote({ conversationId, note, onChange, variant = 'dock' }
   const [status, setStatus] = useState<TranslationKey | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const controller = useRef<AbortController | null>(null);
+  const popover = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    // Bảng ghi chú của màn nhận xét nằm trong vùng cuộn: mở ra thì cuộn tới để thấy ngay.
+    if (!open || !page) return;
+    popover.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, page]);
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
@@ -229,7 +235,7 @@ export function SessionNote({ conversationId, note, onChange, variant = 'dock' }
       <NoteTrigger page={page} open={open} hasNote={note !== null} onToggle={() => setOpen((value) => !value)} />
 
       {open && (
-        <div className={popoverClass(page)} role="group" aria-labelledby="session-note-title">
+        <div ref={popover} className={popoverClass(page)} role="group" aria-labelledby="session-note-title">
           <div className="note-head">
             <p className="eyebrow">{t('note.eyebrow')}</p>
             <h2 id="session-note-title">{t('note.title')}</h2>

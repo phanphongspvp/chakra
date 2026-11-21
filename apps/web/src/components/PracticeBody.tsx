@@ -4,6 +4,7 @@ import { ConversationTranscript } from './ConversationTranscript';
 import { PracticeAlerts, PracticeIdleState } from './PracticeStates';
 import { MilestoneCongrats } from './MilestoneCongrats';
 import { PracticeEndPanel } from './PracticeEndPanel';
+import { NewSessionConfirm } from './NewSessionConfirm';
 import { PracticeFeedback } from './PracticeFeedback';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
@@ -31,10 +32,18 @@ type PracticeBodyProps = {
   confirmEnd: boolean;
   onCancelEnd: () => void;
   onConfirmEnd: () => void;
+  /** Hộp xác nhận tạo buổi mới khi buổi đang mở còn lượt hoặc bản nháp (CHAKRA-144). */
+  confirmNew: boolean;
+  onCancelNew: () => void;
+  onConfirmNew: () => void;
   onShowTranscript: () => void;
   onShowFeedback: () => void;
   onRetryFeedback: () => void;
   onCheckFeedback: () => void;
+  /** Tạo buổi mới từ màn nhận xét (CHAKRA-144). */
+  onCreateSession: () => void;
+  /** Đang tạo buổi mới hoặc đang kết thúc: khóa nút tạo. */
+  createDisabled: boolean;
   onNoteChange: (note: Conversation['note']) => void;
   onPlay: (turnId: string) => void;
   onTranslate: (turnId: string) => void;
@@ -47,8 +56,9 @@ type PracticeBodyProps = {
 export function PracticeBody({
   conversation, message, busy, audioBusy, recording, pending, ending, locked, feedbackError, feedbackView,
   backToFeedback, sendError, pendingTurn, uploadSeconds, speech, translations, confirmEnd,
-  onCancelEnd, onConfirmEnd, onShowTranscript, onShowFeedback, onRetryFeedback, onCheckFeedback, onNoteChange,
-  onPlay, onTranslate, onPrepareRetry, userId,
+  onCancelEnd, onConfirmEnd, confirmNew, onCancelNew, onConfirmNew, onShowTranscript, onShowFeedback,
+  onRetryFeedback, onCheckFeedback, onCreateSession, createDisabled, onNoteChange, onPlay, onTranslate,
+  onPrepareRetry, userId,
 }: PracticeBodyProps) {
   const { t } = useI18n();
   const celebration = useMilestoneCelebration(userId, conversation?.id ?? null, conversation?.endedAt != null);
@@ -59,6 +69,7 @@ export function PracticeBody({
       {bodyAlerts && <PracticeAlerts message={message} />}
 
       <PracticeEndPanel confirmEnd={confirmEnd} onCancel={onCancelEnd} onConfirm={onConfirmEnd} />
+      <NewSessionConfirm open={confirmNew} onCancel={onCancelNew} onConfirm={onConfirmNew} />
 
       {feedbackView && conversation && (
         <>
@@ -66,8 +77,9 @@ export function PracticeBody({
             <MilestoneCongrats milestone={celebration.milestone} onDismiss={celebration.dismiss} />
           )}
           <PracticeFeedback conversation={conversation} ending={ending} errorKey={feedbackError}
-            onRetry={onRetryFeedback} onCheck={onCheckFeedback}
-            onShowTranscript={onShowTranscript} onNoteChange={onNoteChange} speech={speech} onPlay={onPlay} />
+            onRetry={onRetryFeedback} onCheck={onCheckFeedback} onCreate={onCreateSession}
+            createDisabled={createDisabled} onShowTranscript={onShowTranscript} onNoteChange={onNoteChange}
+            speech={speech} onPlay={onPlay} />
         </>
       )}
 

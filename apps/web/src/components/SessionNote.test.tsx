@@ -25,6 +25,25 @@ function Harness({ initial, onChange }: { initial: ConversationNote | null; onCh
 }
 
 describe('Ghi chú học tập', () => {
+  it('bảng ghi chú dạng trang của màn nhận xét vẫn lưu qua PUT', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response(saved));
+    vi.stubGlobal('fetch', fetchMock);
+    const onChange = vi.fn();
+    render(<SessionNote variant="page" conversationId={id} note={null} onChange={onChange} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi chú của buổi' }));
+    expect(screen.getByText('Chưa có ghi chú cho buổi này.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm ghi chú' }));
+    fireEvent.change(screen.getByLabelText('Nội dung ghi chú'), { target: { value: 'Từ vựng: order a latte' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu ghi chú' }));
+
+    expect(await screen.findByText('Đã lưu ghi chú.')).toBeTruthy();
+    expect(onChange).toHaveBeenCalledWith(saved);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(`/api/conversations/${id}/note`);
+    expect(init.method).toBe('PUT');
+  });
+
   it('tạo ghi chú mới bằng PUT và báo đã lưu', async () => {
     const fetchMock = vi.fn().mockResolvedValue(response(saved));
     vi.stubGlobal('fetch', fetchMock);
