@@ -1,6 +1,6 @@
 # ADR-003 — Đăng nhập riêng và sở hữu dữ liệu
 
-**Trạng thái:** Phương án tên tài khoản + mật khẩu được người dùng chọn trong phiên triển khai CHAKRA-10; chi tiết triển khai chờ review. Không đổi trạng thái các ADR trước.
+**Trạng thái:** Phương án tên tài khoản + mật khẩu được người dùng chọn trong phiên triển khai CHAKRA-10; chi tiết triển khai chờ review. Không đổi trạng thái các ADR trước. Từ CHAKRA-148, phần “không mở đăng ký công khai” được thay bằng [ADR-013](ADR-013-public-registration.md); phần phiên, cookie, CSRF và sở hữu dữ liệu ở đây vẫn giữ nguyên.
 
 ## Phương án
 

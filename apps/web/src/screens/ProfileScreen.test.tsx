@@ -18,6 +18,10 @@ function makeSession(overrides: Partial<SessionController> = {}): SessionControl
     message: '',
     logoutFailed: false,
     login: vi.fn(async () => {}),
+    register: vi.fn(async () => 'accepted' as const),
+    resendVerification: vi.fn(async () => 'accepted' as const),
+    verifyEmail: vi.fn(async () => ({ outcome: 'ok' as const, token: 'a'.repeat(64) })),
+    completeRegistration: vi.fn(async () => 'ok' as const),
     logout: vi.fn(async () => {}),
     setAutoDifficulty: vi.fn(),
     ...overrides,
@@ -42,9 +46,9 @@ describe('Hồ sơ', () => {
     render(<ProfileScreen session={session} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'linh.nguyen' })).toBeTruthy();
-    expect(screen.getByText('Tài khoản do chủ hệ thống cấp.')).toBeTruthy();
+    expect(screen.getByText('Tài khoản của bạn.')).toBeTruthy();
     expect(screen.getByText('Quyền riêng tư')).toBeTruthy();
-    expect(screen.getByText(/Email nhắc học do chủ hệ thống cấp/)).toBeTruthy();
+    expect(screen.getByText(/Email đã xác minh khi đăng ký/)).toBeTruthy();
     // Mockup còn câu chờ chủ hệ thống; bản phát hành không được hiện placeholder này.
     expect(screen.queryByText(/Nội dung chính thức do chủ hệ thống cung cấp/)).toBeNull();
 

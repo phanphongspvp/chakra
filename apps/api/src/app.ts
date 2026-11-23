@@ -6,11 +6,17 @@ import { authConfig, type AuthConfig } from './auth/config.js';
 import { registerAuth } from './auth/routes.js';
 import { registerConversations } from './conversations/routes.js';
 import type { ConversationDeps } from './conversations/service.js';
+import type { EmailProvider } from './email/provider.js';
 import { registerPreferences } from './preferences/routes.js';
 import { registerReminders } from './reminders/routes.js';
 
+export type AppDeps = ConversationDeps & {
+  emailProvider?: EmailProvider;
+  now?: () => Date;
+};
+
 // Phụ thuộc nhà cung cấp nằm trong một đối tượng để thêm lớp mới (ví dụ TTS) không phải sửa mọi nơi gọi.
-export function buildApp(options: FastifyServerOptions = {}, database?: Database, config: AuthConfig = authConfig(), deps: ConversationDeps = {}) {
+export function buildApp(options: FastifyServerOptions = {}, database?: Database, config: AuthConfig = authConfig(), deps: AppDeps = {}) {
   const app = Fastify(options);
 
   if (database) {
@@ -24,7 +30,10 @@ export function buildApp(options: FastifyServerOptions = {}, database?: Database
       allowedHeaders: ['Content-Type', 'X-Audio-Seconds'],
       maxAge: 600,
     });
-    registerAuth(app, database, config);
+    registerAuth(app, database, config, {
+      ...(deps.emailProvider ? { emailProvider: deps.emailProvider } : {}),
+      ...(deps.now ? { now: deps.now } : {}),
+    });
     registerPreferences(app, database);
     registerReminders(app, database);
     registerConversations(app, database, deps);

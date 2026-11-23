@@ -12,7 +12,9 @@ const noop = async () => {};
 function renderLogin() {
   return render(
     <I18nProvider>
-      <LoginScreen busy={false} message="" logoutFailed={false} onLogin={noop} onRetryLogout={noop} />
+      <LoginScreen busy={false} message="" logoutFailed={false} onLogin={noop}
+        onRegister={async () => 'accepted'} onResend={async () => 'accepted'}
+        onVerify={async () => ({ outcome: 'ok', token: 'a'.repeat(64) })} onComplete={async () => 'ok'} onRetryLogout={noop} />
     </I18nProvider>,
   );
 }
@@ -38,7 +40,7 @@ describe('i18n song ngữ', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang tiếng Anh - en' }));
 
     expect(await screen.findByText('Speak English, a little at a time.')).toBeTruthy();
-    expect(screen.getByLabelText('Username')).toBeTruthy();
+    expect(screen.getByLabelText('Email or username')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Switch to Vietnamese - vi' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('en');
     expect(window.localStorage.getItem(languageStorageKey)).toBe('en');

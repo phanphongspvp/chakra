@@ -2,6 +2,7 @@ import { buildApp } from './app.js';
 import { openDatabase } from './db/database.js';
 import { authConfig } from './auth/config.js';
 import { createLlm } from './conversations/llm.js';
+import { emailProviderFromEnv, emailProviderKind } from './email/config.js';
 import { createStt } from './stt/stt.js';
 import { createTts } from './tts/tts.js';
 
@@ -17,6 +18,8 @@ try {
   const llm = createLlm();
   const stt = createStt();
   const tts = createTts();
+  const emailKind = emailProviderKind();
+  const emails = emailProviderFromEnv();
   // Dọn file âm thanh còn sót sau sự cố tiến trình; sau đó quét định kỳ để không giữ file lâu trên đĩa.
   await stt.tempStore.sweep().catch((error: unknown) => { console.error('Không thể dọn file âm thanh tạm cũ.', error); });
   await tts.store.sweep().catch((error: unknown) => { console.error('Không thể dọn file giọng nói quá hạn.', error); });
@@ -32,10 +35,14 @@ try {
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
       serializers: { req: (request) => ({ method: request.method }) },
     },
-  }, database, config, { llm, stt, tts });
+  }, database, config, { llm, stt, tts, emailProvider: emails });
   app = server;
   // Ghi rõ nhà cung cấp đang dùng (không phải bí mật) để biết `.env` đã được nạp sau khi khởi động lại.
   server.log.info({ tts: { provider: tts.config.provider, model: tts.config.model, voice: tts.config.voice } }, 'Cấu hình TTS.');
+  server.log.info({ email: { provider: emailKind } }, 'Cấu hình email.');
+  if (emailKind === 'fake') {
+    server.log.warn('EMAIL_PROVIDER=fake: mã xác minh đăng ký không được gửi thật; đặt resend trên production.');
+  }
   await server.listen({ port, host: process.env.API_HOST ?? '127.0.0.1' });
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { reminderSettingsSchema, type ReminderSettings } from '@companion/shared';
 import type { Database } from '../db/database.js';
 import { buildReminderMessage } from './email.js';
-import { ReminderProviderError, type ReminderEmailProvider } from './provider.js';
+import { EmailProviderError, type EmailProvider } from '../email/provider.js';
 import { isSendableHour, localClock } from './time.js';
 
 const DEFAULT_HOUR = 19;
@@ -144,7 +144,7 @@ function isUniqueViolation(error: unknown) {
 }
 
 function failureCode(error: unknown) {
-  return error instanceof ReminderProviderError ? error.code : 'unknown';
+  return error instanceof EmailProviderError ? error.code : 'unknown';
 }
 
 export type SendResult = { due: number; sent: number; failed: number; skipped: number };
@@ -154,7 +154,7 @@ export async function sendDueReminders({
   database, provider, now = new Date(), appUrl, publicApiUrl,
 }: {
   database: Database;
-  provider: ReminderEmailProvider;
+  provider: EmailProvider;
   now?: Date;
   appUrl: string;
   publicApiUrl: string;

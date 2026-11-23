@@ -193,9 +193,23 @@ export function resolveFixture(method, rawUrl, scenario = 'default', body = null
   const verb = method.toUpperCase();
 
   if (pathname === '/api/health') return json(200, { status: 'ok' });
+  // Ba trạng thái xác thực đều chưa đăng nhập: đăng nhập, đăng ký và nhập mã.
+  const signedOut = ['login', 'register', 'verify', 'password'].includes(scenario);
   if (pathname === '/api/auth/me') {
-    return scenario === 'login' ? json(401, { error: 'unauthenticated' }) : json(200, session);
+    return signedOut ? json(401, { error: 'unauthenticated' }) : json(200, session);
   }
+
+  // Đăng ký công khai (CHAKRA-148) dùng phản hồi giả, không gửi email thật.
+  if (verb === 'POST' && pathname === '/api/auth/register') {
+    return json(202, { message: 'Nếu email có thể đăng ký, mã xác minh sẽ được gửi trong ít phút.' });
+  }
+  if (verb === 'POST' && pathname === '/api/auth/register/resend') {
+    return json(202, { message: 'Nếu email có thể đăng ký, mã xác minh sẽ được gửi trong ít phút.' });
+  }
+  if (verb === 'POST' && pathname === '/api/auth/register/verify') {
+    return json(200, { verificationToken: 'a'.repeat(64) });
+  }
+  if (verb === 'POST' && pathname === '/api/auth/register/complete') return json(200, session);
 
   if (pathname === '/api/reminders') {
     const email = scenario === 'reminder-no-email' ? null : 'ban_hoc@example.com';

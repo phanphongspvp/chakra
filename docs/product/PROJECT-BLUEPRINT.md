@@ -28,7 +28,7 @@
 ### MVP — phiên bản tối thiểu có thể sử dụng
 
 - **4.1 Hoàn thành vòng học:** chủ đề → luyện nói → gợi ý → kết thúc → góp ý → lưu.
-- **4.2 Sẵn sàng cho nhiều người dùng riêng tư:** dữ liệu tách theo người dùng, có đăng nhập, không mở đăng ký công khai.
+- **4.2 Sẵn sàng cho nhiều người dùng riêng tư:** dữ liệu tách theo người dùng, có đăng nhập. Đăng ký công khai bằng email `@gmail.com`: xác minh mã OTP rồi đặt mật khẩu, hoặc Google (CHAKRA-148, [ADR-013](../decisions/ADR-013-public-registration.md)); tài khoản do CLI cấp vẫn dùng được cho người dùng cũ.
 - **4.3 Lịch sử có ích:** lưu bản chép lời dạng văn bản, điểm sửa, ghi chú học tập và tiến bộ; mặc định không lưu âm thanh gốc lâu dài.
 - **4.4 PWA ưu tiên điện thoại:** web thích ứng với màn hình, hỗ trợ cài đặt trong MVP; một số tính năng phụ thuộc trình duyệt và AI cần mạng.
 
@@ -67,7 +67,7 @@
 
 ## Không nằm trong MVP ban đầu
 
-Hội thoại giọng nói thời gian thực; AI hoạt động không cần mạng; đăng ký công khai; hệ thống trò chơi/phần thưởng phức tạp; nhắc học Telegram theo lịch; cơ sở dữ liệu vector; Kubernetes; hàng đợi riêng; chứng nhận CEFR nâng cao.
+Hội thoại giọng nói thời gian thực; AI hoạt động không cần mạng; hệ thống trò chơi/phần thưởng phức tạp; nhắc học Telegram theo lịch; cơ sở dữ liệu vector; Kubernetes; hàng đợi riêng; chứng nhận CEFR nâng cao.
 
 ## Tiêu chí thành công
 

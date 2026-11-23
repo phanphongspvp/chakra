@@ -277,7 +277,7 @@ describe('khung ứng dụng', () => {
     expect(await screen.findByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
     expect(window.location.pathname).toBe('/profile');
 
-    fireEvent.change(screen.getByLabelText('Tên tài khoản'), { target: { value: 'learner_a' } });
+    fireEvent.change(screen.getByLabelText('Email hoặc tên tài khoản'), { target: { value: 'learner_a' } });
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'fake-testing-password-only-123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
@@ -304,7 +304,7 @@ describe('khung ứng dụng', () => {
     render(<App />);
     expect(await screen.findByText('Luyện nói tiếng Anh, từng chút một.')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Tên tài khoản'), { target: { value: 'learner_a' } });
+    fireEvent.change(screen.getByLabelText('Email hoặc tên tài khoản'), { target: { value: 'learner_a' } });
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'fake-testing-password-only-123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
