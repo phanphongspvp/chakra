@@ -1,12 +1,9 @@
+import type { EmailMessage } from '../email/provider.js';
+
 // Nội dung email nhắc học (CHAKRA-134): câu chung, không chứa bản chép lời,
 // ghi chú, chủ đề hay bất kỳ dữ liệu học tập nào của người dùng.
-export type ReminderMessage = {
-  to: string;
-  subject: string;
-  text: string;
-  html: string;
-  unsubscribeUrl: string;
-};
+// Header huỷ một-chạm thuộc riêng thư nhắc học, không thuộc lớp email dùng chung.
+export type ReminderMessage = EmailMessage & { unsubscribeUrl: string };
 
 const SUBJECT = 'Một buổi luyện tiếng Anh hôm nay?';
 
@@ -38,5 +35,15 @@ export function buildReminderMessage({ to, appUrl, unsubscribeUrl }: { to: strin
     `<a href="${escapeHtml(unsubscribeUrl)}">Hủy nhận email nhắc học</a></p>`,
     '</body></html>',
   ].join('');
-  return { to, subject: SUBJECT, text, html, unsubscribeUrl };
+  return {
+    to,
+    subject: SUBJECT,
+    text,
+    html,
+    unsubscribeUrl,
+    headers: {
+      'List-Unsubscribe': `<${unsubscribeUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  };
 }

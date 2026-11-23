@@ -12,14 +12,46 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export const usernameSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9._-]{2,31}$/);
 export const passwordSchema = z.string().min(15).max(128);
 export const userIdSchema = z.uuid();
+
+// Đăng ký công khai (CHAKRA-148): chỉ nhận email @gmail.com, chuẩn hoá chữ thường.
+// Email là tên tài khoản của người tự đăng ký; tài khoản CLI cũ vẫn dùng tên ngắn.
+export const emailAddressSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
+export const gmailAddressSchema = emailAddressSchema.refine((value) => value.endsWith('@gmail.com'), {
+  message: 'Chỉ hỗ trợ email @gmail.com.',
+});
+export const accountNameSchema = z.union([usernameSchema, emailAddressSchema]);
+export const verificationCodeSchema = z.string().regex(/^\d{6}$/);
+export const verificationTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
+// Bước 1 chỉ nhận email; mật khẩu và đồng ý quyền riêng tư chỉ đến sau khi xác minh OTP.
+export const registerRequestSchema = z.object({
+  email: gmailAddressSchema,
+}).strict();
+export const verifyEmailRequestSchema = z.object({
+  email: gmailAddressSchema,
+  code: verificationCodeSchema,
+}).strict();
+export const verificationResponseSchema = z.object({
+  verificationToken: verificationTokenSchema,
+}).strict();
+export const completeRegistrationSchema = z.object({
+  email: gmailAddressSchema,
+  verificationToken: verificationTokenSchema,
+  password: passwordSchema,
+  // Bắt buộc đồng ý điều khoản/quyền riêng tư trước khi tạo tài khoản.
+  consent: z.literal(true),
+}).strict();
+export const resendVerificationSchema = z.object({
+  email: gmailAddressSchema,
+}).strict();
+
 export const loginRequestSchema = z.object({
-  username: usernameSchema,
+  identifier: z.string().trim().toLowerCase().min(1).max(254),
   password: passwordSchema,
 }).strict();
 export const sessionResponseSchema = z.object({
   user: z.object({
     id: userIdSchema,
-    username: usernameSchema,
+    username: accountNameSchema,
     createdAt: z.iso.datetime(),
     // Tùy chọn tự điều chỉnh độ khó (CHAKRA-131); mặc định bật cho phiên bản cũ.
     autoDifficulty: z.boolean().default(true),

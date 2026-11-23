@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema, dailyTopicResponseSchema,
   healthResponseSchema, practiceProgressSchema, reminderSettingsSchema, sessionResponseSchema,
+  verificationResponseSchema,
 } from '../packages/shared/dist/index.js';
 import { fixtureIds, resolveFixture } from './ui-fixtures.mjs';
 
@@ -100,6 +101,13 @@ test('kịch bản đang tải bản ghi và mic bị chặn giữ nguyên dữ 
 
 test('màn đăng nhập nhận 401 còn endpoint lạ nhận 404', () => {
   assert.equal(get('/api/auth/me', 'login').status, 401);
+  assert.equal(get('/api/auth/me', 'register').status, 401);
+  assert.equal(get('/api/auth/me', 'verify').status, 401);
+  assert.equal(get('/api/auth/me', 'password').status, 401);
+  assert.equal(resolveFixture('POST', '/api/auth/register', 'verify').status, 202);
+  assert.equal(resolveFixture('POST', '/api/auth/register/resend', 'verify').status, 202);
+  parsed(verificationResponseSchema, resolveFixture('POST', '/api/auth/register/verify', 'verify').body, 'xác minh email');
+  parsed(sessionResponseSchema, resolveFixture('POST', '/api/auth/register/complete', 'verify').body, 'hoàn tất đăng ký');
   assert.equal(get('/api/khong-ton-tai').status, 404);
   assert.equal(get(`/api/conversations/${fixtureIds.older}`).status, 200);
   assert.equal(get('/api/conversations/00000000-0000-4000-8000-000000000000').status, 404);

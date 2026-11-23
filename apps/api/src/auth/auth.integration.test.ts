@@ -8,7 +8,7 @@ import { databaseUrl, openDatabase, type Database } from '../db/database.js';
 import { createAdminPool, migratePrisma } from '../test-database.js';
 import { createUser } from '../db/users.js';
 import { authConfig } from './config.js';
-import { provisionAccount } from './accounts.js';
+import { provisionAccount, setAccountEmail } from './accounts.js';
 import { tokenHash } from './service.js';
 import { verifyPassword } from './password.js';
 
@@ -38,7 +38,7 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
   const cookie = (response: { headers: Record<string, unknown> }) => String(response.headers['set-cookie']).split(';')[0]!;
   const login = (username = 'learner_a', value = password, oldCookie?: string) => app.inject({
     method: 'POST', url: '/auth/login', headers: { ...headers, ...(oldCookie ? { cookie: oldCookie } : {}) },
-    payload: { username, password: value },
+    payload: { identifier: username, password: value },
   });
 
   beforeAll(async () => {
@@ -130,7 +130,7 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
       expect(unknown.body).not.toContain(password);
       expect((await app.inject({ method: 'PATCH', url: '/auth/me', headers: { ...headers, cookie: authCookie }, payload: { userId: other } })).statusCode).toBe(404);
     }
-    expect((await app.inject({ method: 'POST', url: '/auth/login', headers, payload: { username: 'learner_a', password, userId: userB } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/auth/login', headers, payload: { identifier: 'learner_a', password, userId: userB } })).statusCode).toBe(400);
   });
 
   it('thiếu phiên, giả mạo, hết hạn và phát lại sau logout đều trả 401', async () => {
@@ -168,9 +168,16 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
     expect(wrong.body).toBe(missing.body);
   });
 
+  it('email nhắc học do CLI gán không dùng được để đăng nhập', async () => {
+    await setAccountEmail(database, 'learner_a', 'learner.a@gmail.com');
+
+    expect((await login('learner_a')).statusCode).toBe(200);
+    expect((await login('learner.a@gmail.com')).statusCode).toBe(401);
+  });
+
   it('giới hạn 5 lần đăng nhập mỗi phút/IP và không tin x-forwarded-for', async () => {
     for (let i = 0; i < 5; i++) expect((await login('unknown_user')).statusCode).toBe(401);
-    const blocked = await app.inject({ method: 'POST', url: '/auth/login', headers: { ...headers, 'x-forwarded-for': '192.0.2.5' }, payload: { username: 'learner_a', password } });
+    const blocked = await app.inject({ method: 'POST', url: '/auth/login', headers: { ...headers, 'x-forwarded-for': '192.0.2.5' }, payload: { identifier: 'learner_a', password } });
     expect(blocked.statusCode).toBe(429);
     expect(blocked.headers['retry-after']).toBeDefined();
   });
@@ -179,7 +186,7 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
     const proxied = buildApp({ trustProxy: '127.0.0.1' }, await openDatabase(isolated.href), authConfig({ APP_ORIGIN: origin }));
     try {
       const attempt = (ip: string) => proxied.inject({ method: 'POST', url: '/auth/login', remoteAddress: '127.0.0.1',
-        headers: { ...headers, 'x-forwarded-for': ip }, payload: { username: 'unknown_user', password } });
+        headers: { ...headers, 'x-forwarded-for': ip }, payload: { identifier: 'unknown_user', password } });
       for (let i = 0; i < 5; i++) expect((await attempt('192.0.2.10')).statusCode).toBe(401);
       expect((await attempt('192.0.2.10')).statusCode).toBe(429);
       expect((await attempt('192.0.2.11')).statusCode).toBe(401);
@@ -202,7 +209,7 @@ describe('đăng nhập và phân quyền trên PostgreSQL thật', () => {
   it('HTTPS production đặt cookie Host, Secure và HttpOnly', async () => {
     const secureApp = buildApp({}, await openDatabase(isolated.href), authConfig({ NODE_ENV: 'production', APP_ORIGIN: 'https://companion.example' }));
     try {
-      const response = await secureApp.inject({ method: 'POST', url: '/auth/login', headers: { ...headers, origin: 'https://companion.example' }, payload: { username: 'learner_a', password } });
+      const response = await secureApp.inject({ method: 'POST', url: '/auth/login', headers: { ...headers, origin: 'https://companion.example' }, payload: { identifier: 'learner_a', password } });
       expect(response.statusCode).toBe(200);
       expect(response.headers['set-cookie']).toContain('__Host-chakra-session=');
       expect(response.headers['set-cookie']).toContain('Secure');

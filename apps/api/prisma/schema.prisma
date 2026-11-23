@@ -38,12 +38,41 @@ model UserAccount {
   username     String        @unique
   passwordHash String        @map("password_hash")
   active       Boolean       @default(true)
-  // Email do chủ hệ thống cấp, chỉ dùng cho nhắc học (CHAKRA-134); không dùng để đăng nhập.
+  // Email đăng nhập/đã xác minh của tài khoản tự đăng ký, hoặc email nhắc học do
+  // chủ hệ thống cấp cho tài khoản CLI (CHAKRA-134). Chỉ email đã xác minh được đăng nhập.
   email        String?       @unique
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  termsAcceptedAt DateTime?  @map("terms_accepted_at") @db.Timestamptz(6)
   user         User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   sessions     AuthSession[]
 
   @@map("user_accounts")
+}
+
+// Đăng ký đang chờ xác minh OTP (CHAKRA-148). Không giữ mật khẩu trước khi
+// xác minh; sau khi OTP đúng chỉ lưu băm token cho phép đặt mật khẩu.
+model PendingRegistration {
+  email          String   @id
+  codeHash       String   @map("code_hash")
+  codeExpiresAt  DateTime @map("code_expires_at") @db.Timestamptz(6)
+  failedAttempts Int      @default(0) @map("failed_attempts")
+  verifiedAt     DateTime? @map("verified_at") @db.Timestamptz(6)
+  verificationTokenHash String? @map("verification_token_hash")
+  verificationExpiresAt DateTime? @map("verification_expires_at") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("pending_registrations")
+}
+
+// Đếm số lần gửi mã theo email; có mặt cho cả email đã tồn tại để không lộ qua 429.
+model RegistrationThrottle {
+  email           String   @id
+  windowStartedAt DateTime @map("window_started_at") @db.Timestamptz(6)
+  sendCount       Int      @map("send_count")
+  lastSentAt      DateTime @map("last_sent_at") @db.Timestamptz(6)
+
+  @@map("registration_throttles")
 }
 
 model AuthSession {

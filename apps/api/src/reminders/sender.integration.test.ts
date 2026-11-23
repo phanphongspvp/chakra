@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { provisionAccount, setAccountEmail } from '../auth/accounts.js';
 import { databaseUrl, openDatabase, type Database } from '../db/database.js';
 import { createAdminPool, migratePrisma } from '../test-database.js';
-import { fakeReminderProvider, type ReminderEmailProvider } from './provider.js';
+import { fakeEmailProvider, type EmailProvider } from '../email/provider.js';
 import { sendDueReminders } from './service.js';
 
 const base = new URL(databaseUrl(process.env.TEST_DATABASE_URL));
@@ -57,17 +57,17 @@ describe('bộ gửi nhắc học trên PostgreSQL thật', () => {
     'UPDATE users SET reminder_enabled = true, reminder_hour = $2, reminder_timezone = $3, reminder_consent_at = CURRENT_TIMESTAMP WHERE id = $1',
     [userId, hour, 'Asia/Ho_Chi_Minh'],
   );
-  const run = (provider: ReminderEmailProvider = fakeReminderProvider(), now = MORNING) => sendDueReminders({
+  const run = (provider: EmailProvider = fakeEmailProvider(), now = MORNING) => sendDueReminders({
     database, provider, now, appUrl: APP_URL, publicApiUrl: API_URL,
   });
 
   it('gửi đúng một email trong ngày và không gửi lặp khi chạy lại', async () => {
     await enable(userA);
-    const provider = fakeReminderProvider();
+    const provider = fakeEmailProvider();
     expect(await run(provider)).toEqual({ due: 1, sent: 1, failed: 0, skipped: 0 });
     expect(provider.messages).toHaveLength(1);
     expect(provider.messages[0]?.to).toBe('sender.a@example.com');
-    expect(provider.messages[0]?.unsubscribeUrl).toMatch(/^https:\/\/api\.example\/reminders\/unsubscribe\?token=[a-f0-9]{64}$/);
+    expect(provider.messages[0]?.headers?.['List-Unsubscribe']).toMatch(/^<https:\/\/api\.example\/reminders\/unsubscribe\?token=[a-f0-9]{64}>$/);
 
     expect(await run(provider)).toEqual({ due: 0, sent: 0, failed: 0, skipped: 0 });
     expect(provider.messages).toHaveLength(1);
@@ -84,7 +84,7 @@ describe('bộ gửi nhắc học trên PostgreSQL thật', () => {
     // Buổi mới chưa có lượt không tính là đã luyện (cùng quy ước GET /progress).
     await sql.query("INSERT INTO conversations (user_id, created_at, topic) VALUES ($1, $2, 'hobbies')", [userC, '2026-11-18T02:30:00.000Z']);
 
-    const provider = fakeReminderProvider();
+    const provider = fakeEmailProvider();
     expect(await run(provider)).toEqual({ due: 2, sent: 2, failed: 0, skipped: 0 });
     expect(provider.messages.map((message) => message.to).sort()).toEqual(['sender.a@example.com', 'sender.c@example.com']);
     expect((await sql.query('SELECT 1 FROM reminder_deliveries WHERE user_id = $1', [userB])).rowCount).toBe(0);
@@ -93,7 +93,7 @@ describe('bộ gửi nhắc học trên PostgreSQL thật', () => {
 
   it('không gửi ngoài khung 08:00–20:59 theo giờ người dùng', async () => {
     await enable(userA, 20);
-    const provider = fakeReminderProvider();
+    const provider = fakeEmailProvider();
     // 14:00 UTC = 21:00 tại Asia/Ho_Chi_Minh.
     expect(await run(provider, new Date('2026-11-18T14:00:00.000Z'))).toEqual({ due: 0, sent: 0, failed: 0, skipped: 0 });
     expect(provider.messages).toHaveLength(0);
@@ -101,11 +101,11 @@ describe('bộ gửi nhắc học trên PostgreSQL thật', () => {
 
   it('lỗi nhà cung cấp được ghi nhận và không tự thử lại trong ngày', async () => {
     await enable(userA);
-    const provider: ReminderEmailProvider = { send: async () => { throw new Error('mạng lỗi'); } };
+    const provider: EmailProvider = { send: async () => { throw new Error('mạng lỗi'); } };
     expect(await run(provider)).toEqual({ due: 1, sent: 0, failed: 1, skipped: 0 });
     const deliveries = await sql.query('SELECT status, failure_code FROM reminder_deliveries WHERE user_id = $1', [userA]);
     expect(deliveries.rows).toEqual([{ status: 'failed', failure_code: 'unknown' }]);
-    const retry = fakeReminderProvider();
+    const retry = fakeEmailProvider();
     expect(await run(retry)).toEqual({ due: 0, sent: 0, failed: 0, skipped: 0 });
     expect(retry.messages).toHaveLength(0);
   });
@@ -117,7 +117,7 @@ describe('bộ gửi nhắc học trên PostgreSQL thật', () => {
     await sql.query('INSERT INTO conversation_notes (session_id, content) VALUES ($1, $2)', [sessionId, 'Bí mật ghi chú người học']);
     await sql.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Bí mật bản chép lời', 'replied', 'Một câu trả lời')", [sessionId, randomUUID()]);
 
-    const provider = fakeReminderProvider();
+    const provider = fakeEmailProvider();
     await run(provider);
     const message = provider.messages[0];
     if (!message) throw new Error('Không có thư để kiểm tra.');
@@ -129,7 +129,7 @@ describe('bộ gửi nhắc học trên PostgreSQL thật', () => {
   it('bản ghi đang giữ chỗ cũng chặn gửi lần hai', async () => {
     await enable(userA);
     await sql.query("INSERT INTO reminder_deliveries (user_id, local_date, status) VALUES ($1, '2026-11-18', 'sending')", [userA]);
-    const provider = fakeReminderProvider();
+    const provider = fakeEmailProvider();
     expect(await run(provider)).toEqual({ due: 0, sent: 0, failed: 0, skipped: 0 });
     expect(provider.messages).toHaveLength(0);
   });

@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { sessionResponseSchema, type SessionResponse } from '@companion/shared';
+import { sessionResponseSchema, verificationResponseSchema, type SessionResponse } from '@companion/shared';
 import { AuthError, authRequest, currentSession } from '../lib/auth';
 import { isOnline } from '../lib/network';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
+
+export type RegistrationOutcome = 'accepted' | 'registered' | 'invalid' | 'throttled' | 'offline' | 'error';
+export type VerificationOutcome = 'ok' | 'invalid' | 'throttled' | 'offline' | 'error';
+export type VerificationResult =
+  | { outcome: 'ok'; token: string }
+  | { outcome: Exclude<VerificationOutcome, 'ok'> };
 
 export type SessionController = {
   session: SessionResponse | null;
@@ -11,7 +17,11 @@ export type SessionController = {
   busy: boolean;
   message: string;
   logoutFailed: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string) => Promise<void>;
+  register: (email: string) => Promise<RegistrationOutcome>;
+  resendVerification: (email: string) => Promise<RegistrationOutcome>;
+  verifyEmail: (email: string, code: string) => Promise<VerificationResult>;
+  completeRegistration: (email: string, token: string, password: string) => Promise<VerificationOutcome>;
   logout: () => Promise<void>;
   /** Cập nhật tùy chọn đã lưu thành công để các màn hình khác thấy ngay, không gọi API lại. */
   setAutoDifficulty: (value: boolean) => void;
@@ -88,13 +98,13 @@ export function useSession(): SessionController {
     return () => window.clearTimeout(timer);
   }, [session]);
 
-  async function login(username: string, password: string) {
+  async function login(identifier: string, password: string) {
     authPending.current = true;
     const current = ++generation.current;
     setBusy(true);
     setLogoutFailed(false);
     setMessageKey(null);
-    const body = JSON.stringify({ username, password });
+    const body = JSON.stringify({ identifier, password });
     try {
       const response = await authRequest('login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       const value = sessionResponseSchema.parse(await response.json());
@@ -113,6 +123,80 @@ export function useSession(): SessionController {
       authPending.current = false;
       setBusy(false);
     }
+  }
+
+  /** Gọi endpoint đăng ký công khai và ánh xạ lỗi thành kết quả cho màn hình. */
+  async function postRegistration(path: 'register' | 'register/resend', payload: Record<string, unknown>): Promise<RegistrationOutcome> {
+    try {
+      await authRequest(path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      return 'accepted';
+    } catch (error) {
+      if (!isOnline()) return 'offline';
+      if (error instanceof AuthError && error.status === 429) return 'throttled';
+      if (error instanceof AuthError && error.status === 409) return 'registered';
+      if (error instanceof AuthError && error.status === 400) return 'invalid';
+      return 'error';
+    }
+  }
+
+  /** Chạy thao tác xác thực với trạng thái bận dùng chung, giữ cờ chống kiểm tra phiên chen ngang. */
+  async function runAuth<T>(operation: (generationAtStart: number) => Promise<T>): Promise<T> {
+    authPending.current = true;
+    const current = ++generation.current;
+    setBusy(true);
+    setMessageKey(null);
+    try {
+      return await operation(current);
+    } finally {
+      if (generation.current === current) authPending.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function register(email: string) {
+    return runAuth(() => postRegistration('register', { email }));
+  }
+
+  async function resendVerification(email: string) {
+    return runAuth(() => postRegistration('register/resend', { email }));
+  }
+
+  async function verifyEmail(email: string, code: string): Promise<VerificationResult> {
+    return runAuth(async () => {
+      try {
+        const response = await authRequest('register/verify', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code }),
+        });
+        const value = verificationResponseSchema.parse(await response.json());
+        return { outcome: 'ok' as const, token: value.verificationToken };
+      } catch (error) {
+        if (!isOnline()) return { outcome: 'offline' as const };
+        if (error instanceof AuthError && error.status === 429) return { outcome: 'throttled' as const };
+        if (error instanceof AuthError && error.status === 400) return { outcome: 'invalid' as const };
+        return { outcome: 'error' as const };
+      }
+    });
+  }
+
+  async function completeRegistration(email: string, token: string, password: string): Promise<VerificationOutcome> {
+    return runAuth(async (current) => {
+      try {
+        const response = await authRequest('register/complete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, verificationToken: token, password, consent: true }),
+        });
+        const value = sessionResponseSchema.parse(await response.json());
+        if (generation.current === current) setSession(value);
+        return 'ok';
+      } catch (error) {
+        if (!isOnline()) return 'offline';
+        if (error instanceof AuthError && error.status === 429) return 'throttled';
+        if (error instanceof AuthError && error.status === 400) return 'invalid';
+        return 'error';
+      }
+    });
   }
 
   async function logout() {
@@ -142,6 +226,10 @@ export function useSession(): SessionController {
     message: messageKey ? t(messageKey) : '',
     logoutFailed,
     login,
+    register,
+    resendVerification,
+    verifyEmail,
+    completeRegistration,
     logout,
     setAutoDifficulty(value: boolean) {
       setSession((current) => current ? { ...current, user: { ...current.user, autoDifficulty: value } } : current);

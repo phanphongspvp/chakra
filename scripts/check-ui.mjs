@@ -50,6 +50,30 @@ const SCREENS = {
 const SCENARIOS = [
   { id: 'login', label: 'Đăng nhập', screens: ['login'] },
   {
+    id: 'register', label: 'Đăng ký bằng email', screens: ['login'], expect: { login: '#register-email' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Tạo tài khoản mới' }).click();
+    },
+  },
+  {
+    id: 'verify', label: 'Nhập mã xác minh', screens: ['login'], expect: { login: '#verify-code' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Tạo tài khoản mới' }).click();
+      await page.getByLabel('Email @gmail.com').fill('learner.ui@gmail.com');
+      await page.getByRole('button', { name: 'Gửi mã xác minh' }).click();
+    },
+  },
+  {
+    id: 'password', label: 'Tạo mật khẩu', screens: ['login'], expect: { login: '#register-password' },
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Tạo tài khoản mới' }).click();
+      await page.getByLabel('Email @gmail.com').fill('learner.ui@gmail.com');
+      await page.getByRole('button', { name: 'Gửi mã xác minh' }).click();
+      await page.locator('#verify-code').fill('012345');
+      await page.getByRole('button', { name: 'Xác minh email' }).click();
+    },
+  },
+  {
     id: 'default', label: 'Dữ liệu mặc định', screens: ['home', 'practice', 'history', 'profile'],
     expect: { home: '.recent-list', practice: '.turn-ai', history: '.history-list', profile: '.profile-api-status' },
   },

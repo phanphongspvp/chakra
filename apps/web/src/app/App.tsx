@@ -129,6 +129,10 @@ function AppContent() {
           message={session.message}
           logoutFailed={session.logoutFailed}
           onLogin={session.login}
+          onRegister={session.register}
+          onResend={session.resendVerification}
+          onVerify={session.verifyEmail}
+          onComplete={session.completeRegistration}
           onRetryLogout={session.logout}
         />
       </>
