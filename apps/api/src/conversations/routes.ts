@@ -1,6 +1,6 @@
 import {
   audioMimeTypes, conversationIdSchema, conversationListQuerySchema, createConversationSchema, emptyJsonBodySchema,
-  saveConversationNoteSchema, sendTurnSchema, setConversationDifficultySchema, setConversationTopicSchema, turnIdSchema,
+  saveConversationNoteSchema, sendTurnSchema, setConversationLevelSchema, setConversationTopicSchema, turnIdSchema,
 } from '@companion/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../db/database.js';
@@ -35,12 +35,12 @@ export function registerConversations(app: FastifyInstance, database: Database, 
       if (!id.success) return reply.code(400).send({ message: 'Mã buổi không hợp lệ.' });
       return service.read(request.authenticatedSession!.user.id, id.data);
     });
-    // Đổi mức độ khó của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
-    app.patch<{ Params: { sessionId: string } }>('/conversations/:sessionId/difficulty', { bodyLimit: 256 }, async (request, reply) => {
+    // Đổi mức CEFR của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
+    app.patch<{ Params: { sessionId: string } }>('/conversations/:sessionId/level', { bodyLimit: 256 }, async (request, reply) => {
       const id = conversationIdSchema.safeParse(request.params.sessionId);
-      const body = setConversationDifficultySchema.safeParse(request.body);
-      if (!id.success || !body.success) return reply.code(400).send({ message: 'Độ khó không hợp lệ.' });
-      return service.setDifficulty(request.authenticatedSession!.user.id, id.data, body.data.difficulty);
+      const body = setConversationLevelSchema.safeParse(request.body);
+      if (!id.success || !body.success) return reply.code(400).send({ message: 'Mức không hợp lệ.' });
+      return service.setLevel(request.authenticatedSession!.user.id, id.data, body.data.level);
     });
     // Đổi chủ đề của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
     app.patch<{ Params: { sessionId: string } }>('/conversations/:sessionId/topic', { bodyLimit: 256 }, async (request, reply) => {

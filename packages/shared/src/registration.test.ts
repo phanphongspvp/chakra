@@ -110,7 +110,7 @@ describe('đăng nhập bằng email hoặc tên tài khoản', () => {
 describe('hồ sơ phiên với tên tài khoản là email', () => {
   it('nhận tên tài khoản cũ và email đã đăng ký', () => {
     const base = {
-      user: { id: '00000000-0000-4000-8000-000000000001', createdAt: '2026-11-21T00:00:00.000Z', autoDifficulty: true },
+      user: { id: '00000000-0000-4000-8000-000000000001', createdAt: '2026-11-21T00:00:00.000Z' },
       expiresAt: '2026-11-21T08:00:00.000Z',
     };
     expect(sessionResponseSchema.parse({ ...base, user: { ...base.user, username: 'learner_a' } }).user.username)

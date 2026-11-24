@@ -24,7 +24,7 @@ describe('adapter Gemini (fetch giả, không gọi mạng)', () => {
     const body = JSON.parse(init.body as string);
     expect(body.contents.map((item: { role: string }) => item.role)).toEqual(['user', 'model', 'user']);
     expect(body.generationConfig.maxOutputTokens).toBe(150);
-    expect(body.systemInstruction.parts[0].text).toMatch(/A1-A2/);
+    expect(body.systemInstruction.parts[0].text).toContain('friendly English conversation partner');
     expect(init.body).not.toContain(secret);
   });
 

@@ -34,7 +34,8 @@ async function seedLegacyData(sql: Pool) {
     INSERT INTO user_accounts (user_id, username, password_hash, active) VALUES
       ('00000000-0000-4000-8000-000000000001', 'phase1_existing', 'test-hash', true);
     INSERT INTO conversations (id, user_id, topic, topic_title) VALUES
-      ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'daily-routine', 'Daily routine');
+      ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'daily-routine', 'Daily routine'),
+      ('00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000001', 'work-and-study', 'Work and study');
     INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES
       ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 'Hello', 'replied', 'Hi');
     INSERT INTO llm_usage (user_id, session_id, turn_id, reserved_tokens, used_tokens) VALUES
@@ -106,7 +107,7 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
     expect(rows.rows.map((row) => row.table_name)).toEqual(expect.arrayContaining(tableNames));
     const history = await emptySql.query<{ n: number }>('SELECT count(*)::int AS n FROM "_prisma_migrations"');
-    expect(history.rows[0]!.n).toBe(13);
+    expect(history.rows[0]!.n).toBe(14);
   });
 
   it('giữ CHECK constraint, partial index và identity của schema cũ', async () => {
@@ -152,7 +153,7 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
   it('nâng cấp database có dữ liệu: baseline được resolve, session_locks được áp dụng và dữ liệu giữ nguyên', async () => {
     expect(await upgradeDatabase.user.count()).toBe(1);
     expect(await upgradeDatabase.userAccount.count()).toBe(1);
-    expect(await upgradeDatabase.conversation.count()).toBe(1);
+    expect(await upgradeDatabase.conversation.count()).toBe(2);
     expect(await upgradeDatabase.conversationTurn.count()).toBe(1);
     expect(await upgradeDatabase.llmUsage.count()).toBe(1);
     expect(await upgradeDatabase.sttUsage.count()).toBe(1);
@@ -174,7 +175,19 @@ describe('Prisma baseline trên PostgreSQL thật', () => {
       '20261118100000_reminders',
       '20261121000000_public_registration',
       '20261123090000_registration_password_after_otp',
+      '20261123120000_cefr_level',
     ]);
+    // CHAKRA-149: buổi cũ nhận mức CEFR từ chủ đề, chủ đề lạ/mất dữ liệu về A1.
+    const levels = await upgradeSql.query<{ id: string; level: string }>(
+      'SELECT id, level FROM conversations ORDER BY id');
+    expect(levels.rows).toEqual([
+      { id: '00000000-0000-4000-8000-000000000002', level: 'A1' },
+      { id: '00000000-0000-4000-8000-000000000004', level: 'B1' },
+    ]);
+    const removed = await upgradeSql.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND column_name IN ('difficulty', 'auto_difficulty_hold_until', 'auto_difficulty')`);
+    expect(removed.rows).toEqual([]);
     expect((await upgradeSql.query('SELECT count(*)::int AS n FROM pgmigrations')).rows[0]!.n).toBe(1);
     const next = await upgradeSql.query<{ position: string }>(
       `INSERT INTO conversation_turns (session_id, turn_id, input, status, answer)

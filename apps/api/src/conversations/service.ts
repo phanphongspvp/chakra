@@ -6,16 +6,15 @@ import {
   type SendTurn,
 } from '@companion/shared';
 import { acquireSessionLock, releaseSessionLock } from '../db/session-locks.js';
-import { applyAutoDifficulty } from './auto-difficulty.js';
 import { buildContext } from './context.js';
-import { conversationDifficultyService } from './difficulty-service.js';
+import { conversationLevelService } from './level-service.js';
 import { ConversationError } from './errors.js';
 import { conversationFeedbackService, feedbackSelect, feedbackView } from './feedback-service.js';
 import { createLlm, type Llm } from './llm.js';
 import { loadLearnerMemory } from './memory-service.js';
 import { conversationNoteService, noteSelect, noteView } from './note-service.js';
 import { conversationProgressService } from './progress-service.js';
-import { difficultyOf, summarySelect, toListItem, toSummary } from './summary.js';
+import { levelOf, summarySelect, toListItem, toSummary } from './summary.js';
 import { conversationTopicService } from './topic-service.js';
 import { conversationTranslationService, translatedTurn, turnTranslationSelect } from './translation-service.js';
 import { callProvider } from './reply-call.js';
@@ -102,7 +101,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
   const waitingSends: (() => void)[] = [];
   const feedback = conversationFeedbackService(database, log, { provider, config }, withSlot);
   const notes = conversationNoteService(database);
-  const difficulties = conversationDifficultyService(database);
+  const levels = conversationLevelService(database);
   const topics = conversationTopicService(database);
   const translations = conversationTranslationService(database, log, { provider, config });
   const progress = conversationProgressService(database);
@@ -138,10 +137,13 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
   }
 
   async function create(userId: string, topicId: string, durationMinutes: number) {
-    // Danh sách chủ đề là nguồn tiêu đề tại thời điểm tạo; lưu lại để lịch sử không phụ thuộc danh sách sau này.
-    const topicTitle = topicById(topicId)?.title ?? null;
+    // Danh sách chủ đề là nguồn tiêu đề và mức mặc định tại thời điểm tạo; lưu lại để lịch sử
+    // không phụ thuộc danh sách sau này. Chủ đề lạ đã bị schema chặn nên mức luôn có.
+    const topic = topicById(topicId);
     const row = await database.conversation.create({
-      data: { userId, topic: topicId, topicTitle, durationMinutes },
+      data: {
+        userId, topic: topicId, topicTitle: topic?.title ?? null, level: topic?.level ?? 'A1', durationMinutes,
+      },
       select: summarySelect,
     });
     return toSummary(row);
@@ -180,14 +182,11 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     const prepared = await database.$transaction(async (tx) => {
       const owned = await tx.conversation.findFirst({
         where: { id: sessionId, userId },
-        select: {
-          topic: true, endedAt: true, difficulty: true, autoDifficultyHoldUntil: true,
-          user: { select: { autoDifficulty: true } },
-        },
+        select: { topic: true, endedAt: true, level: true },
       });
       if (!owned) throw new ConversationError(404);
       if (owned.endedAt) throw new ConversationError(409, 'Buổi đã kết thúc. Hãy tạo buổi mới để luyện tiếp.');
-      const current = difficultyOf(owned.difficulty);
+      const current = levelOf(owned.level);
       const existing = await tx.conversationTurn.findUnique({
         where: { sessionId_turnId: { sessionId, turnId: request.turnId } },
       });
@@ -195,7 +194,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
       // replied/unknown trả lại kết quả đã lưu; failed (chắc chắn chưa có kết quả) và transcribed (đã chép lời,
       // chưa gọi LLM xong) mới được gọi LLM lại.
       if (existing && existing.status !== 'failed' && existing.status !== 'transcribed') {
-        return { turn: toTurn(existing), difficulty: current, autoAdjustedFrom: null };
+        return { turn: toTurn(existing), level: current };
       }
 
       // Có giữ chỗ chưa chốt mà chưa có kết quả: lần gọi trước bị ngắt giữa chừng (vd. tiến trình dừng).
@@ -205,7 +204,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
       if (open) {
         const turn = turnSchema.parse({ ...request, status: 'unknown', answer: null });
         await upsertTurn(tx, sessionId, turn);
-        return { turn, difficulty: current, autoAdjustedFrom: null };
+        return { turn, level: current };
       }
 
       const history = await tx.conversationTurn.findMany({
@@ -214,22 +213,16 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
         take: config.contextTurns,
         select: { input: true, answer: true },
       });
-      // Tín hiệu tự điều chỉnh dùng mọi lượt đã lưu (kể cả lượt lỗi), không phụ thuộc ngữ cảnh gửi LLM.
-      const auto = await applyAutoDifficulty(tx, {
-        sessionId, current, holdUntil: owned.autoDifficultyHoldUntil, enabled: owned.user.autoDifficulty,
-      });
       const recent = history.reverse().flatMap((row) => row.answer === null ? [] : [{ input: row.input, answer: row.answer }]);
       const memory = await loadLearnerMemory(tx, userId, owned.topic);
-      const context = buildContext(recent, request.input, config, topicById(owned.topic), auto.difficulty, memory);
+      const context = buildContext(recent, request.input, config, topicById(owned.topic), current, memory);
       const reserved = context.inputTokens + config.maxOutputTokens;
       const usageId = await reserveUsage(tx, { userId, sessionId, turnId: request.turnId }, reserved, config);
       if (!usageId) throw new ConversationError(429, 'Đã hết hạn mức sử dụng AI. Hãy thử lại sau.');
-      return { messages: context.messages, systemPrompt: context.systemPrompt, reserved, usageId, ...auto };
+      return { messages: context.messages, systemPrompt: context.systemPrompt, reserved, usageId, level: current };
     }, TX_OPTIONS);
     if ('turn' in prepared) {
-      return sendTurnResponseSchema.parse({
-        ...prepared.turn, difficulty: prepared.difficulty, autoAdjustedFrom: prepared.autoAdjustedFrom,
-      });
+      return sendTurnResponseSchema.parse({ ...prepared.turn, level: prepared.level });
     }
 
     const outcome = await callProvider({ provider, config }, log, prepared.messages, prepared.systemPrompt, prepared.reserved);
@@ -241,9 +234,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
       }
       await upsertTurn(tx, sessionId, turn);
     }, TX_OPTIONS);
-    return sendTurnResponseSchema.parse({
-      ...turn, difficulty: prepared.difficulty, autoAdjustedFrom: prepared.autoAdjustedFrom,
-    });
+    return sendTurnResponseSchema.parse({ ...turn, level: prepared.level });
   }
 
   // Chỉ ghi loại lỗi và mã HTTP; không ghi âm thanh, bản chép lời hay thông điệp của nhà cung cấp.
@@ -279,14 +270,14 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
 
   // Kiểm tra chủ sở hữu, lượt đã có và giữ chỗ trước khi gọi STT: mọi bước nằm trong một giao dịch ngắn.
   async function prepareTranscription(tx: Prisma.TransactionClient, userId: string, sessionId: string, request: { turnId: string; audio: Buffer }, signal?: AbortSignal) {
-    const owned = await tx.conversation.findFirst({ where: { id: sessionId, userId }, select: { id: true, endedAt: true, difficulty: true } });
+    const owned = await tx.conversation.findFirst({ where: { id: sessionId, userId }, select: { id: true, endedAt: true, level: true } });
     if (!owned) throw new ConversationError(404);
     if (owned.endedAt) throw new ConversationError(409, 'Buổi đã kết thúc. Hãy tạo buổi mới để luyện tiếp.');
     const existing = await tx.conversationTurn.findUnique({
       where: { sessionId_turnId: { sessionId, turnId: request.turnId } },
     });
     if (existing) {
-      return { turn: toTurn(existing), difficulty: difficultyOf(owned.difficulty), autoAdjustedFrom: null };
+      return { turn: toTurn(existing), level: levelOf(owned.level) };
     }
 
     // Lượt đã có giữ chỗ nghĩa là lần gọi trước đang chạy hoặc tiến trình đã dừng: không gọi STT lần hai.
@@ -325,9 +316,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     if ('turn' in prepared) {
       // Đã chép lời nhưng chưa có câu trả lời (tiến trình dừng giữa chừng): chỉ gọi LLM, không gọi lại STT.
       if (prepared.turn.status === 'transcribed') return sendLocked(userId, sessionId, { turnId: request.turnId, input: prepared.turn.input });
-      return sendTurnResponseSchema.parse({
-        ...prepared.turn, difficulty: prepared.difficulty, autoAdjustedFrom: prepared.autoAdjustedFrom,
-      });
+      return sendTurnResponseSchema.parse({ ...prepared.turn, level: prepared.level });
     }
 
     let file: string;
@@ -578,7 +567,7 @@ export function conversationService(database: PrismaClient, log: FastifyBaseLogg
     deleteNote: notes.remove,
     end: feedback.end,
     retryFeedback: feedback.retryFeedback,
-    setDifficulty: difficulties.set,
+    setLevel: levels.set,
     setTopic: topics.set,
   };
 }

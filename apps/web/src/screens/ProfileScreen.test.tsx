@@ -7,7 +7,6 @@ const user = {
   id: '00000000-0000-4000-8000-000000000010',
   username: 'linh.nguyen',
   createdAt: '2026-10-19T00:00:00.000Z',
-  autoDifficulty: true,
 };
 
 function makeSession(overrides: Partial<SessionController> = {}): SessionController {
@@ -23,7 +22,6 @@ function makeSession(overrides: Partial<SessionController> = {}): SessionControl
     verifyEmail: vi.fn(async () => ({ outcome: 'ok' as const, token: 'a'.repeat(64) })),
     completeRegistration: vi.fn(async () => 'ok' as const),
     logout: vi.fn(async () => {}),
-    setAutoDifficulty: vi.fn(),
     ...overrides,
   };
 }

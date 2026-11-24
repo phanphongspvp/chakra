@@ -194,8 +194,6 @@ function AppContent() {
               newSessionTopicId={topics.topic?.id ?? null}
               newSessionDurationMinutes={durationMinutes}
               userId={session.session.user.id}
-              autoDifficulty={session.session.user.autoDifficulty}
-              onAutoDifficultyChange={session.setAutoDifficulty}
             />
           )}
           {screen === 'history' && (

@@ -115,7 +115,7 @@ describe('thời lượng buổi học trên PostgreSQL thật', () => {
 
   it('buổi cũ không có thời lượng vẫn đọc và hiện 5 phút', async () => {
     const inserted = await sql.query(
-      "INSERT INTO conversations (user_id, topic, topic_title) SELECT user_id, NULL, NULL FROM user_accounts WHERE username = 'duration_user_a' RETURNING id",
+      "INSERT INTO conversations (user_id, topic, topic_title, level) SELECT user_id, NULL, NULL, 'A1' FROM user_accounts WHERE username = 'duration_user_a' RETURNING id",
     );
     const id = inserted.rows[0].id as string;
     expect((await read(id)).durationMinutes).toBe(5);

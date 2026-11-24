@@ -144,7 +144,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
     expect((await app.inject({ method: 'POST', url: '/conversations', headers: headers(), payload: { topicId: 'missing-topic' } })).statusCode).toBe(400);
 
     const legacy = await sql.query<{ id: string }>(
-      `INSERT INTO conversations (user_id) SELECT user_id FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
+      `INSERT INTO conversations (user_id, level) SELECT user_id, 'A1' FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
     const id = legacy.rows[0]!.id;
     expect((await read(id)).topic).toBeNull();
     expect((await read(id)).topicTitle).toBeNull();
@@ -156,7 +156,7 @@ describe('buổi hội thoại trên PostgreSQL thật', () => {
 
     // Buổi có chủ đề đã bị bỏ khỏi danh sách hiện tại vẫn giữ tiêu đề đã lưu.
     const retired = await sql.query<{ id: string }>(
-      `INSERT INTO conversations (user_id, topic, topic_title) SELECT user_id, 'retired-topic', 'Retired topic' FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
+      `INSERT INTO conversations (user_id, topic, topic_title, level) SELECT user_id, 'retired-topic', 'Retired topic', 'A1' FROM user_accounts WHERE username = 'chat_user_a' RETURNING id`);
     expect((await read(retired.rows[0]!.id)).topicTitle).toBe('Retired topic');
   });
 

@@ -1,7 +1,7 @@
 import {
   conversationEndResponseSchema, conversationNoteSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
   dailyTopicResponseSchema, practiceProgressSchema, sendTurnResponseSchema, translationResponseSchema,
-  type ConversationDifficulty, type ConversationDurationMinutes, type ConversationPage, type SendTurn,
+  type ConversationDurationMinutes, type ConversationLevel, type ConversationPage, type SendTurn,
 } from '@companion/shared';
 import { apiUrl } from './api';
 
@@ -42,9 +42,9 @@ export const createConversation = async (signal: AbortSignal, topicId: string, d
   conversationSummarySchema.parse(await request('', signal, { body: { topicId, durationMinutes } }));
 export const readConversation = async (id: string, signal: AbortSignal) => conversationSchema.parse(await request(`/${id}`, signal));
 
-// Đổi độ khó của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
-export const setConversationDifficulty = async (id: string, difficulty: ConversationDifficulty, signal: AbortSignal) =>
-  conversationSummarySchema.parse(await request(`/${id}/difficulty`, signal, { method: 'PATCH', body: { difficulty } }));
+// Đổi mức CEFR của buổi đang mở; chỉ áp dụng cho lượt AI kế tiếp, không sửa lượt đã trả lời.
+export const setConversationLevel = async (id: string, level: ConversationLevel, signal: AbortSignal) =>
+  conversationSummarySchema.parse(await request(`/${id}/level`, signal, { method: 'PATCH', body: { level } }));
 
 // Đổi chủ đề của buổi đang mở; câu trả lời và ghi chú đã lưu giữ nguyên, chỉ lượt AI kế tiếp dùng chủ đề mới.
 export const setConversationTopic = async (id: string, topicId: string, signal: AbortSignal) =>

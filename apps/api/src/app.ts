@@ -7,7 +7,6 @@ import { registerAuth } from './auth/routes.js';
 import { registerConversations } from './conversations/routes.js';
 import type { ConversationDeps } from './conversations/service.js';
 import type { EmailProvider } from './email/provider.js';
-import { registerPreferences } from './preferences/routes.js';
 import { registerReminders } from './reminders/routes.js';
 
 export type AppDeps = ConversationDeps & {
@@ -34,7 +33,6 @@ export function buildApp(options: FastifyServerOptions = {}, database?: Database
       ...(deps.emailProvider ? { emailProvider: deps.emailProvider } : {}),
       ...(deps.now ? { now: deps.now } : {}),
     });
-    registerPreferences(app, database);
     registerReminders(app, database);
     registerConversations(app, database, deps);
   }

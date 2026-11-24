@@ -23,8 +23,6 @@ export type SessionController = {
   verifyEmail: (email: string, code: string) => Promise<VerificationResult>;
   completeRegistration: (email: string, token: string, password: string) => Promise<VerificationOutcome>;
   logout: () => Promise<void>;
-  /** Cập nhật tùy chọn đã lưu thành công để các màn hình khác thấy ngay, không gọi API lại. */
-  setAutoDifficulty: (value: boolean) => void;
 };
 
 /**
@@ -231,8 +229,5 @@ export function useSession(): SessionController {
     verifyEmail,
     completeRegistration,
     logout,
-    setAutoDifficulty(value: boolean) {
-      setSession((current) => current ? { ...current, user: { ...current.user, autoDifficulty: value } } : current);
-    },
   };
 }

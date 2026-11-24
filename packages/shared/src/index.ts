@@ -48,25 +48,16 @@ export const loginRequestSchema = z.object({
   identifier: z.string().trim().toLowerCase().min(1).max(254),
   password: passwordSchema,
 }).strict();
+// Mức CEFR thuộc từng buổi luyện (CHAKRA-149), không phải tùy chọn cấp tài khoản.
 export const sessionResponseSchema = z.object({
   user: z.object({
     id: userIdSchema,
     username: accountNameSchema,
     createdAt: z.iso.datetime(),
-    // Tùy chọn tự điều chỉnh độ khó (CHAKRA-131); mặc định bật cho phiên bản cũ.
-    autoDifficulty: z.boolean().default(true),
   }).strict(),
   expiresAt: z.iso.datetime(),
 }).strict();
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
-
-// Tùy chọn cấp người dùng (CHAKRA-131). `autoDifficulty` bật thì buổi luyện được tự
-// điều chỉnh độ khó; mặc định bật và người học tắt được bất cứ lúc nào.
-export const userPreferencesSchema = z.object({
-  autoDifficulty: z.boolean(),
-}).strict();
-export const updateUserPreferencesSchema = userPreferencesSchema;
-export type UserPreferences = z.infer<typeof userPreferencesSchema>;
 
 // Nhắc học qua email (CHAKRA-134). Email do chủ hệ thống cấp; người dùng chỉ bật/tắt
 // và chọn giờ nhận trong khung 08:00–20:00, ngoài giờ yên tĩnh 21:00–08:00.
