@@ -79,10 +79,10 @@ describe('bộ gửi nhắc học trên PostgreSQL thật', () => {
     await enable(userA);
     await enable(userB);
     await enable(userC);
-    const sessionB = await sql.query("INSERT INTO conversations (user_id, created_at, topic) VALUES ($1, $2, 'morning-routines') RETURNING id", [userB, '2026-11-18T02:30:00.000Z']);
+    const sessionB = await sql.query("INSERT INTO conversations (user_id, created_at, topic, level) VALUES ($1, $2, 'morning-routines', 'A1') RETURNING id", [userB, '2026-11-18T02:30:00.000Z']);
     await sql.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Good morning', 'replied', 'Hello')", [sessionB.rows[0].id, randomUUID()]);
     // Buổi mới chưa có lượt không tính là đã luyện (cùng quy ước GET /progress).
-    await sql.query("INSERT INTO conversations (user_id, created_at, topic) VALUES ($1, $2, 'hobbies')", [userC, '2026-11-18T02:30:00.000Z']);
+    await sql.query("INSERT INTO conversations (user_id, created_at, topic, level) VALUES ($1, $2, 'hobbies', 'B1')", [userC, '2026-11-18T02:30:00.000Z']);
 
     const provider = fakeEmailProvider();
     expect(await run(provider)).toEqual({ due: 2, sent: 2, failed: 0, skipped: 0 });
@@ -112,7 +112,7 @@ describe('bộ gửi nhắc học trên PostgreSQL thật', () => {
 
   it('không gửi email chứa ghi chú hay bản chép lời', async () => {
     await enable(userA);
-    const session = await sql.query("INSERT INTO conversations (user_id, created_at, topic) VALUES ($1, $2, 'hobbies') RETURNING id", [userA, '2026-11-17T02:00:00.000Z']);
+    const session = await sql.query("INSERT INTO conversations (user_id, created_at, topic, level) VALUES ($1, $2, 'hobbies', 'B1') RETURNING id", [userA, '2026-11-17T02:00:00.000Z']);
     const sessionId = session.rows[0].id as string;
     await sql.query('INSERT INTO conversation_notes (session_id, content) VALUES ($1, $2)', [sessionId, 'Bí mật ghi chú người học']);
     await sql.query("INSERT INTO conversation_turns (session_id, turn_id, input, status, answer) VALUES ($1, $2, 'Bí mật bản chép lời', 'replied', 'Một câu trả lời')", [sessionId, randomUUID()]);

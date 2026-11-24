@@ -22,7 +22,7 @@
 
 - **3.1 Dễ quay lại:** không mất tiến độ khi nghỉ; có buổi quay lại nhẹ nhàng khoảng 2 phút.
 - **3.2 Kết hợp động lực:** đo mức luyện tập/tiến bộ kỹ năng và có phần thưởng nhỏ; XP không phải trình độ CEFR (khung trình độ ngôn ngữ).
-- **3.3 Tự điều chỉnh và cho phép lựa chọn:** tự điều chỉnh độ khó, đồng thời có nút Dễ hơn/Khó hơn/Đổi chủ đề.
+- **3.3 Mức CEFR theo buổi và cho phép lựa chọn:** buổi mới bắt đầu ở mức của chủ đề (A1/A2/B1); người học chọn lại mức A1/A2/B1 cho buổi đang luyện và có nút Đổi chủ đề. Mức chỉ thuộc buổi, không ghi nhớ theo tài khoản.
 - **3.4 Nhắc học nhẹ nhàng:** mặc định tắt, chỉ bật khi đồng ý, có thể tùy chỉnh và không gửi dồn dập; triển khai sau MVP.
 
 ### MVP — phiên bản tối thiểu có thể sử dụng
@@ -62,7 +62,7 @@
 | M1 — Bộ khung chạy được | Nền tảng web/API chạy được; đăng nhập riêng và cơ sở dữ liệu ở các issue M1 sau; phát hành trên VPS qua HTTPS |
 | M2 — Hội thoại giọng nói đầu tiên | Nhiều lượt STT → LLM → TTS |
 | M3 — MVP học tập dùng được | Chủ đề, gợi ý, buổi học, góp ý và lịch sử được lưu |
-| M4 — Cá nhân hóa học tập | Bộ nhớ có cấu trúc và điều chỉnh độ khó có kiểm soát |
+| M4 — Cá nhân hóa học tập | Bộ nhớ có cấu trúc và mức CEFR A1/A2/B1 do người học chọn cho từng buổi |
 | M5 — Sẵn sàng vận hành | Tăng cường vận hành, kiểm chứng khôi phục và giám sát; phải có bảo mật/sao lưu cơ bản trước lần sử dụng thật đầu tiên |
 
 ## Không nằm trong MVP ban đầu

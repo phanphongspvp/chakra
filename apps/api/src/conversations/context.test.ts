@@ -34,8 +34,8 @@ describe('bộ tạo ngữ cảnh', () => {
     expect(inputTokens).toBeLessThanOrEqual(900);
   });
 
-  it('ví dụ A1–A2: chỉ dẫn không sửa lỗi và yêu cầu trả lời ngắn; đầu vào học viên giữ nguyên', () => {
-    expect(SYSTEM_PROMPT).toMatch(/A1-A2/);
+  it('câu mở trung tính, không sửa lỗi và yêu cầu trả lời ngắn; đầu vào học viên giữ nguyên', () => {
+    expect(SYSTEM_PROMPT).not.toMatch(/A1-A2/);
     expect(SYSTEM_PROMPT).toMatch(/Never correct/);
     expect(SYSTEM_PROMPT).toMatch(/under 30 words/);
     for (const example of a1a2Examples) expect(buildContext([], example, limits).messages).toEqual([{ role: 'user', content: example }]);
@@ -49,7 +49,7 @@ describe('bộ tạo ngữ cảnh', () => {
   it('chủ đề hôm nay đi vào chỉ dẫn gửi LLM và được tính trong ngân sách token', () => {
     const topic = { title: 'Ordering coffee', description: 'Practise polite requests and simple choices at a café.' };
     const value = buildContext([turn(1)], 'Now', limits, topic);
-    expect(value.systemPrompt).toMatch(/A1-A2/);
+    expect(value.systemPrompt).toContain('CEFR A1');
     expect(value.systemPrompt).toContain('Ordering coffee');
     expect(value.systemPrompt).toContain('polite requests');
     // Chỉ dẫn dài hơn thì ngân sách cho lịch sử ngắn lại nhưng tổng vẫn trong giới hạn.
@@ -58,26 +58,32 @@ describe('bộ tạo ngữ cảnh', () => {
     expect(value.messages.at(-1)).toEqual({ role: 'user', content: 'Now' });
   });
 
-  it('không có chủ đề thì giữ nguyên chỉ dẫn gốc; chỉ dẫn chủ đề được cắt theo giới hạn', () => {
-    expect(buildContext([], 'Now', limits).systemPrompt).toBe(SYSTEM_PROMPT);
+  it('không có chủ đề thì giữ chỉ dẫn gốc kèm mức mặc định; chỉ dẫn chủ đề được cắt theo giới hạn', () => {
+    const base = buildContext([], 'Now', limits).systemPrompt;
+    expect(base.startsWith(SYSTEM_PROMPT)).toBe(true);
+    expect(base).toContain('CEFR A1');
     const long = buildContext([], 'Now', limits, { title: 'a'.repeat(300), description: 'b'.repeat(500) });
-    expect(long.systemPrompt.length).toBeLessThan(SYSTEM_PROMPT.length + 400);
+    expect(long.systemPrompt.length).toBeLessThan(base.length + 400);
   });
 
-  it('ba mức độ khó đổi chỉ dẫn gửi LLM; Tiêu chuẩn giữ nguyên chỉ dẫn hiện tại', () => {
+  it('ba mức CEFR đổi chỉ dẫn gửi LLM; mức mặc định là A1', () => {
     const topic = { title: 'Ordering coffee', description: 'Practise polite requests and simple choices at a café.' };
-    const standard = buildContext([turn(1)], 'Now', limits, topic, 'standard');
-    const easier = buildContext([turn(1)], 'Now', limits, topic, 'easier');
-    const harder = buildContext([turn(1)], 'Now', limits, topic, 'harder');
-    // Mức mặc định và "standard" dùng đúng chỉ dẫn cũ, không đổi hành vi đang có.
-    expect(standard.systemPrompt).toBe(buildContext([turn(1)], 'Now', limits, topic).systemPrompt);
-    expect(easier.systemPrompt).toContain('very short sentences');
-    expect(easier.systemPrompt).toMatch(/avoid idioms/i);
-    expect(harder.systemPrompt).toMatch(/why/i);
-    expect(harder.systemPrompt).toMatch(/A1-B2/);
-    expect(new Set([easier.systemPrompt, standard.systemPrompt, harder.systemPrompt]).size).toBe(3);
+    const a1 = buildContext([turn(1)], 'Now', limits, topic, 'A1');
+    const a2 = buildContext([turn(1)], 'Now', limits, topic, 'A2');
+    const b1 = buildContext([turn(1)], 'Now', limits, topic, 'B1');
+    // Mức mặc định dùng đúng chỉ dẫn A1.
+    expect(a1.systemPrompt).toBe(buildContext([turn(1)], 'Now', limits, topic).systemPrompt);
+    expect(a1.systemPrompt).toContain('CEFR A1');
+    expect(a1.systemPrompt).toMatch(/under 12 words/);
+    expect(a1.systemPrompt).toMatch(/avoid idioms/i);
+    expect(a2.systemPrompt).toContain('CEFR A2');
+    expect(a2.systemPrompt).toMatch(/12-18 words/);
+    expect(b1.systemPrompt).toContain('CEFR B1');
+    expect(b1.systemPrompt).toMatch(/why/i);
+    expect(b1.systemPrompt).toMatch(/25 words/);
+    expect(new Set([a1.systemPrompt, a2.systemPrompt, b1.systemPrompt]).size).toBe(3);
     // Chỉ dẫn dài hơn vẫn nằm trong ngân sách đầu vào và giữ nguyên lượt hiện tại.
-    for (const value of [easier, standard, harder]) {
+    for (const value of [a1, a2, b1]) {
       expect(value.inputTokens).toBeLessThanOrEqual(limits.maxInputTokens);
       expect(value.messages.at(-1)).toEqual({ role: 'user', content: 'Now' });
     }
@@ -86,7 +92,7 @@ describe('bộ tạo ngữ cảnh', () => {
   it('thêm hồ sơ và ghi chú học tập vào chỉ dẫn gửi LLM; không có bộ nhớ thì giữ nguyên chỉ dẫn gốc', () => {
     const topic = { title: 'Ordering coffee', description: 'Practise polite requests and simple choices at a café.' };
     const memory = { endedSessions: 4, practiceDays: 3, notes: ['I learned to say "I would like".', 'Practise numbers and prices.'] };
-    const withMemory = buildContext([turn(1)], 'Now', limits, topic, 'standard', memory);
+    const withMemory = buildContext([turn(1)], 'Now', limits, topic, 'A1', memory);
     expect(withMemory.systemPrompt).toContain('finished 4 practice sessions over 3 days');
     expect(withMemory.systemPrompt).toContain('I learned to say "I would like".');
     expect(withMemory.systemPrompt).toContain('Practise numbers and prices.');
@@ -95,25 +101,25 @@ describe('bộ tạo ngữ cảnh', () => {
     expect(withMemory.systemPrompt).toContain('Ordering coffee');
     expect(withMemory.inputTokens).toBeLessThanOrEqual(limits.maxInputTokens);
     expect(withMemory.messages.at(-1)).toEqual({ role: 'user', content: 'Now' });
-    expect(buildContext([turn(1)], 'Now', limits, topic, 'standard', undefined).systemPrompt)
-      .toBe(buildContext([turn(1)], 'Now', limits, topic, 'standard').systemPrompt);
+    expect(buildContext([turn(1)], 'Now', limits, topic, 'A1', undefined).systemPrompt)
+      .toBe(buildContext([turn(1)], 'Now', limits, topic, 'A1').systemPrompt);
   });
 
   it('cắt ký tự, bỏ ghi chú cũ khi vượt ngân sách và bỏ hồ sơ khi chưa có buổi kết thúc', () => {
     const topic = { title: 'Ordering coffee', description: 'Practise polite requests.' };
     const memory = { endedSessions: 2, practiceDays: 2, notes: ['x'.repeat(2000), 'y'.repeat(2000), 'z'.repeat(2000)] };
-    const value = buildContext([turn(1)], 'Now', limits, topic, 'standard', memory);
+    const value = buildContext([turn(1)], 'Now', limits, topic, 'A1', memory);
     // Mỗi ghi chú bị cắt còn 200 ký tự.
     expect(value.systemPrompt).toContain('x'.repeat(200));
     expect(value.systemPrompt).not.toContain('x'.repeat(201));
     // Chỉ giữ 2 ghi chú mới nhất; hai ghi chú đầy đủ vượt 150 token nên ghi chú cũ hơn bị bỏ.
     expect(value.systemPrompt).not.toContain('z'.repeat(10));
     expect(value.systemPrompt).not.toContain('y'.repeat(10));
-    const withoutNotes = buildContext([turn(1)], 'Now', limits, topic, 'standard', { endedSessions: 2, practiceDays: 2, notes: [] });
+    const withoutNotes = buildContext([turn(1)], 'Now', limits, topic, 'A1', { endedSessions: 2, practiceDays: 2, notes: [] });
     expect(estimateTokens(value.systemPrompt) - estimateTokens(withoutNotes.systemPrompt))
       .toBeLessThanOrEqual(150);
 
-    const first = buildContext([], 'Now', limits, undefined, 'standard', { endedSessions: 0, practiceDays: 0, notes: ['Practise prices.'] });
+    const first = buildContext([], 'Now', limits, undefined, 'A1', { endedSessions: 0, practiceDays: 0, notes: ['Practise prices.'] });
     expect(first.systemPrompt).not.toContain('finished 0 practice sessions');
     expect(first.systemPrompt).toContain('Practise prices.');
   });
@@ -121,7 +127,7 @@ describe('bộ tạo ngữ cảnh', () => {
   it('ngân sách tối thiểu: vẫn giữ đầu vào dài nhất và cắt bộ nhớ thay vì vượt giới hạn', () => {
     const topic = { title: 'Ordering coffee', description: 'Practise polite requests.' };
     const memory = { endedSessions: 4, practiceDays: 3, notes: ['x'.repeat(200), 'y'.repeat(200)] };
-    const value = buildContext([turn(1)], 'z'.repeat(2000), { maxInputTokens: 900, contextTurns: 6 }, topic, 'standard', memory);
+    const value = buildContext([turn(1)], 'z'.repeat(2000), { maxInputTokens: 900, contextTurns: 6 }, topic, 'A1', memory);
     expect(value.messages.at(-1)?.content).toHaveLength(2000);
     expect(value.inputTokens).toBeLessThanOrEqual(900);
   });

@@ -58,7 +58,6 @@ export function TopicChangeControl({ currentTopic, disabled, saving, onChange }:
                   <input type="radio" name="practice-topic" value={topic.id}
                     checked={selected === topic.id} onChange={() => setSelected(topic.id)} />
                   <span className="topic-change-name" lang="en">{topic.title}</span>
-                  <span className="topic-change-level">{t('home.topicLevel', { level: topic.level })}</span>
                   {topic.id === currentTopic && (
                     <span className="topic-change-current">{t('practice.topicChangeCurrent')}</span>
                   )}

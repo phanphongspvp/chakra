@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { topicIdSchema } from './topics.js';
+import { topicIdSchema, topicLevelSchema, topicLevels } from './topics.js';
 
 export const conversationIdSchema = z.uuid();
 export const turnIdSchema = z.uuid();
@@ -19,12 +19,12 @@ export const createConversationSchema = z.object({
   topicId: topicIdSchema,
   durationMinutes: conversationDurationSchema.default(defaultConversationDurationMinutes),
 }).strict();
-// Ba mức độ khó của buổi luyện (blueprint 3.3). Buổi cũ trước CHAKRA-120 không có giá trị
-// được coi là "standard"; không suy ra CEFR và không chấm điểm.
-export const conversationDifficulties = ['easier', 'standard', 'harder'] as const;
-export const defaultConversationDifficulty = 'standard';
-export const conversationDifficultySchema = z.enum(conversationDifficulties);
-export const setConversationDifficultySchema = z.object({ difficulty: conversationDifficultySchema }).strict();
+// Mức CEFR của buổi luyện (blueprint 3.3, CHAKRA-149). Mức thuộc buổi chứ không thuộc
+// tài khoản; buổi mới lấy mức của chủ đề. Buổi cũ chưa có giá trị được coi là A1.
+export const conversationLevels = topicLevels;
+export const defaultConversationLevel = 'A1';
+export const conversationLevelSchema = topicLevelSchema;
+export const setConversationLevelSchema = z.object({ level: conversationLevelSchema }).strict();
 // Đổi chủ đề của buổi đang mở (CHAKRA-133): chỉ nhận mã trong danh sách tĩnh hiện tại.
 export const setConversationTopicSchema = z.object({ topicId: topicIdSchema }).strict();
 // Body JSON rỗng của các lệnh POST không mang dữ liệu (ví dụ yêu cầu tạo giọng nói).
@@ -45,8 +45,8 @@ export const conversationSummarySchema = z.object({
   endedAt: z.iso.datetime().nullable().default(null),
   // Buổi cũ trước CHAKRA-118 không có thời lượng; coi là 5 phút thay vì sửa dữ liệu lịch sử.
   durationMinutes: conversationDurationSchema.default(defaultConversationDurationMinutes),
-  // Buổi cũ trước CHAKRA-120 không có độ khó; coi là "standard" thay vì sửa dữ liệu lịch sử.
-  difficulty: conversationDifficultySchema.default(defaultConversationDifficulty),
+  // Buổi cũ chưa có mức CEFR (CHAKRA-149); coi là A1 thay vì sửa dữ liệu lịch sử.
+  level: conversationLevelSchema.default(defaultConversationLevel),
 }).strict();
 // Ghi chú học tập do người dùng tự nhập. Mỗi buổi có tối đa một ghi chú;
 // nội dung được cắt khoảng trắng hai đầu trước khi lưu.
@@ -93,13 +93,11 @@ export const turnSchema = z.discriminatedUnion('status', [
   // Đã chép lời nhưng chưa có câu trả lời LLM (ví dụ tiến trình dừng giữa chừng); bản chép lời nằm trong input.
   turnResponseSchema.extend({ status: z.literal('transcribed'), answer: z.null() }).strict(),
 ]);
-// Phản hồi gửi lượt (văn bản hoặc sau khi chép lời) kèm mức độ khó đã dùng cho câu trả lời này
-// và mức cũ nếu hệ thống vừa tự đổi (CHAKRA-131). Lượt lưu trong lịch sử không có hai trường này.
-// Hai trường tùy chọn để web và API lệch phiên bản trong lúc deploy vẫn đọc được phản hồi cũ;
-// khi thiếu, giao diện giữ nguyên mức đang hiển thị và không hiện thông báo tự đổi.
+// Phản hồi gửi lượt (văn bản hoặc sau khi chép lời) kèm mức CEFR đã dùng cho câu trả lời này.
+// Lượt lưu trong lịch sử không có trường này. Trường tùy chọn để web và API lệch phiên bản
+// trong lúc deploy vẫn đọc được phản hồi cũ; khi thiếu, giao diện giữ mức đang hiển thị.
 const sendTurnResponseSchemaBase = turnResponseSchema.extend({
-  difficulty: conversationDifficultySchema.optional(),
-  autoAdjustedFrom: conversationDifficultySchema.nullable().optional(),
+  level: conversationLevelSchema.optional(),
 });
 export const sendTurnResponseSchema = z.discriminatedUnion('status', [
   sendTurnResponseSchemaBase.extend({ status: z.literal('replied'), answer: z.string().min(1).max(2000) }).strict(),
@@ -174,7 +172,7 @@ export const conversationEndResponseSchema = z.object({
 }).strict();
 export type Conversation = z.infer<typeof conversationSchema>;
 export type ConversationDurationMinutes = z.infer<typeof conversationDurationSchema>;
-export type ConversationDifficulty = z.infer<typeof conversationDifficultySchema>;
+export type ConversationLevel = z.infer<typeof conversationLevelSchema>;
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;
 export type ConversationListItem = z.infer<typeof conversationListItemSchema>;
 export type ConversationPage = z.infer<typeof conversationPageSchema>;

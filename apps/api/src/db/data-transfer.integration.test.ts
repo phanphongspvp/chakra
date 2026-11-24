@@ -76,12 +76,18 @@ async function seedSource(sql: Pool) {
 async function copyTable(source: Pool, target: Pool, table: string) {
   const { rows, fields } = await source.query(`SELECT * FROM "${table}" ORDER BY 1`);
   if (!rows.length) return;
-  const columns = fields.map((field) => `"${field.name}"`).join(', ');
-  const placeholders = fields.map((_, index) => `$${index + 1}`).join(', ');
+  // Database nguồn theo schema cũ chưa có conversations.level (CHAKRA-149). Dữ liệu mẫu không có
+  // chủ đề đã biết nên suy mức A1, đúng quy tắc migration cho chủ đề lạ/mất dữ liệu.
+  const legacyLevel = table === 'conversations' && !fields.some((field) => field.name === 'level');
+  const names = fields.map((field) => `"${field.name}"`);
+  if (legacyLevel) names.push('"level"');
+  const columns = names.join(', ');
+  const placeholders = names.map((_, index) => `$${index + 1}`).join(', ');
   for (const row of rows) {
+    const values = fields.map((field) => row[field.name]);
+    if (legacyLevel) values.push('A1');
     await target.query(
-      `INSERT INTO "${table}" (${columns}) OVERRIDING SYSTEM VALUE VALUES (${placeholders})`,
-      fields.map((field) => row[field.name]),
+      `INSERT INTO "${table}" (${columns}) OVERRIDING SYSTEM VALUE VALUES (${placeholders})`, values,
     );
   }
 }

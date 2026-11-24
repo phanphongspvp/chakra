@@ -37,28 +37,28 @@ const session = {
 const summaries = {
   active: {
     id: fixtureIds.active, createdAt: '2026-11-12T07:30:00.000Z',
-    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null, durationMinutes: 5,
+    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null, durationMinutes: 5, level: 'A1',
   },
   ready: {
     id: fixtureIds.ready, createdAt: '2026-11-11T09:00:00.000Z',
-    topic: 'weekend-plans', topicTitle: 'Weekend plans', endedAt: '2026-11-11T09:12:00.000Z', durationMinutes: 10,
+    topic: 'weekend-plans', topicTitle: 'Weekend plans', endedAt: '2026-11-11T09:12:00.000Z', durationMinutes: 10, level: 'A1',
   },
   pending: {
     id: fixtureIds.pending, createdAt: '2026-11-10T18:00:00.000Z',
-    topic: 'ordering-coffee', topicTitle: 'Ordering coffee', endedAt: '2026-11-10T18:10:00.000Z', durationMinutes: 5,
+    topic: 'ordering-coffee', topicTitle: 'Ordering coffee', endedAt: '2026-11-10T18:10:00.000Z', durationMinutes: 5, level: 'A2',
   },
   failedTurn: {
     id: fixtureIds.failedTurn, createdAt: '2026-11-09T10:00:00.000Z',
-    topic: 'travel-plans', topicTitle: 'Travel plans', endedAt: null, durationMinutes: 15,
+    topic: 'travel-plans', topicTitle: 'Travel plans', endedAt: null, durationMinutes: 15, level: 'A2',
   },
   older: {
     id: fixtureIds.older, createdAt: '2026-11-08T09:00:00.000Z',
-    topic: 'hobbies', topicTitle: 'Free-time hobbies', endedAt: '2026-11-08T09:20:00.000Z', durationMinutes: 15,
+    topic: 'hobbies', topicTitle: 'Free-time hobbies', endedAt: '2026-11-08T09:20:00.000Z', durationMinutes: 15, level: 'B1',
   },
   // Buổi do kịch bản tạo buổi mới nhận được; không nằm trong danh sách trang đầu.
   created: {
     id: fixtureIds.created, createdAt: '2026-11-12T08:00:00.000Z',
-    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null, durationMinutes: 5,
+    topic: 'morning-routines', topicTitle: 'Morning routines', endedAt: null, durationMinutes: 5, level: 'A1',
   },
 };
 
@@ -235,6 +235,14 @@ export function resolveFixture(method, rawUrl, scenario = 'default', body = null
     if (verb === 'PUT') return json(200, fixtureNote);
     if (verb === 'DELETE') return { status: 204 };
     return notFound();
+  }
+
+  // Đổi mức CEFR trong buổi (CHAKRA-149): trả lại đúng mức client vừa chọn.
+  const levelMatch = pathname.match(/^\/api\/conversations\/([^/]+)\/level$/);
+  if (verb === 'PATCH' && levelMatch) {
+    const key = keyById[levelMatch[1]];
+    const requested = body && typeof body === 'object' && typeof body.level === 'string' ? body.level : 'A1';
+    return json(200, { ...summaries[key], level: requested });
   }
 
   // Kịch bản đổi chủ đề (CHAKRA-133): tổng quát hóa bằng một chủ đề cố định, không đọc body.

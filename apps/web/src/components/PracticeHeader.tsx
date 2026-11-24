@@ -1,5 +1,5 @@
-import { topicById, type Conversation, type ConversationDifficulty, type ConversationListItem } from '@companion/shared';
-import { DifficultyControl, type AutoDifficultyChange } from './DifficultyControl';
+import { topicById, type Conversation, type ConversationLevel, type ConversationListItem } from '@companion/shared';
+import { LevelControl } from './LevelControl';
 import { TopicChangeControl } from './TopicChangeControl';
 import { PlusIcon, RetryIcon } from './icons';
 import { SessionPicker } from './SessionPicker';
@@ -37,17 +37,10 @@ type PracticeHeaderProps = {
   /** Buổi đã kết thúc thì chỉ xem, không gửi thêm. */
   ended: boolean;
   ending: boolean;
-  /** Mức độ khó đang dùng của buổi; chỉ đổi được khi buổi chưa kết thúc. */
-  difficulty: ConversationDifficulty;
+  /** Mức CEFR đang dùng của buổi; chỉ đổi được khi buổi chưa kết thúc. */
+  level: ConversationLevel;
   /** Đang lưu mức mới: khóa cả ba lựa chọn cho tới khi API trả về. */
-  difficultySaving: boolean;
-  /** Tùy chọn cấp người dùng cho tự điều chỉnh độ khó. */
-  autoAdjust: boolean;
-  autoAdjustSaving: boolean;
-  onAutoAdjustChange: (value: boolean) => void;
-  /** Lần tự đổi gần nhất để hiện thông báo và nút hoàn tác. */
-  autoAdjusted: AutoDifficultyChange | null;
-  onUndoAutoDifficulty: () => void;
+  levelSaving: boolean;
   /** Chưa có chủ đề hôm nay thì không tạo được buổi mới. */
   topicReady: boolean;
   /** Buổi đã có ít nhất một lượt trả lời: chỉ khi đó mới kết thúc được (CHAKRA-144). */
@@ -58,7 +51,7 @@ type PracticeHeaderProps = {
   onReload: () => void;
   onOpenSession: (id: string) => void;
   onEnd: () => void;
-  onChangeDifficulty: (value: ConversationDifficulty) => void;
+  onChangeLevel: (value: ConversationLevel) => void;
   /** Đang lưu chủ đề mới: khóa nút đổi chủ đề cho tới khi API trả về. */
   topicSaving: boolean;
   onChangeTopic: (topicId: string) => void;
@@ -136,31 +129,22 @@ function MobileControls({
 type SettingsAreaProps = {
   conversation: Conversation | null;
   ended: boolean;
-  difficulty: ConversationDifficulty;
+  level: ConversationLevel;
   saving: boolean;
   busy: boolean;
   pending: boolean;
-  onChange: (value: ConversationDifficulty) => void;
-  autoAdjust: boolean;
-  autoAdjustSaving: boolean;
-  onAutoAdjustChange: (value: boolean) => void;
-  autoAdjusted: AutoDifficultyChange | null;
-  onUndoAutoDifficulty: () => void;
+  onChange: (value: ConversationLevel) => void;
   topicSaving: boolean;
   onChangeTopic: (topicId: string) => void;
 };
 
 function SettingsArea({
-  conversation, ended, difficulty, saving, busy, pending, onChange,
-  autoAdjust, autoAdjustSaving, onAutoAdjustChange, autoAdjusted, onUndoAutoDifficulty,
-  topicSaving, onChangeTopic,
+  conversation, ended, level, saving, busy, pending, onChange, topicSaving, onChangeTopic,
 }: SettingsAreaProps) {
   if (!conversation || ended) return null;
   return (
     <>
-      <DifficultyControl value={difficulty} disabled={saving || (busy && !pending)} onChange={onChange}
-        autoAdjust={autoAdjust} autoAdjustSaving={autoAdjustSaving} onAutoAdjustChange={onAutoAdjustChange}
-        autoAdjusted={autoAdjusted} undoing={saving} onUndo={onUndoAutoDifficulty} />
+      <LevelControl value={level} disabled={saving || (busy && !pending)} onChange={onChange} />
       <TopicChangeControl key={conversation.id} currentTopic={conversation.topic} disabled={saving || (busy && !pending)}
         saving={topicSaving} onChange={onChangeTopic} />
     </>
@@ -181,9 +165,8 @@ function EndHint({ conversation, ended, canEnd }: { conversation: Conversation |
  */
 export function PracticeHeader({
   sessions, conversation, status, mode, variant = 'mobile', busy, audioBusy, pending, recording, ended, ending,
-  difficulty, difficultySaving, autoAdjust, autoAdjustSaving, onAutoAdjustChange, autoAdjusted, onUndoAutoDifficulty,
-  topicReady, canEnd, creating, onCreate, onReload, onOpenSession, onEnd, onChangeDifficulty, topicSaving,
-  onChangeTopic,
+  level, levelSaving, topicReady, canEnd, creating, onCreate, onReload, onOpenSession, onEnd, onChangeLevel,
+  topicSaving, onChangeTopic,
 }: PracticeHeaderProps) {
   const { t, formatDay } = useI18n();
   const anyActionBusy = actionsBusy(busy, pending, recording, audioBusy, ending);
@@ -196,10 +179,8 @@ export function PracticeHeader({
   );
   // Cho đổi ngay cả khi đang gửi lượt: mức mới chỉ áp dụng cho lượt kế tiếp. Vẫn khóa khi
   // đang tải/lưu hoặc buổi đã kết thúc để tránh ghi đè trạng thái vừa đọc.
-  const settingsArea = <SettingsArea conversation={conversation} ended={ended} difficulty={difficulty}
-    saving={difficultySaving} busy={busy} pending={pending} onChange={onChangeDifficulty}
-    autoAdjust={autoAdjust} autoAdjustSaving={autoAdjustSaving} onAutoAdjustChange={onAutoAdjustChange}
-    autoAdjusted={autoAdjusted} onUndoAutoDifficulty={onUndoAutoDifficulty}
+  const settingsArea = <SettingsArea conversation={conversation} ended={ended} level={level}
+    saving={levelSaving} busy={busy} pending={pending} onChange={onChangeLevel}
     topicSaving={topicSaving} onChangeTopic={onChangeTopic} />;
   const controls = {
     disabled: anyActionBusy, createDisabled: anyActionBusy || creating, topicReady, ended, canEnd,

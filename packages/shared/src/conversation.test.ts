@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  conversationDifficulties, conversationDifficultySchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
+  conversationLevels, conversationLevelSchema, conversationPageSchema, conversationSchema, conversationSummarySchema,
   createConversationSchema, saveConversationNoteSchema,
-  practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, setConversationDifficultySchema, topicIds, translationResponseSchema, turnSchema,
+  practiceProgressSchema, audioMimeTypeSchema, sendTurnSchema, sendTurnResponseSchema, setConversationLevelSchema, topicIds,
+  translationResponseSchema, turnSchema,
 } from './index.js';
 
 const turnId = '00000000-0000-4000-8000-000000000015';
@@ -21,18 +22,27 @@ describe('hợp đồng hội thoại', () => {
     expect(conversationSummarySchema.parse({ ...base, durationMinutes: 15 }).durationMinutes).toBe(15);
     expect(conversationSummarySchema.safeParse({ ...base, durationMinutes: 7 }).success).toBe(false);
   });
-  it('độ khó có ba mức, mặc định Tiêu chuẩn và từ chối giá trị lạ', () => {
+  it('mức buổi luyện có ba CEFR A1/A2/B1, mặc định A1 và từ chối giá trị lạ (CHAKRA-149)', () => {
     const base = { id: turnId, createdAt: '2026-11-04T00:00:00.000Z', topic: null, topicTitle: null, endedAt: null };
-    expect(conversationDifficulties).toEqual(['easier', 'standard', 'harder']);
-    for (const difficulty of conversationDifficulties) {
-      expect(conversationDifficultySchema.safeParse(difficulty).success).toBe(true);
+    expect(conversationLevels).toEqual(['A1', 'A2', 'B1']);
+    for (const level of conversationLevels) {
+      expect(conversationLevelSchema.safeParse(level).success).toBe(true);
     }
-    expect(conversationDifficultySchema.safeParse('extreme').success).toBe(false);
-    // Buổi cũ trước CHAKRA-120 không có cột này vẫn đọc được với mức mặc định.
-    expect(conversationSummarySchema.parse(base).difficulty).toBe('standard');
-    expect(conversationSummarySchema.parse({ ...base, difficulty: 'harder' }).difficulty).toBe('harder');
-    expect(setConversationDifficultySchema.parse({ difficulty: 'easier' }).difficulty).toBe('easier');
-    expect(setConversationDifficultySchema.safeParse({ difficulty: 'standard', userId: turnId }).success).toBe(false);
+    // Dải mức đã chốt chỉ A1–B1; không thêm B2.
+    expect(conversationLevelSchema.safeParse('B2').success).toBe(false);
+    expect(conversationLevelSchema.safeParse('standard').success).toBe(false);
+    // Buổi cũ chưa có cột level vẫn đọc được với mức A1.
+    expect(conversationSummarySchema.parse(base).level).toBe('A1');
+    expect(conversationSummarySchema.parse({ ...base, level: 'B1' }).level).toBe('B1');
+    expect(setConversationLevelSchema.parse({ level: 'A2' }).level).toBe('A2');
+    expect(setConversationLevelSchema.safeParse({ level: 'A1', userId: turnId }).success).toBe(false);
+    expect(setConversationLevelSchema.safeParse({ level: 'B2' }).success).toBe(false);
+  });
+  it('phản hồi lượt mang mức đã dùng và không còn trường tự điều chỉnh', () => {
+    const response = { turnId, input: 'Hello!', status: 'replied' as const, answer: 'Hi!', level: 'A2' as const };
+    expect(sendTurnResponseSchema.parse(response).level).toBe('A2');
+    expect(sendTurnResponseSchema.safeParse({ ...response, autoAdjustedFrom: 'A1' }).success).toBe(false);
+    expect(sendTurnResponseSchema.safeParse({ ...response, difficulty: 'easier' }).success).toBe(false);
   });
   it('chuẩn hóa nội dung và từ chối giả mạo chủ sở hữu', () => {
     expect(sendTurnSchema.parse({ turnId, input: ' Hello! ' }).input).toBe('Hello!');

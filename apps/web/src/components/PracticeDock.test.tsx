@@ -12,7 +12,7 @@ const conversation: Conversation = {
   topicTitle: 'Ordering coffee',
   endedAt: null,
   durationMinutes: 5,
-  difficulty: 'standard',
+  level: 'A1',
   turns: [],
   feedback: null,
   note: null,

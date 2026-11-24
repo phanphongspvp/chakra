@@ -42,7 +42,7 @@ describe('thẻ quay lại nhẹ nhàng', () => {
     const todayTopic: Topic = { id: 'ordering-coffee', title: 'Ordering coffee', description: 'At a café.', level: 'A2' };
     const item = (topic: string | null, topicTitle: string | null): ConversationListItem => ({
       id: '00000000-0000-4000-8000-000000000015', createdAt: '2026-11-09T08:00:00.000Z',
-      topic, topicTitle, endedAt: null, durationMinutes: 5, difficulty: 'standard', turnCount: 2, feedbackStatus: null,
+      topic, topicTitle, endedAt: null, durationMinutes: 5, level: 'A1', turnCount: 2, feedbackStatus: null,
     });
     expect(comebackTopic([item('weekend-plans', 'Weekend plans')], todayTopic))
       .toEqual({ id: 'weekend-plans', title: 'Weekend plans' });

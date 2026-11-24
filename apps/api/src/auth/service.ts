@@ -38,7 +38,7 @@ export function authService(database: Database) {
           select: {
             userId: true,
             username: true,
-            user: { select: { createdAt: true, autoDifficulty: true } },
+            user: { select: { createdAt: true } },
           },
         },
       },
@@ -46,7 +46,7 @@ export function authService(database: Database) {
     return row ? {
       user: {
         id: row.account.userId, username: row.account.username,
-        createdAt: row.account.user.createdAt.toISOString(), autoDifficulty: row.account.user.autoDifficulty,
+        createdAt: row.account.user.createdAt.toISOString(),
       },
       expiresAt: row.expiresAt.toISOString(),
     } : null;

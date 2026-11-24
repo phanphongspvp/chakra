@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-export type TopicLevel = 'A1' | 'A2' | 'B1';
+// Dải mức CEFR dùng chung cho chủ đề và buổi luyện (CHAKRA-149). Blueprint chỉ
+// hướng tới B1 nên không có B2.
+export const topicLevels = ['A1', 'A2', 'B1'] as const;
+export const topicLevelSchema = z.enum(topicLevels);
+export type TopicLevel = (typeof topicLevels)[number];
 
 export type Topic = {
   id: string;
