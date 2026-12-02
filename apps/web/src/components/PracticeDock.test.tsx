@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { Recording } from '../lib/audio-recorder';
 import { PracticeDock } from './PracticeDock';
+import { voicePhaseOf, type VoicePhase } from '../screens/practice-view';
 
 const conversation: Conversation = {
   id: '00000000-0000-4000-8000-000000000015',
@@ -66,5 +67,30 @@ describe('bảng nhập luyện nói', () => {
     expect(screen.queryByLabelText('Tin nhắn tiếng Anh')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Nhấn để nói' }));
     expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[VoicePhase, string]>([
+    ['ready', 'Sẵn sàng nói'],
+    ['listening', 'Đang nghe…'],
+    ['thinking', 'Đang suy nghĩ…'],
+    ['speaking', 'AI đang nói'],
+    ['error', 'Cần kiểm tra lỗi'],
+    ['offline', 'Đang ngoại tuyến'],
+  ])('hiển thị đúng thanh trạng thái giọng nói cho mức %s', (voicePhase, expectedText) => {
+    window.localStorage.removeItem('chakra.practice-dock-collapsed');
+    renderDock({ voicePhase });
+
+    const bar = screen.getByRole('status', { name: 'Trạng thái giọng nói' });
+    expect(bar.textContent).toBe(expectedText);
+  });
+
+  it('voicePhaseOf ưu tiên đúng các trạng thái giọng nói', () => {
+    const base = { online: true, recording: false, audioBusy: false, busy: false, pending: false, speech: null, errors: [] as unknown[] };
+    expect(voicePhaseOf(base)).toBe('ready');
+    expect(voicePhaseOf({ ...base, online: false, recording: true })).toBe('offline');
+    expect(voicePhaseOf({ ...base, recording: true, errors: ['denied'] })).toBe('listening');
+    expect(voicePhaseOf({ ...base, audioBusy: true })).toBe('thinking');
+    expect(voicePhaseOf({ ...base, speech: { state: 'playing' } })).toBe('speaking');
+    expect(voicePhaseOf({ ...base, errors: ['denied'] })).toBe('error');
   });
 });

@@ -9,6 +9,7 @@ import { VoiceRecorder } from './VoiceRecorder';
 import { PracticeAlerts } from './PracticeStates';
 import { useI18n } from '../i18n/useI18n';
 import type { TranslationKey } from '../i18n/dictionary';
+import { VOICE_PHASE_KEYS, type VoicePhase } from '../screens/practice-view';
 
 /** Ghi nhớ lựa chọn thu gọn trên thiết bị; trình duyệt chặn lưu trữ thì chỉ giữ trong phiên. */
 const COLLAPSED_STORAGE_KEY = 'chakra.practice-dock-collapsed';
@@ -35,6 +36,8 @@ type PracticeDockProps = {
   locked: boolean;
   /** `desktop`: thẻ nhập trong cột giữa, không có chip gợi ý/ghi chú vì hai mục nằm bên phải. */
   variant?: 'mobile' | 'desktop';
+  /** Trạng thái giọng nói tổng hợp để hiển thị thanh chỉ báo rõ ràng (CHAKRA-153). */
+  voicePhase?: VoicePhase;
   message: TranslationKey | null;
   input: string;
   pending: boolean;
@@ -59,6 +62,17 @@ type PracticeDockProps = {
   onCancelUpload: () => void;
 };
 
+function VoiceStatusBar({ phase }: { phase: VoicePhase }) {
+  const { t } = useI18n();
+  return (
+    <div className={`voice-status-bar voice-status-${phase}`} role="status" aria-live="polite"
+      aria-label={t('practice.voicePhaseLabel')}>
+      <span className="voice-status-dot" aria-hidden="true" />
+      <span className="voice-status-text">{t(VOICE_PHASE_KEYS[phase])}</span>
+    </div>
+  );
+}
+
 /**
  * Bảng nhập dính đáy của mobile hoặc thẻ nhập trong cột giữa của desktop:
  * cảnh báo thao tác, cụm ghi âm, ô gõ và (chỉ mobile) hai chip gợi ý/ghi chú.
@@ -66,7 +80,7 @@ type PracticeDockProps = {
  * Tách khỏi panel để phần điều phối trạng thái dễ đọc.
  */
 export function PracticeDock({
-  conversation, locked, variant = 'mobile', message, input, pending, busy, textDisabled, submitDisabled, offline,
+  conversation, locked, variant = 'mobile', voicePhase = 'ready', message, input, pending, busy, textDisabled, submitDisabled, offline,
   recording, seconds, audioBusy, pendingAudio, audioError, micError, onChangeInput, onSubmit, onNoteChange,
   onStart, onStop, onCancel, onResend, onDiscard, onCancelUpload,
 }: PracticeDockProps) {
@@ -85,8 +99,7 @@ export function PracticeDock({
   if (!conversation || locked) return null;
   const desktop = variant === 'desktop';
   // Trạng thái đang bận hoặc lỗi phải mở rộng: thu gọn không được che nút dừng, tiến trình hay cảnh báo.
-  const mustExpand = recording !== null || audioBusy || pendingAudio !== null || audioError !== null
-    || micError !== null || message !== null;
+  const mustExpand = [recording, pendingAudio, audioError, micError, message].some((item) => item !== null) || audioBusy;
 
   function changeCollapsed(next: boolean) {
     moveFocus.current = true;
@@ -117,6 +130,8 @@ export function PracticeDock({
 
   return (
     <div className={`practice-dock${desktop ? ' practice-dock-desktop' : ''}`}>
+      <VoiceStatusBar phase={voicePhase} />
+
       <PracticeAlerts message={message} />
 
       {recorder}

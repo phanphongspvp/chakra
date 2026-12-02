@@ -27,7 +27,7 @@ test('mã và tài liệu hiện tại khớp nhau', () => {
 });
 
 test('phát hiện token trong mã lệch tài liệu', () => {
-  edit(designFiles.css, (css) => css.replace('--color-on-surface: #141414;', '--color-on-surface: #141415;'));
+  edit(designFiles.css, (css) => css.replace(/--color-on-surface:\s*#[0-9a-f]+;/i, '--color-on-surface: #141415;'));
   assert.ok(checkDesignTokens(fixture).some((error) => error.includes('token --color-on-surface = #141415 lệch')));
 });
 

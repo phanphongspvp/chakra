@@ -76,6 +76,14 @@ export function HomeScreen({
         <section className="home-main" aria-labelledby="home-title">
           <h1 className="home-title" id="home-title">{t('home.greeting', { name: username })}</h1>
           <p className="home-lede">{t('home.lede')}</p>
+          {progress.state === 'ready' && progress.progress && (progress.progress.endedSessions > 0 || progress.progress.totalTurns > 0) && (
+            <p className="home-progress-summary" aria-label={t('home.progressLabel')}>
+              {t('home.progressSummary', {
+                sessions: progress.progress.endedSessions,
+                days: progress.progress.practiceDays,
+              })}
+            </p>
+          )}
           <ComebackCard offer={offer} starting={comebackStarting}
             startFailed={comebackFailed} onStart={() => { void startComeback(); }} onSkip={skipComeback} />
           <TodayTopicCard topic={topic} state={topicState} starting={starting} startFailed={startFailed}
@@ -122,7 +130,12 @@ export function HomeScreen({
                   <li key={item.id} className="recent-row">
                     <span className="recent-copy">
                       <SessionTopic className="recent-title" topicId={item.topic} topicTitle={item.topicTitle} />
-                      <span className="recent-meta">{t('home.sessionMeta', { number, date: formatDay(item.createdAt) })}</span>
+                      <span className="recent-meta">
+                        {t('home.sessionMeta', { number, date: formatDay(item.createdAt) })}
+                        {item.feedbackStatus === 'done' && (
+                          <span className="recent-feedback-badge">{t('home.feedbackReady')}</span>
+                        )}
+                      </span>
                     </span>
                     <button type="button" className="button button-secondary recent-open"
                       aria-label={t('home.openSession', { number })} onClick={() => onOpenSession(item.id, number)}>

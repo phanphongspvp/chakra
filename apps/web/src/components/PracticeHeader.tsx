@@ -143,11 +143,11 @@ function SettingsArea({
 }: SettingsAreaProps) {
   if (!conversation || ended) return null;
   return (
-    <>
+    <div className="practice-settings-row">
       <LevelControl value={level} disabled={saving || (busy && !pending)} onChange={onChange} />
       <TopicChangeControl key={conversation.id} currentTopic={conversation.topic} disabled={saving || (busy && !pending)}
         saving={topicSaving} onChange={onChangeTopic} />
-    </>
+    </div>
   );
 }
 
