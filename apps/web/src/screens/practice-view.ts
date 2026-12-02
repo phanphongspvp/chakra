@@ -88,6 +88,35 @@ export function sessionsLocked(busy: boolean, pending: boolean, recording: boole
   return busy || pending || recording || audioBusy || ending;
 }
 
+export type VoicePhase = 'offline' | 'error' | 'listening' | 'thinking' | 'speaking' | 'ready';
+
+export const VOICE_PHASE_KEYS: Record<VoicePhase, TranslationKey> = {
+  offline: 'practice.phaseOffline',
+  error: 'practice.phaseError',
+  listening: 'practice.phaseListening',
+  thinking: 'practice.phaseThinking',
+  speaking: 'practice.phaseSpeaking',
+  ready: 'practice.phaseReady',
+};
+
+/** Xác định một trạng thái giọng nói duy nhất cho thanh chỉ báo trong phòng luyện nói (CHAKRA-153). */
+export function voicePhaseOf(state: {
+  online: boolean;
+  recording: boolean;
+  audioBusy: boolean;
+  busy: boolean;
+  pending: boolean;
+  speech: { state: 'loading' | 'playing' } | null;
+  errors: ReadonlyArray<unknown>;
+}): VoicePhase {
+  if (!state.online) return 'offline';
+  if (state.recording) return 'listening';
+  if (state.audioBusy || (state.busy && state.pending)) return 'thinking';
+  if (state.speech?.state === 'playing' || state.speech?.state === 'loading') return 'speaking';
+  if (state.errors.some((item) => item !== null && item !== undefined)) return 'error';
+  return 'ready';
+}
+
 export function practiceStatus(locked: boolean, online: boolean, busy: boolean, audioBusy: boolean, hasConversation: boolean,
   topicReady: boolean, sendFailed: boolean, t: Translate) {
   if (locked) return t('practice.statusEnded');

@@ -1,5 +1,6 @@
 import type { ConversationDurationMinutes, Topic } from '@companion/shared';
 import { conversationDurations } from '@companion/shared';
+import { MicIcon } from './icons';
 import { useI18n } from '../i18n/useI18n';
 
 type TodayTopicCardProps = {
@@ -58,7 +59,8 @@ export function TodayTopicCard({
             </div>
           </fieldset>
           <div className="topic-actions">
-            <button type="button" className="button button-primary" disabled={starting} onClick={() => onStart(durationMinutes)}>
+            <button type="button" className="button button-primary topic-start-button" disabled={starting} onClick={() => onStart(durationMinutes)}>
+              <MicIcon />
               {starting ? t('topic.starting') : t('topic.start')}
             </button>
             <button type="button" className="button button-secondary" disabled={starting} onClick={onChange}>

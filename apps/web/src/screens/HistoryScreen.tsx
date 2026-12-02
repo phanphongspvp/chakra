@@ -21,6 +21,72 @@ function feedbackLabel(item: ConversationListItem): TranslationKey {
   }
 }
 
+function HistoryNextCard({
+  items, total, onOpenSession, onStartPractice,
+}: {
+  items: ConversationListItem[];
+  total: number;
+  onOpenSession: (id: string, number: number) => void;
+  onStartPractice: () => void;
+}) {
+  const { t } = useI18n();
+  const openIndex = items.findIndex((item) => !item.endedAt);
+  const openItem = openIndex >= 0 ? items[openIndex] : undefined;
+  const feedbackIndex = items.findIndex((item) => item.feedbackStatus === 'done');
+  const feedbackItem = feedbackIndex >= 0 ? items[feedbackIndex] : undefined;
+
+  if (openItem) {
+    return (
+      <section className="history-next-card" aria-label={t('history.nextLabel')}>
+        <p className="history-next-label">{t('history.nextLabel')}</p>
+        <h2 className="history-next-title">{t('history.nextResumeTitle')}</h2>
+        <p className="history-next-body">{t('history.nextResumeBody')}</p>
+        <div className="history-next-actions">
+          <button type="button" className="button button-primary button-compact"
+            onClick={() => onOpenSession(openItem.id, total - openIndex)}>
+            <MicIcon />
+            {t('history.nextResumeAction')}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (feedbackItem) {
+    return (
+      <section className="history-next-card" aria-label={t('history.nextLabel')}>
+        <p className="history-next-label">{t('history.nextLabel')}</p>
+        <h2 className="history-next-title">{t('history.nextReviewTitle')}</h2>
+        <p className="history-next-body">{t('history.nextReviewBody')}</p>
+        <div className="history-next-actions">
+          <button type="button" className="button button-primary button-compact"
+            onClick={() => onOpenSession(feedbackItem.id, total - feedbackIndex)}>
+            {t('history.nextReviewAction')}
+          </button>
+          <button type="button" className="button button-secondary button-compact" onClick={onStartPractice}>
+            <MicIcon />
+            {t('history.start')}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="history-next-card" aria-label={t('history.nextLabel')}>
+      <p className="history-next-label">{t('history.nextLabel')}</p>
+      <h2 className="history-next-title">{t('history.nextStartTitle')}</h2>
+      <p className="history-next-body">{t('history.nextStartBody')}</p>
+      <div className="history-next-actions">
+        <button type="button" className="button button-primary button-compact" onClick={onStartPractice}>
+          <MicIcon />
+          {t('history.start')}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenProps) {
   const { t, formatDay } = useI18n();
   const { items, total, state, nextCursor, loadingMore, loadMoreError, loadMore, reload } = useConversationList();
@@ -30,6 +96,10 @@ export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenP
       <h1 className="history-title">{t('history.title')}</h1>
 
       <HistoryProgress />
+
+      {state === 'ready' && total > 0 && (
+        <HistoryNextCard items={items} total={total} onOpenSession={onOpenSession} onStartPractice={onStartPractice} />
+      )}
 
       {state === 'loading' && <p className="history-state" role="status">{t('history.loading')}</p>}
 
@@ -58,8 +128,9 @@ export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenP
             {items.map((item, index) => {
               const number = total - index;
               const ended = item.endedAt ? t('history.ended') : t('history.inProgress');
+              const hasFeedback = item.feedbackStatus === 'done';
               return (
-                <li key={item.id} className="history-row">
+                <li key={item.id} className={`history-row${hasFeedback ? ' history-row-has-feedback' : ''}`}>
                   <span className="history-row-copy">
                     <SessionTopic className="history-row-title" topicId={item.topic} topicTitle={item.topicTitle} />
                     <span className="history-row-meta">
@@ -67,7 +138,7 @@ export function HistoryScreen({ onOpenSession, onStartPractice }: HistoryScreenP
                       <span className="history-row-turns">{t('history.turnCount', { count: item.turnCount })}</span>
                       <span className="history-row-status">{ended}</span>
                     </span>
-                    <span className="history-row-feedback">
+                    <span className={`history-row-feedback${hasFeedback ? ' history-row-feedback-ready' : ''}`}>
                       {t('history.feedbackLine', { status: t(feedbackLabel(item)) })}
                     </span>
                   </span>

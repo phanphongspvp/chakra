@@ -6,7 +6,8 @@ import { URL } from 'node:url';
 
 const FIXTURE_DATE = '2026-11-12';
 const FIXTURE_CREATED_AT = '2026-11-01T00:00:00.000Z';
-const FIXTURE_EXPIRES_AT = '2030-11-12T00:00:00.000Z';
+// Hạn phiên cách hiện tại 7 ngày để không vượt giới hạn 32-bit (~24,8 ngày) của setTimeout trên Chromium.
+const FIXTURE_EXPIRES_AT = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
 export const fixtureIds = {
   user: '5e6f7081-92a3-4e1f-8a3b-4c5d6e7f8091',

@@ -39,7 +39,7 @@ export function ConversationComposer({
             autoComplete="off" enterKeyHint="send" placeholder={placeholder}
             disabled={textDisabled} onChange={(event) => onChange(event.target.value)} />
         )}
-        <button className="button button-primary button-compact composer-send" type="submit"
+        <button className={`button ${retry ? 'button-primary' : 'button-secondary'} button-compact composer-send`} type="submit"
           aria-label={retry ? t('practice.retryTurnAction') : t('practice.send')}
           disabled={submitDisabled || !input.trim()}>
           {retry ? t('practice.retryTurnAction') : t('practice.sendShort')}

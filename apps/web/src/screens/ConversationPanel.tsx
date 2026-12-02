@@ -25,7 +25,7 @@ import type { TranslationKey } from '../i18n/dictionary';
 import {
   AUDIO_FAILURES, AUDIO_RESULTS, NEW_SESSION_COOLDOWN_MS, RECORDING_MESSAGES, blocksEmptyEnd, canEndSession,
   needsNewSessionConfirm, pendingTurnOf, practiceStatus, retryTurnOf, sessionsLocked, submitButtonDisabled,
-  textInputDisabled, viewState,
+  textInputDisabled, viewState, voicePhaseOf,
 } from './practice-view';
 
 type ConversationPanelProps = {
@@ -478,8 +478,17 @@ export function ConversationPanel({
       onNoteChange={updateNote} onPlay={(turnId) => { void speech.playSpeech(turnId); }}
       onTranslate={translations.toggleTranslation} onPrepareRetry={prepareRetry} userId={userId} />
   );
+  const voicePhase = voicePhaseOf({
+    online,
+    recording: recording !== null,
+    audioBusy,
+    busy,
+    pending: pending !== null,
+    speech: speech.speech,
+    errors: [micError, audioError, sendError, messageKey, speech.speechError],
+  });
   const dock = (
-    <PracticeDock conversation={conversation} locked={view.locked} variant={layout} message={messageKey} input={input}
+    <PracticeDock conversation={conversation} locked={view.locked} variant={layout} voicePhase={voicePhase} message={messageKey} input={input}
       pending={!!pending} busy={busy} textDisabled={textDisabled} submitDisabled={submitDisabled} offline={!online}
       recording={recording} seconds={seconds} audioBusy={audioBusy} pendingAudio={pendingAudio} audioError={audioError}
       micError={micError} onChangeInput={setInput} onSubmit={send} onNoteChange={updateNote}
